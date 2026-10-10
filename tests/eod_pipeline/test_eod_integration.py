@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.services.eod_service import EODService
 from app.services.forecasting_engine import ForecastingEngine
 from app.services.reorder_forecast_engine import ReorderForecastEngine
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 
 
 class TestEODPipelineIntegration:
@@ -472,6 +472,7 @@ class TestEODPipelineIntegration:
         mock_order = MagicMock(order_id=7001)
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
         service.purchase_order_item_repo.create = AsyncMock()
+        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(
             return_value=Decimal("4.50")
         )
@@ -567,6 +568,7 @@ class TestEODPipelineDataFlow:
         mock_order = MagicMock(order_id=7001)
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
         service.purchase_order_item_repo.create = AsyncMock()
+        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(
             return_value=Decimal("4.50")
         )

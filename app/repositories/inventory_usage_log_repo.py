@@ -23,16 +23,15 @@ class InventoryUsageLogRepository(BaseRepository):
         self.restaurant_id = restaurant_id
         super().__init__(db, InventoryUsageLog, restaurant_id, pk_field="usage_id")
 
-    async def get_all_by_lot_id(self, lot_id: int) -> List[InventoryUsageLog]:
-        result = await self.db.execute(
-            select(InventoryUsageLog).where(
-                InventoryUsageLog.restaurant_id == self.restaurant_id,
-                InventoryUsageLog.lot_id == lot_id,
-            )
+    async def get_all_by_lot_id(self, lot_id: int, *, for_update: bool = False) -> List[InventoryUsageLog]:
+        query = select(InventoryUsageLog).where(
+            InventoryUsageLog.restaurant_id == self.restaurant_id,
+            InventoryUsageLog.lot_id == lot_id,
         )
-        rows = result.scalars().all()
-        print(f"[DEBUG] Usage logs for lot_id={lot_id}: {rows}")
-        return rows
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().all()
+
 
     async def get_daily_usage(
         self, ingredient_id: int, trailing_days: int = 30, as_of_date: Optional[date] = None

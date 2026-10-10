@@ -2,7 +2,7 @@ import pytest
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 
 
 @pytest.mark.asyncio

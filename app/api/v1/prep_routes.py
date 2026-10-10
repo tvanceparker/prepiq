@@ -1,11 +1,11 @@
+from app.api.dependencies import get_inventory_waste_service
+from app.services.inventory.waste_service import InventoryWasteService
 # app/api/v1/prep_routes.py
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Path
 from app.schemas.prep_dto import (
     BatchRecipeArchiveResponseDTO,
-    BatchRecipeIngredientUpdate,
     BatchRecipeUpdateRequest,
-    IngredientInput,
     CreateBatchRecipeRequest,
     PrepScheduleUpdate,
     PrepScheduleCreate,
@@ -47,7 +47,7 @@ async def get_waste_logs(
     start_date: Optional[date] = Query(None, description="Filter from this date onwards"),
     end_date: Optional[date] = Query(None, description="Filter up to this date"),
     waste_type: Optional[str] = Query(None, description="Filter by waste or spoilage"),
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_service: InventoryWasteService = Depends(get_inventory_waste_service),
 ):
     """Get waste and spoilage logs with optional filters."""
     return await prep_service.get_waste_logs(
@@ -60,7 +60,7 @@ async def get_waste_logs(
 @router.post("/waste-logs")
 async def create_waste_log(
     data: CreateWasteLogRequest,
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_service: InventoryWasteService = Depends(get_inventory_waste_service),
 ):
     """Manually log waste or spoilage."""
     try:

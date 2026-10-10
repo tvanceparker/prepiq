@@ -1,68 +1,21 @@
 
+from app.services.inventory.query_service import InventoryQueryService
+from app.services.inventory.adjustment_service import InventoryAdjustmentService
+from app.services.inventory.discrepancy_service import InventoryDiscrepancyService
+from app.api.dependencies import get_inventory_query_service, get_inventory_adjustment_service, get_inventory_discrepancy_service
+
+
 # app/api/v1/inventory_routes.py
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from app.services.inventory_service import InventoryService
 from app.api.dependencies import get_inventory_service
-from app.schemas.inventory_dto import (
-    InventoryAdjustmentIn,
-    InventoryAdjustmentResultDTO,
-    InventoryDTO,
-    InventoryDetailsDTO,
-    InventoryLotIn,
-    InventorySetCurrentStockIn,
-)
-from app.schemas.inventory_dto import (
-    StockMovementItem,
-    PurchaseOrderCreateResultDTO,
-    PurchaseOrderStatusUpdateResultDTO,
-    InventoryDeductionDiscrepancyDTO,
-    InventoryDiscrepancyHistoryItemDTO,
-    PurchaseOrderReceiptDTO,
-    PurchaseOrderReceiptSummaryDTO,
-    POSuggestionsResponseDTO,
-    CreatePOsFromSuggestionsRequestDTO,
-    LastEodDateDTO,
-    IngredientStockLevelDTO,
-)
-from typing import List, Union
+from app.schemas.inventory_dto import InventoryAdjustmentIn, InventoryAdjustmentResultDTO, InventoryDTO, InventoryDetailsDTO, InventorySetCurrentStockIn
+from app.schemas.inventory_dto import StockMovementItem, PurchaseOrderCreateResultDTO, InventoryDeductionDiscrepancyDTO, InventoryDiscrepancyHistoryItemDTO, POSuggestionsResponseDTO, CreatePOsFromSuggestionsRequestDTO, LastEodDateDTO, IngredientStockLevelDTO
+from typing import List
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 # --- Purchase Orders ---
-
-
-@router.patch("/purchase_orders/{order_id}/status", response_model=Union[PurchaseOrderStatusUpdateResultDTO, PurchaseOrderReceiptSummaryDTO])
-async def update_purchase_order_status(
-    order_id: int,
-    status: str,
-    inventory_service: InventoryService = Depends(get_inventory_service),
-):
-    """
-    Update the status of a purchase order (cart, pending, delivered, etc).
-    """
-    try:
-        return await inventory_service.update_purchase_order_status(order_id, status)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-
-@router.post("/purchase_orders/{order_id}/receive", response_model=PurchaseOrderReceiptSummaryDTO)
-async def receive_purchase_order(
-    order_id: int,
-    payload: PurchaseOrderReceiptDTO,
-    inventory_service: InventoryService = Depends(get_inventory_service),
-):
-    """
-    Receive a purchase order into inventory by creating lots and updating stock.
-    """
-    try:
-        return await inventory_service.receive_purchase_order(
-            order_id=order_id,
-            actual_delivery_date=payload.actual_delivery_date,
-            received_items=[item.model_dump() for item in payload.received_items],
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/purchase_orders/generate-suggestions", response_model=POSuggestionsResponseDTO)
@@ -115,16 +68,6 @@ async def create_pos_from_suggestions(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error creating orders: {str(e)}")
 
-@router.get("/ingredients/{ingredient_id}/suppliers")
-async def get_ingredient_suppliers(
-    ingredient_id: int,
-    inventory_service: InventoryService = Depends(get_inventory_service),
-):
-    """
-    Get all suppliers for a specific ingredient with pricing and pack details.
-    Useful for order-by-ingredient flow where user selects ingredient first.
-    """
-    return await inventory_service.get_ingredient_suppliers(ingredient_id)
 
 @router.get("/ingredients/stock-levels", response_model=List[IngredientStockLevelDTO])
 async def get_ingredients_stock_levels(
@@ -139,7 +82,7 @@ async def get_ingredients_stock_levels(
 
 @router.get("/deduction-discrepancies", response_model=List[InventoryDeductionDiscrepancyDTO])
 async def get_inventory_deduction_discrepancies(
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryDiscrepancyService = Depends(get_inventory_discrepancy_service),
 ):
     """
     List open inventory deduction failures for review in the inventory workspace.
@@ -152,7 +95,7 @@ async def get_inventory_discrepancy_history(
     start_date: str = Query(..., description="Start date (YYYY-MM-DD)"),
     end_date: str = Query(..., description="End date (YYYY-MM-DD)"),
     ingredient_id: int = Query(None, description="Ingredient ID (optional)"),
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryDiscrepancyService = Depends(get_inventory_discrepancy_service),
 ):
     """
     List discrepancy and recovery history for the inventory workspace.
@@ -191,19 +134,12 @@ async def get_last_eod_date(
     Get the last EOD run date for the restaurant.
     Useful for showing when cached forecast data was last generated.
     """
-    from app.repositories.restaurants_repo import RestaurantRepository
-
-    restaurant_repo = RestaurantRepository(inventory_service.db, inventory_service.restaurant_id)
-    restaurant = await restaurant_repo.get_by_id(inventory_service.restaurant_id)
-    last_eod = await inventory_service._resolve_cached_forecast_run_date(
-        getattr(restaurant, 'last_eod_run_date', None)
-    )
-    return {"last_eod_run_date": str(last_eod) if last_eod else None}
+    return await inventory_service.get_last_eod_date()
 
 # Ingredient names for autocomplete/search
 @router.get("/ingredient_names")
 async def get_ingredient_names(
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     """
     Get all ingredient names and IDs for autocomplete/search.
@@ -215,7 +151,7 @@ async def get_stock_movements(
     start_date: str = Query(..., description="Start date (YYYY-MM-DD)"),
     end_date: str = Query(..., description="End date (YYYY-MM-DD)"),
     ingredient_id: int = Query(None, description="Ingredient ID (optional)"),
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     """
     Get all stock movements (inbound/outbound) for the given date range and ingredient.
@@ -247,20 +183,11 @@ async def get_stock_movements(
             raise HTTPException(status_code=403, detail=str(e))
         raise HTTPException(status_code=500, detail=f"Error fetching stock movements: {str(e)}")
 
-@router.get("/ingredient-suppliers")
-async def view_ingredient_suppliers(
-    inventory_service: InventoryService = Depends(get_inventory_service),
-):
-    """
-    View all ingredients with their supplier options and packaging details.
-    """
-    return await inventory_service.view_ingredient_suppliers()
-
 
 @router.get("/lot-info/{lot_id}")
 async def get_lot_info(
     lot_id: int,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     """
     Get detailed info about a lot, including supplier and pricing.
@@ -274,7 +201,7 @@ async def get_lot_info(
 @router.get("/used-usage-logs/{lot_id}")
 async def get_used_usage_logs(
     lot_id: int,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     """
     Get usage logs related to used quantities for a specific lot.
@@ -286,7 +213,7 @@ async def get_used_usage_logs(
 @router.get("/wasted-usage-logs/{lot_id}")
 async def get_wasted_usage_logs(
     lot_id: int,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     """
     Get usage logs related to wasted quantities for a specific lot.
@@ -294,25 +221,11 @@ async def get_wasted_usage_logs(
     logs = await inventory_service.get_wasted_usage_logs(lot_id)
     return logs
 
-@router.get("/suppliers")
-async def get_supplier_info(
-    inventory_service: InventoryService = Depends(get_inventory_service),
-):
-    try:
-        suppliers = await inventory_service.view_supplier_info()
-        return {
-            "success": True,
-            "data": suppliers,
-            "message": "Suppliers retrieved successfully"
-        }
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
 
 # 1. View Inventory (all inventory items with their lot breakdown)
 @router.get("/view", response_model=List[InventoryDTO])
 async def view_inventory(
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     try:
         return await inventory_service.view_inventory()
@@ -324,7 +237,7 @@ async def view_inventory(
 @router.get("/details/{inventory_id}", response_model=InventoryDetailsDTO)
 async def view_inventory_details(
     inventory_id: int,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     try:
         return await inventory_service.view_inventory_details(inventory_id)
@@ -334,100 +247,15 @@ async def view_inventory_details(
 
 @router.get("/adjustments")
 async def get_inventory_adjustments(
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryQueryService = Depends(get_inventory_query_service),
 ):
     return await inventory_service.get_inventory_adjustment_log()
-
-@router.post("/create-ingredient-supplier/{supplier_id}")
-async def create_ingredient_supplier(
-    supplier_id: int,
-    payload: dict,
-    inventory_service: InventoryService = Depends(get_inventory_service)
-):
-    if not payload.get("ingredient_id"):
-        raise HTTPException(status_code=400, detail="Missing ingredient_id")
-
-    result = await inventory_service.create_ingredient_supplier(supplier_id,payload)
-
-    if result["success"]:
-        return {"detail": result["message"], "data": result.get("data")}
-
-    raise HTTPException(status_code=400, detail=result["message"])
-
-@router.post("/create-supplier")
-async def create_supplier(
-    payload: dict,
-    inventory_service: InventoryService = Depends(get_inventory_service)
-):
-    if not payload.get("name"):
-        raise HTTPException(status_code=400, detail="Missing supplier name")
-
-    result = await inventory_service.create_supplier(payload)
-
-    if result["success"]:
-        return {"detail": result["message"], "data": result.get("data")}
-
-    raise HTTPException(status_code=400, detail=result["message"])
-
-@router.patch("/update-supplier")
-async def update_supplier(
-    payload: dict, inventory_service: InventoryService = Depends(get_inventory_service)
-):
-    supplier_id = payload.get("supplier_id")
-    if not supplier_id:
-        raise HTTPException(status_code=400, detail="Missing supplier_id")
-
-    result = await inventory_service.update_supplier(
-        supplier_id=supplier_id,
-        update_data={k: v for k, v in payload.items() if k != "supplier_id"},
-    )
-
-    if result["success"]:
-        return {"detail": result["message"]}
-    raise HTTPException(status_code=400, detail=result["message"])
-
-
-@router.patch("/update-ingredient-supplier")
-async def update_ingredient_supplier(
-    payload: dict, inventory_service: InventoryService = Depends(get_inventory_service)
-):
-    ingredient_supplier_id = payload.get("ingredient_supplier_id")
-    if not ingredient_supplier_id:
-        raise HTTPException(status_code=400, detail="Missing ingredient_supplier_id")
-
-    result = await inventory_service.update_ingredient_supplier(
-        ingredient_supplier_id=ingredient_supplier_id,
-        update_data={k: v for k, v in payload.items() if k != "ingredient_supplier_id"},
-    )
-
-    if result["success"]:
-        return {"detail": result["message"]}
-    raise HTTPException(status_code=400, detail=result["message"])
-
-
-@router.post("/add-lot")
-async def add_inventory_lot(
-    payload: InventoryLotIn,
-    inventory_service: InventoryService = Depends(get_inventory_service),
-):
-    """
-    Add inventory by creating a new inventory lot.
-    """
-    try:
-        await inventory_service.add_inventory_from_lots(
-            ingredient_supplier_id=payload.ingredient_supplier_id,
-            total_received=payload.total_received,
-            delivery_date=payload.delivery_date,
-        )
-        return {"detail": "✅ Inventory lot created and inventory updated."}
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.post("/adjust-inventory", response_model=InventoryAdjustmentResultDTO)
 async def adjust_inventory(
     payload: InventoryAdjustmentIn,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryAdjustmentService = Depends(get_inventory_adjustment_service),
 ):
     """
     Adjust inventory by updating the lot and inventory quantities.
@@ -456,7 +284,7 @@ async def adjust_inventory(
 @router.post("/set-current-stock", response_model=InventoryAdjustmentResultDTO)
 async def set_current_stock(
     payload: InventorySetCurrentStockIn,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: InventoryAdjustmentService = Depends(get_inventory_adjustment_service),
 ):
     """
     Reconcile inventory to a freshly counted on-hand quantity.

@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from decimal import Decimal
 from datetime import date, timedelta
 from types import SimpleNamespace
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 
 
 @pytest_asyncio.fixture
@@ -482,7 +482,7 @@ async def test_get_usable_inventory_conversion_failure_sets_conversion_fallback(
     service.inventory_usage_log_repo.get_all_by_lot_id.return_value = []
 
     with patch(
-        "app.services.inventory_stats_service.convert_unit",
+        "app.services.inventory.statistics_service.convert_unit",
         side_effect=ValueError("conversion unavailable"),
     ):
         result = await service.get_usable_inventory(

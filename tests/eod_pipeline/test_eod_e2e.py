@@ -178,6 +178,7 @@ class TestEODPipelineE2E:
         service.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(return_value=None)
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
         service.purchase_order_item_repo.create = AsyncMock()
+        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(
             return_value=Decimal("4.50")
         )

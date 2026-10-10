@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from app.services.utils.purchase_order_note_helper import parse_purchase_order_notes
+from app.services.purchasing.notes import parse_purchase_order_notes
 
 
 UNSPECIFIED_SUPPLIER_NAME = "Unspecified supplier"

@@ -55,9 +55,9 @@ class AlertsService:
         return "warning"
 
     def _build_inventory_service(self):
-        from app.services.inventory_service import InventoryService
+        from app.services.inventory.adjustment_service import InventoryAdjustmentService
 
-        return InventoryService(
+        return InventoryAdjustmentService(
             self.db,
             self.restaurant_id,
             self.subscription_tier,
@@ -384,27 +384,18 @@ class AlertsService:
                 ingredient_id
             )
 
-            if inventory_entry:
-                await self.inventory_repo.update(
-                    inventory_entry.inventory_id,
-                    {"quantity_on_hand": target_quantity},
-                )
-            else:
-                await self.inventory_repo.create(
-                    {
-                        "ingredient_id": ingredient_id,
-                        "quantity_on_hand": target_quantity,
-                        "min_stock_level": 0,
-                        "unit": str(unit),
-                    }
-                )
-
+            if not inventory_entry:
+                logger.warning("Inventory recovery requires an existing stock record and receipt lots")
+                return False
             inventory_service = self._build_inventory_service()
-            await inventory_service.resolve_manual_inventory_review_flags(
-                ingredient_id=ingredient_id,
-                batch_recipe_id=batch_recipe_id,
-                current_quantity_on_hand=Decimal(str(target_quantity)),
+            result = await inventory_service.set_inventory_current_stock(
+                inventory_id=inventory_entry.inventory_id,
+                counted_quantity=Decimal(str(target_quantity)),
+                reason="deduction_alert_recovery", notes=f"Recovery for alert #{alert_id}",
             )
+            if not result["success"]:
+                logger.warning("Inventory recovery failed: %s", result["message"])
+                return False
 
             fixed = True
 

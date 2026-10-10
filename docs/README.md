@@ -21,6 +21,7 @@ The files listed below are now the primary docs set for this repository.
 - `FORECASTING_SYSTEM.md`
 - `INVENTORY_DEDUCTION_AND_PO.md`
 - [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) — implemented purchasing boundary, behavior changes, and checks
+- [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md) — stock/receiving ownership, transaction rules and checks
 - `REPLENISHMENT_POLICY_ENGINE.md`
 - `ALERTS_AND_DIAGNOSTICS.md`
 - `INTEGRATIONS.md`

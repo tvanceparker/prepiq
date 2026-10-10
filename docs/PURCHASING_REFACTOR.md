@@ -1,39 +1,42 @@
-# Purchasing Service Refactor
+# Purchasing service refactor
 
 ## Implemented boundary
 
-Purchasing is organized by business responsibility rather than frontend page. Order creation and editing share the same draft rules and totals regardless of which screen calls them.
+Purchasing owns commercial commitments rather than frontend pages. The package now contains:
 
 ```text
 app/services/purchasing/
-├── order_service.py     # PurchaseOrderService: reads, drafts, non-receipt statuses
-└── serialization.py     # Order/item responses and receipt variance classification
+├── order_service.py       # Reads, drafts, non-receipt statuses and shared totals
+├── supplier_service.py    # Supplier/offer management and purchasing views
+├── receiving_service.py   # Order receipt validation, replay and inventory coordination
+├── serialization.py      # Order/item responses and receipt variance
+└── notes.py               # Notes/review-context envelope shared with EOD
 ```
 
-`app/api/v1/purchasing_routes.py` injects `PurchaseOrderService` through `build_service`. Seven read/draft endpoints retain their `/api/v1/inventory/purchase_orders` URLs and existing DTOs. Web and mobile require no contract migration.
+`purchasing_routes.py` injects these owners through `build_service`. All 17 purchasing/supplier/status/receipt handlers retain their existing `/api/v1/inventory` URLs and JSON fields. Purchasing DTOs now live in `purchasing_dto.py`; inventory DTOs explicitly re-export supported old names. Web/mobile require no contract migration.
 
-Inventory still owns physical receiving, stock movements, lots, supplier management, and reorder suggestions. Its status handler dispatches `delivered` to receiving and delegates other statuses to purchasing. Suggestion-to-order orchestration delegates each draft creation to purchasing, preserving review context and packaging. EOD's existing receipt, reorder, and commit boundaries remain in place.
+`PurchaseOrderReceivingService` validates and locks the order, resolves supplier packs for manual intake, uses the frozen order-line unit for PO receipts, and calls `InventoryReceiptService` with normalized physical inputs. Inventory owns unit conversion, physical lots and the stock summary. A PO quantity is already an amount in its frozen line unit: receiving must not multiply it by today's pack size again.
 
-This extraction removes 13 purchasing methods from `InventoryService`, including duplicate list/detail serialization and repeated item-total calculations. It also removes unused imports, an unused item accumulator, and a duplicate inventory-repository assignment. The notes envelope helper remains in its existing shared location because EOD and other services still use it.
+EOD and suggestion-to-draft adapters call the same `PurchaseOrderService.create_purchase_order`. EOD supplies its planned order date, automation marker and review context; it retains its stage commits, existing-order retry lookup and written-suggestion ledger. Duplicate EOD line creation and total arithmetic are removed.
 
 ## Rules and intentional corrections
 
-- Every draft mutation requires `cart`. Add/update now enforce the same restriction as remove/delete; submitted, delivered, and cancelled orders reject these edits with HTTP 400.
-- Creating and adding items share one item builder. Adding an item now preserves `pack_quantity` and `pack_count`.
-- Totals sum persisted line amounts using decimal arithmetic before returning the existing float DTO fields. Creation therefore agrees with the database's two-decimal line precision, as subsequent edits do, rather than returning an unrounded pre-persistence total.
-- Purchasing mutations use savepoints. The request or background caller owns the final commit. A failed item or total write rolls back that operation, and creation can join an already active transaction.
-- Mutations lock the tenant-scoped parent order first. Item edits, total rebuilds, and submission ETA calculations use current locking reads, so a pre-existing repeatable-read snapshot does not overwrite an intervening edit or omit newly committed items.
-- Order/item lookups enforce tenant scope and item-parent ownership. Existing reference-input validation rules are unchanged.
-- Delivered status requires physical receiving. Purchasing cannot mark delivery through a status-only write.
-- List/detail share serialization, including notes, stale ETA warnings, packaging, receipt variance, and legacy receipt-lot quantity fallback. Read-only detail retrieval no longer locks receipt lots.
+- Draft mutations require `cart`; submitted, delivered and cancelled orders reject edits with HTTP 400.
+- Create/add share one item builder, including `pack_quantity` and `pack_count`. Totals sum persisted two-decimal line amounts using Decimal, then return existing float DTO fields.
+- Mutations use savepoints. The request/background caller owns final commit. A failed operation rolls back its writes and can join an active transaction.
+- Parent orders lock before draft edits or receiving. Item edits, total rebuilds, submission ETA and receipt replay use current locking reads, so earlier repeatable-read snapshots do not omit intervening writes.
+- Order/item operations preserve tenant scope and item-parent ownership. Delivered status dispatches physical receiving; a status-only update cannot mark delivery.
+- Receiving rejects unknown/duplicate receipt lines, nonpositive/nonfinite quantities, supplier offers for the wrong ingredient and explicit replay quantity/date changes. Explicit quantities normalize to the stored six-decimal precision before writes/replay comparison; subprecision quantities fail. Omitted replay quantities continue to accept the existing receipt; legacy lot-quantity fallback remains supported. Mixed pre-existing receipts can resume.
+- Supplier/offer writes copy their input, validate tenant-scoped references and reject identity/private/unknown fields. Supplier mutations now join active transactions rather than opening conflicting top-level transactions; unreachable rollbacks were removed.
+- List/detail share formatting, including notes, stale ETA warnings, packs and receipt variance. Read-only detail retrieval does not lock receipt lots.
+
+The purchasing operations formerly in `InventoryService` are extracted. The catalog's mixed ingredient/supplier upsert still writes offers and soft-deactivates omitted mappings; migrating that adapter through purchasing belongs to stage 3. Its catalog/policy behavior is not restructured in this slice.
 
 ## Validation
 
-`tests/purchasing/` covers every purchasing service method and shared serializer, including HTTP contracts, missing entities, tenant/parent scope, every non-draft mutation, submission ETA, persisted precision, packaging, notes/review context, partial updates, rollback after partial writes, and suggestion-to-draft delegation in a shared transaction. Receipt regressions remain in `tests/inventory/test_purchase_order_receipt.py`.
+Tests cover every public purchasing workflow and the shared serializers, with real repository tests for tenant/parent scope, draft restrictions, persisted precision, packaging, notes/review context, supplier cadence, input ownership, full/partial/resumed receipts, conflicting replay and rollback after partial writes. HTTP checks exercise the actual extracted owners and verify every previous inventory URL is registered once.
 
-The complete backend run passed with **426 passed and 11 existing skips**, including all eight database locking and migration checks. The purchasing service and serializers have **100% line and branch coverage** (160 statements, 40 branches). This coverage statement concerns the extracted package, not the entire backend. No purchasing tests are skipped.
-
-Three added database checks in `tests/food_waste/test_mysql_concurrency.py` exercise simultaneous additions, simultaneous quantity/price edits, and submission after another session commits new items. They establish older snapshots explicitly under `REPEATABLE READ`.
+Current suite results and inventory coverage are recorded in [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). The initial order-service/serializer foundation had 100% line and branch coverage; that historical number does not describe the expanded purchasing and inventory packages.
 
 Run the backend suite:
 
@@ -41,6 +44,6 @@ Run the backend suite:
 .venv/bin/python -m pytest tests/ -q -ra
 ```
 
-To include row-lock and migration checks, set `PREPIQ_TEST_MYSQL_URL` to a disposable database named `prepiq_validation`. The existing CI workflow uses MySQL 8.0 and runs the entire backend suite. The local checks used an isolated MariaDB 12.2.2 instance with `innodb_snapshot_isolation=OFF` and no TCP listener. That setting permits current locking reads; MariaDB's snapshot-isolation mode instead rejects records changed since the transaction's snapshot ([MariaDB variable documentation](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables)). MySQL 8.0's `FOR UPDATE` uses current reads ([MySQL locking-read documentation](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)). MySQL 8.0 CI remains the production-dialect check; this task did not run CI remotely.
+Set `PREPIQ_TEST_MYSQL_URL` to a disposable database named `prepiq_validation` to include real row/advisory locking and migration checks. The local checks use isolated MariaDB 12.2.2 with `innodb_snapshot_isolation=OFF` and no TCP listener; CI uses MySQL 8.0. MySQL 8.0 CI remains the production-dialect check and was not run remotely in this task. The setting permits current locking reads rather than MariaDB's snapshot-conflict rejection ([MariaDB documentation](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables), [MySQL locking reads](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)).
 
 No schema migration is needed for this extraction.

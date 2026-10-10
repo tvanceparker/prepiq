@@ -8,7 +8,7 @@ app/api/v1/alert_routes.py,alerts,retain-adapter,Preserve client URLs; inject ow
 app/api/v1/auth_routes.py,identity,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/dashboard_routes.py,reporting;catalog;sales,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/eod_routes.py,eod,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
-app/api/v1/inventory_routes.py,inventory;purchasing;replenishment,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/inventory_routes.py,inventory;replenishment,adapter-split,Stock handlers inject inventory owners; remaining forecast/replenishment handlers await stage 6.
 app/api/v1/menu_routes.py,catalog;purchasing;replenishment,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/orders_routes.py,sales;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
 app/api/v1/permission_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
@@ -16,7 +16,7 @@ app/api/v1/pos_mappings_routes.py,integrations,thin-handler-refactor,Move route 
 app/api/v1/pos_webhooks.py,integrations,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/prep_routes.py,prep;catalog;inventory,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/profit_analytic_routes.py,reporting,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
-app/api/v1/purchasing_routes.py,purchasing,implemented,Seven extracted handlers retain existing inventory URLs and DTOs.
+app/api/v1/purchasing_routes.py,purchasing,implemented,Seventeen purchasing/supplier/status/receipt handlers preserve existing inventory URLs.
 app/api/v1/sales_forecast_routes.py,sales;forecasting;reporting,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/settings_routes.py,restaurant;identity;integrations,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/team_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
@@ -113,8 +113,10 @@ app/repositories/ingredient_supplier_repo.py,purchasing,group-and-audit,Group un
 app/repositories/ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/inventory_deduction_discrepancies_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/inventory_lot_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_movement_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/repositories/inventory_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/inventory_usage_log_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_waste_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/repositories/lead_time_data_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/menu_item_batch_usage_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/menu_item_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -154,6 +156,8 @@ app/schemas/order_dto.py,sales;legacy,contract-preserving-split,Align domain DTO
 app/schemas/pos_dto.py,integrations;identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/prep_dto.py,prep;catalog;inventory,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/profit_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/purchasing_dto.py,purchasing,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/schemas/replenishment_dto.py,replenishment,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/schemas/sales_forecast_dto.py,sales;forecasting;reporting,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/settings_dto.py,restaurant;identity;integrations,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/team_dto.py,identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
@@ -169,17 +173,29 @@ app/services/forecasting_engine_basic.py,forecasting,adapter-review,Canonical ru
 app/services/helpers/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/services/helpers/pos_integration_service.py,integrations,move-and-split,POS orchestration/matching consumes canonical catalog/sales operations.
 app/services/helpers/pos_menu_matcher.py,integrations,move-and-split,POS orchestration/matching consumes canonical catalog/sales operations.
-app/services/inventory_service.py,inventory;purchasing;replenishment,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
-app/services/inventory_stats_service.py,inventory,move-and-decouple,Historical stock usage must not construct model training pipeline.
+app/services/inventory/__init__.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/adjustment_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/consumption_service.py,inventory,moved,Canonical FEFO and movement identities retained; direct persistence queries are a follow-up boundary task.
+app/services/inventory/deduction_service.py,inventory,moved,Canonical deduction/discrepancy orchestration; existing alert collaborator remains explicit.
+app/services/inventory/discrepancy_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/quantities.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/query_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/receipt_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/statistics_service.py,inventory,moved-decoupling-pending,Canonical statistics moved; forecasting-engine dependency is a stage 5 task.
+app/services/inventory/waste_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory_service.py,replenishment,extraction-pending,"Stock, suppliers and receiving removed; forecast state, stock watch, suggestions and draft handoff remain for stage 6."
 app/services/menu_service.py,catalog;purchasing;replenishment,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/order_service.py,sales;inventory;legacy,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/permission_service.py,identity;legacy,maintenance-review,Dormant cross-tenant bulk operation; assess explicit maintenance script before retirement.
 app/services/prep_planning_service.py,prep,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/prep_service.py,prep;catalog;inventory,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/profit_analytics_service.py,reporting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
-app/services/purchasing/__init__.py,purchasing,implemented,Extracted reads/drafts/shared serialization; suppliers and receipt coordination are future slices.
-app/services/purchasing/order_service.py,purchasing,implemented,Extracted reads/drafts/shared serialization; suppliers and receipt coordination are future slices.
-app/services/purchasing/serialization.py,purchasing,implemented,Extracted reads/drafts/shared serialization; suppliers and receipt coordination are future slices.
+app/services/purchasing/__init__.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
+app/services/purchasing/notes.py,purchasing,implemented,"One notes/review envelope shared by purchasing, replenishment adapters and EOD."
+app/services/purchasing/order_service.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
+app/services/purchasing/receiving_service.py,purchasing,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/purchasing/serialization.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
+app/services/purchasing/supplier_service.py,purchasing,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/reorder/__init__.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
 app/services/reorder/benchmark.py,replenishment,move-to-tooling,Offline benchmark under scripts/benchmarks; preserve provenance and result links.
 app/services/reorder/context_builder.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
@@ -196,12 +212,9 @@ app/services/utils/demand_observations.py,sales,move-to-owner,Use named owner fr
 app/services/utils/forecast_contract.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/forecast_snapshot.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/graph_validation.py,catalog,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
-app/services/utils/inventory_consumption.py,inventory,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
-app/services/utils/inventory_deduction_helper.py,inventory,split,Canonical stock allocation/discrepancy operations; eliminate alert construction cycle.
 app/services/utils/metrics.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/model_path.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/permissions.py,identity,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
-app/services/utils/purchase_order_note_helper.py,purchasing,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/recipe_usage.py,catalog,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/subscription_tiers.py,restaurant,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/unit_conversion.py,platform,retain-shared,One canonical cross-domain physical-unit and quantity contract.

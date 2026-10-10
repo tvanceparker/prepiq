@@ -188,3 +188,20 @@ get_settings_service = build_service(SettingsService)
 get_alert_service = build_service(AlertsService)
 get_team_service = build_service(TeamService)
 get_order_service = build_service(OrderService)
+
+# Focused domain dependencies.
+from app.services.purchasing.receiving_service import PurchaseOrderReceivingService
+from app.services.purchasing.supplier_service import SupplierService
+from app.services.inventory.query_service import InventoryQueryService
+from app.services.inventory.adjustment_service import InventoryAdjustmentService
+from app.services.inventory.discrepancy_service import InventoryDiscrepancyService
+from app.services.inventory.receipt_service import InventoryReceiptService
+from app.services.inventory.waste_service import InventoryWasteService
+
+get_purchase_order_receiving_service = build_service(PurchaseOrderReceivingService)
+get_supplier_service = build_service(SupplierService)
+get_inventory_query_service = build_service(InventoryQueryService)
+get_inventory_adjustment_service = build_service(InventoryAdjustmentService)
+get_inventory_discrepancy_service = build_service(InventoryDiscrepancyService)
+get_inventory_receipt_service = build_service(InventoryReceiptService)
+get_inventory_waste_service = build_service(InventoryWasteService)

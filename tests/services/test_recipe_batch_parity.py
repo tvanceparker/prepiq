@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.services.forecasting_engine import ForecastingEngine
-from app.services.utils.inventory_deduction_helper import InventoryDeductionHelper
+from app.services.inventory.deduction_service import InventoryDeductionHelper
 
 
 def _aggregate_quantities(rows, key_field):

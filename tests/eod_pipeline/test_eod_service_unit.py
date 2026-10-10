@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch, ANY
 
 from app.db.models.inventory_lot_orm import LotStatus
 from app.services.eod_service import EODService
-from app.services.utils.purchase_order_note_helper import parse_purchase_order_notes
+from app.services.purchasing.notes import parse_purchase_order_notes
 
 
 class TestEODServiceUnit:
@@ -704,6 +704,7 @@ class TestEODServiceUnit:
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
         service.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(return_value=None)
         service.purchase_order_item_repo.create = AsyncMock()
+        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(return_value=Decimal("4.50"))
         service.purchase_order_repo.update = AsyncMock()
         
@@ -764,6 +765,7 @@ class TestEODServiceUnit:
         )
         service.purchase_order_repo.create = AsyncMock()
         service.purchase_order_item_repo.create = AsyncMock()
+        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.purchase_order_repo.update = AsyncMock()
 
         await service.write_purchase_orders_to_db(run_date=date(2025, 11, 20))

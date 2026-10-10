@@ -10,7 +10,7 @@ from app.services.utils.unit_conversion import convert_unit
 from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
 from app.repositories.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
 from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 from app.services.reorder import (
     ReorderContextBuilder,
     ReorderPolicyBootstrapHelper,

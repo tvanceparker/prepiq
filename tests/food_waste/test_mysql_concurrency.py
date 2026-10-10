@@ -20,16 +20,73 @@ from app.db.models.purchase_order_items_orm import PurchaseOrderItem
 from app.db.models.batch_recipes_orm import BatchRecipe
 from app.db.models.batch_recipe_ingredients_orm import BatchRecipeIngredient
 from app.db.models.prep_schedule_orm import PrepSchedule
-from app.services.inventory_service import InventoryService
+from app.services.purchasing.receiving_service import PurchaseOrderReceivingService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.prep_service import PrepService
 from app.db.models.inventory_orm import Inventory
 from app.db.models.inventory_lot_orm import InventoryLot
 from app.db.models.inventory_usage_log_orm import InventoryUsageLog
-from app.services.utils.inventory_consumption import InventoryConsumption
+from app.services.inventory.consumption_service import InventoryConsumption
+from app.services.inventory.adjustment_service import InventoryAdjustmentService
 from app.utils.job_lock import job_lock
 
 pytestmark = pytest.mark.mysql
+
+
+@pytest.mark.asyncio
+async def test_count_uses_movements_committed_after_earlier_snapshot(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    day = date(2026, 10, 5)
+    async with sessions() as seed:
+        seed.add(Inventory(inventory_id=1, restaurant_id=1, ingredient_id=1, quantity_on_hand=10, unit="kg"))
+        seed.add(InventoryLot(lot_id=1, inventory_id=1, restaurant_id=1, ingredient_id=1,
+            quantity=10, total_received=10, unit="kg", delivery_date=day, status="available"))
+        await seed.commit()
+    async with sessions() as counting, sessions() as consuming:
+        await counting.execute(select(InventoryUsageLog))
+        await InventoryConsumption(consuming, 1).consume(item_kind="ingredient", item_id=1,
+            quantity=Decimal("3"), unit="kg", reference_type="eod_sales", reference_id=20261005, business_date=day)
+        await consuming.commit()
+        adjustment = InventoryAdjustmentService(counting, 1, "full", None)
+        # Discrepancy queries use unrelated tables; this test isolates locked stock reconciliation.
+        from unittest.mock import AsyncMock
+        adjustment.discrepancy_service.resolve_manual_inventory_review_flags = AsyncMock(return_value=0)
+        result = await adjustment.set_inventory_current_stock(1, Decimal("7"))
+        assert result["success"] is True
+        assert result["previous_quantity_on_hand"] == 7
+        await counting.commit()
+    async with sessions() as db:
+        assert await db.scalar(select(Inventory.quantity_on_hand)) == Decimal("7")
+        assert await db.scalar(select(func.count()).select_from(InventoryUsageLog)) == 1
+        assert await db.scalar(select(InventoryLot.quantity)) == Decimal("10")
+
+
+@pytest.mark.asyncio
+async def test_same_order_receipts_ignore_earlier_snapshot_and_apply_once(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    day = date(2026, 10, 5)
+    async with sessions() as seed:
+        seed.add(Ingredient(ingredient_id=1, restaurant_id=1, name="Tomato", unit="kg"))
+        seed.add(IngredientSupplier(ingredient_supplier_id=1, restaurant_id=1, ingredient_id=1,
+            supplier_id=1, unit="kg", cost_per_unit=1, lead_time_days=0, pack_size=10,
+            quantity_per_pack_item=1, shelf_life_days=5))
+        seed.add(PurchaseOrder(order_id=1, restaurant_id=1, supplier_id=1, order_date=day, status="pending"))
+        seed.add(PurchaseOrderItem(order_item_id=1, restaurant_id=1, order_id=1,
+            ingredient_id=1, ingredient_supplier_id=1, quantity_ordered=10, unit="kg", unit_price=1, total_item_price=10))
+        await seed.commit()
+    ready = asyncio.Barrier(2)
+    async def receive():
+        async with sessions() as db:
+            await db.execute(select(InventoryLot))
+            await ready.wait()
+            result = await PurchaseOrderReceivingService(db, 1, "full", None).receive_purchase_order(1, day)
+            await db.commit()
+            return result["newly_received_item_count"]
+    assert sorted(await asyncio.wait_for(asyncio.gather(receive(), receive()), timeout=15)) == [0, 1]
+    async with sessions() as db:
+        assert await db.scalar(select(func.count()).select_from(InventoryLot)) == 1
+        assert await db.scalar(select(Inventory.quantity_on_hand)) == Decimal("10")
+        assert await db.scalar(select(PurchaseOrderItem.quantity_received)) == Decimal("10")
 
 
 @pytest.mark.asyncio
@@ -210,7 +267,7 @@ async def test_concurrent_receipts_for_new_stock_create_one_summary(mysql_engine
         await seed.commit()
     async def receive(order_id):
         async with sessions() as db:
-            result = await InventoryService(db, 1, 'full', None).receive_purchase_order(order_id, day)
+            result = await PurchaseOrderReceivingService(db, 1, 'full', None).receive_purchase_order(order_id, day)
             await db.commit()
             return result
     await asyncio.gather(receive(1), receive(2))

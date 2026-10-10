@@ -8,15 +8,12 @@ It is a practical catalog, not a generated OpenAPI replacement.
 
 ## Registration Model
 
-Routers are mounted from `main.py` under `/api/v1`, with websocket routes registered separately.
+Supported HTTP routers are mounted from `main.py` under `/api/v1`. Internal POS/order-entry/kitchen/waiter and websocket modules remain dormant source.
 
 Current route modules include:
 
-- `kitchen_routes`
-- `pos_routes`
 - `pos_webhooks`
 - `pos_mappings_routes`
-- `orders_routes`
 - `dashboard_routes`
 - `profit_analytic_routes`
 - `waste_analytics_routes`
@@ -26,13 +23,14 @@ Current route modules include:
 - `menu_routes`
 - `sales_forecast_routes`
 - `inventory_routes`
-- `purchasing_routes` (purchase-order reads and draft mutations under `/inventory`)
+- `purchasing_routes` (order lifecycle, supplier management and receiving under `/inventory`)
 - `settings_routes`
 - `alert_routes`
 - `auth_routes`
 
 Route files currently present in the repo but not mounted in `main.py` include:
 
+- `orders_routes`, internal `pos_routes` and kitchen routes
 - `team_routes`
 - `permission_routes`
 - `waiter_routes`
@@ -78,7 +76,9 @@ Primary capabilities:
 - PO suggestion generation and order creation from suggestions
 - discrepancy and deduction history endpoints
 
-### `/orders`
+Stock handlers inject inventory query, adjustment and discrepancy services. Purchasing handlers inject order, supplier and receiving services; no client URL rename is required. `/prep/waste-logs` injects `InventoryWasteService`. Purchasing/replenishment DTO modules preserve JSON fields through explicit inventory DTO re-exports.
+
+### `/orders` (dormant native order entry)
 
 Primary capabilities:
 
@@ -89,15 +89,15 @@ Primary capabilities:
 - update order status
 - sales-channel lookup for order flows
 
-This is a distinct backend surface from `/pos`, even though both support POS-adjacent workflows.
+This native order-entry route module is dormant. External POS integrations use `OrderService` directly.
 
-### `/kitchen`
+### `/kitchen` (dormant)
 
 Primary capabilities:
 
 - mark kitchen orders done
 
-This is currently a very small mounted route surface, with most kitchen realtime behavior living in websocket flows rather than a large REST route set.
+This route and its realtime modules are dormant in the supported v1 application.
 
 ### `/menu`
 
@@ -173,7 +173,7 @@ Primary capabilities:
 - EOD write validation
 - role and permission views
 
-### `/pos`
+### `/pos` (dormant native POS)
 
 Primary capabilities:
 
@@ -198,6 +198,7 @@ Primary capabilities:
 
 The following route modules exist in `app/api/v1`, but are not currently included in `main.py` and therefore should not be documented as active API surfaces:
 
+- native order-entry, POS and kitchen routes
 - `/team`
 - `/permissions`
 - waiter-specific route surfaces
@@ -207,8 +208,7 @@ The following route modules exist in `app/api/v1`, but are not currently include
 Current special transport surfaces include:
 
 - POS webhooks under `/api/v1/webhooks/pos/*`
-- kitchen websocket router
-- POS websocket router
+- kitchen/POS websocket modules remain dormant and are not registered in `main.py`
 
 ## Contract Alignment
 

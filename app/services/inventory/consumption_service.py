@@ -3,7 +3,7 @@
 Callers own commit/rollback. Lock summaries before reading movement totals so
 concurrent retries of a reference cannot both deduct the same requirement.
 """
-from datetime import date, datetime, time
+from datetime import date, datetime
 from decimal import Decimal
 from sqlalchemy import select
 from app.db.models.inventory_orm import Inventory

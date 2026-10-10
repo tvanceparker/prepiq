@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.services.purchasing.order_service import PurchaseOrderService
-from app.services.utils.purchase_order_note_helper import serialize_purchase_order_notes
+from app.services.purchasing.notes import serialize_purchase_order_notes
 
 
 @pytest.fixture

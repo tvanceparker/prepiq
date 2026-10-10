@@ -3,9 +3,8 @@ from __future__ import annotations
 from app.utils.business_date import sales_day
 
 from app.services.utils.recipe_usage import RecipeUsageExpander
-from app.services.utils.inventory_consumption import InventoryConsumption
+from app.services.inventory.consumption_service import InventoryConsumption
 
-from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence
@@ -25,7 +24,6 @@ from app.repositories.restaurants_repo import RestaurantRepository
 from app.repositories.sales_repo import SalesRepository
 from app.repositories.alerts_repo import AlertRepository
 from app.services.alerts_service import AlertsService
-from app.services.utils.unit_conversion import convert_unit, normalize_unit
 
 
 class InventoryDeductionHelper:

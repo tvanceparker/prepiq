@@ -11,7 +11,7 @@ from app.repositories.restaurants_repo import RestaurantRepository
 from app.schemas.order_dto import OrderCreate, OrderUpdate
 from app.utils.logger_helpers import log_method
 from app.sockets.connection_manager import manager
-from app.services.utils.inventory_deduction_helper import InventoryDeductionHelper
+from app.services.inventory.deduction_service import InventoryDeductionHelper
 from app.core.logging import logger
 from app.services.utils.subscription_tiers import (
     is_full_service_tier,

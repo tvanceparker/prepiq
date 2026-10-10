@@ -11,7 +11,7 @@ from app.db.models.purchase_orders_orm import PurchaseOrder
 from app.schemas.inventory_dto import PurchaseOrderDTO
 from app.services.inventory_service import InventoryService
 from app.services.purchasing.order_service import PurchaseOrderService
-from app.services.utils.purchase_order_note_helper import parse_purchase_order_notes
+from app.services.purchasing.notes import parse_purchase_order_notes
 from tests.purchasing.helpers import DAY, draft, item
 
 

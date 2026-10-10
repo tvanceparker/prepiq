@@ -21,7 +21,7 @@ from app.services.purchasing.serialization import (
     serialize_purchase_order,
     serialize_purchase_order_item,
 )
-from app.services.utils.purchase_order_note_helper import serialize_purchase_order_notes
+from app.services.purchasing.notes import serialize_purchase_order_notes
 
 
 class PurchaseOrderService:
@@ -77,13 +77,13 @@ class PurchaseOrderService:
     async def create_purchase_order(
         self, supplier_id: Optional[int], expected_delivery_date, items: list,
         notes: Optional[str] = None, *, review_context: Optional[dict] = None,
-        system_note: Optional[str] = None,
+        system_note: Optional[str] = None, order_date: Optional[date] = None,
     ) -> dict:
         async with self.db.begin_nested():
             order = await self.purchase_order_repo.create({
                 "restaurant_id": self.restaurant_id,
                 "supplier_id": supplier_id,
-                "order_date": date.today(),
+                "order_date": order_date or date.today(),
                 "expected_delivery_date": expected_delivery_date,
                 "status": "cart",
                 "total_order_price": 0.0,
@@ -138,7 +138,7 @@ class PurchaseOrderService:
         return date.today() + timedelta(days=max_lead_time)
 
     async def update_purchase_order_status(self, order_id: int, status: str) -> dict:
-        """Update non-receipt statuses; InventoryService coordinates delivered."""
+        """Update non-receipt statuses; PurchaseOrderReceivingService coordinates delivered."""
         if status == "delivered":
             raise ValueError("Delivered status requires receiving the purchase order into inventory.")
         async with self.db.begin_nested():

@@ -18,8 +18,8 @@ from app.db.models.batch_recipe_ingredients_orm import BatchRecipeIngredient
 from app.db.models.prep_schedule_orm import PrepSchedule
 from app.db.models.purchase_orders_orm import PurchaseOrder
 from app.db.models.purchase_order_items_orm import PurchaseOrderItem
-from app.services.utils.inventory_consumption import InventoryConsumption
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.consumption_service import InventoryConsumption
+from app.services.inventory.statistics_service import InventoryStatsService
 from app.services.prep_service import PrepService
 from app.services.prep_planning_service import PrepPlanningService
 from app.services.reorder_forecast_engine import ReorderForecastEngine
@@ -268,7 +268,7 @@ async def test_small_quantities_survive_conversion_and_persistence(db):
 async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db):
     """Only model fitting is deterministic; business stages use their real repositories."""
     from app.services.eod_service import EODService
-    from app.services.inventory_service import InventoryService
+    from app.services.purchasing.receiving_service import PurchaseOrderReceivingService
     from app.db.models.restaurants_orm import Restaurant
     from app.db.models.menu_items_orm import MenuItem
     from app.db.models.recipes_orm import Recipe
@@ -324,7 +324,7 @@ async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db)
     assert item.quantity_ordered > 0 and item.pack_count * item.pack_quantity == item.quantity_ordered
     order.status = 'pending'
     await db.commit()
-    inventory_service = InventoryService(db, 1, 'full', 1)
+    inventory_service = PurchaseOrderReceivingService(db, 1, 'full', 1)
     await inventory_service.receive_purchase_order(order.order_id, actual_delivery_date=DAY + timedelta(days=1))
     await db.commit()
     received = item.quantity_ordered
@@ -360,7 +360,7 @@ def test_shadow_benchmark_conserves_food_and_cannot_see_future():
 
 @pytest.mark.asyncio
 async def test_partial_reference_retry_keeps_successes_and_fills_only_missing_item(db):
-    from app.services.utils.inventory_deduction_helper import InventoryDeductionHelper
+    from app.services.inventory.deduction_service import InventoryDeductionHelper
     db.add(Ingredient(ingredient_id=2, restaurant_id=1, name='Rice', unit='kg'))
     await stock(db, item_id=1, quantity=3)
     missing = await stock(db, item_id=2, quantity=0)

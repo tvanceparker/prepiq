@@ -2,13 +2,13 @@
 
 ## Status and scope
 
-This is the target ownership and migration plan for the backend, reviewed October 10, 2026 after the first purchasing extraction. It defines the owners before further services are split. Proposed paths and class names below are destinations, not files already implemented.
+This is the target ownership and migration plan for the backend, reviewed October 10, 2026 after purchasing and inventory/receiving extraction. It defines the owners for the remaining service migrations. Paths and class names below are destinations unless marked implemented.
 
 The backend remains one FastAPI application and one database. Keep the existing async SQLAlchemy, tenant-scoped repositories, request dependencies, Basic/Full behavior, and shared web/mobile contracts. Organize services by business responsibility, and give the other layers matching domain ownership.
 
-The first implemented slice is `PurchaseOrderService` and its shared serializers. Receiving and reorder planning still live in `InventoryService`. The latest backend validation was **426 passed, 11 existing skips**, including local database locking/migration checks; the extracted purchasing package had 100% line and branch coverage. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) for the exact scope and database-validation limits.
+Stages 1 and 2 are implemented for the purchasing and stock workflows formerly in `InventoryService`, including supplier management, physical receiving, stock queries/counts/adjustments, discrepancies and manual waste. EOD draft creation now calls purchasing. Canonical consumption, deduction, statistics and PO notes moved to their owners, with all supported imports migrated. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md) for behavior, validation and remaining coupling. The catalog's mixed ingredient/supplier writer is still a stage 3 migration; statistics decoupling remains stage 5.
 
-The original [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md) remains the pre-extraction audit and removal evidence. This document refines its broad proposal into named owners, boundaries, and an execution order. [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps all **215 current Python modules** in `app/`, including persistence models, route/schema adapters, infrastructure, and retirement candidates. Mixed files have multiple destinations; that is a signal to split their responsibilities, not permission for multiple services to write the same business state.
+The original [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md) remains the pre-extraction audit and removal evidence. This document refines its broad proposal into named owners, boundaries, and an execution order. [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps all **228 current Python modules** in `app/`, including persistence models, route/schema adapters, infrastructure, and retirement candidates. Mixed files have multiple destinations; that is a signal to split their responsibilities, not permission for multiple services to write the same business state.
 
 ## The domain map
 
@@ -90,7 +90,7 @@ Create a class for a cohesive workflow with dependencies or state. Use a plain f
 | Domain | Proposed implementations | First source to split or move |
 | --- | --- | --- |
 | Catalog | `MenuService` (`menu_service.py`), `IngredientService`, `RecipeService`, `BatchRecipeService`, `recipe_usage.py`, `graph_validation.py` | `menu_service.py`, definition methods in prep, menu mutations in dashboard, existing recipe helpers |
-| Inventory | `InventoryQueryService`, `InventoryAdjustmentService`, `InventoryReceiptService`, canonical `InventoryConsumption`, `InventoryDiscrepancyService`, `InventoryStatisticsService`, `InventoryWasteService` | Remaining stock methods in inventory, stats service, consumption/deduction helpers, manual waste methods in prep |
+| Inventory | `InventoryQueryService`, `InventoryAdjustmentService`, `InventoryReceiptService`, canonical `InventoryConsumption`, `InventoryDiscrepancyService`, `existing `InventoryStatsService``, `InventoryWasteService` | Remaining stock methods in inventory, stats service, consumption/deduction helpers, manual waste methods in prep |
 | Purchasing | Existing `PurchaseOrderService`, `SupplierService`, `PurchaseOrderReceivingService`, `serialization.py`, `notes.py` | Current purchasing package, supplier/order-receipt methods in inventory, shared PO notes helper |
 | Replenishment | `ReplenishmentService` (`suggestion_service.py`), engine, explicit context builder, `policies.py`, `cadence.py`, `lot_projection.py`, `packs.py`, explanation functions | Reorder engine/package, suggestion assembly in inventory/EOD, replenishment-policy helper |
 | Prep | `PrepScheduleService`, `PrepPlanningService`, `PrepProductionService` | Prep service/planner. Batch definitions go to catalog; waste deduction goes to inventory. |
@@ -180,8 +180,8 @@ Complete the ownership map before the next extraction. Then migrate one coherent
 | Stage | Work | Completion evidence |
 | --- | --- | --- |
 | 0 — Domain inventory | This plan and complete module ownership map. Record ambiguous fields/policies and supported callers. | Every current module has a destination or explicit platform/legacy disposition. No application behavior changes in this stage. |
-| 1 — Purchasing foundation | Reads/drafts/shared serialization already extracted. Finish supplier ownership and route/DTO boundaries; remove old imports as callers migrate. | Order lifecycle/API/tenant/rollback coverage, pack/note preservation; purchase-order ownership remains explicit. |
-| 2 — Stock and receiving | Extract inventory queries, adjustments/counts, canonical consumption, discrepancies/manual waste, and purchasing receipt coordination. | Physical stock/movement invariants, full/partial/replayed receipts, invalid replay, FEFO, six-decimal quantities, transaction failures and database concurrency. |
+| 1 — Purchasing foundation (implemented) | Reads/drafts/statuses, supplier ownership and route/DTO boundaries extracted from inventory; old supported imports migrated. | Order lifecycle/API/tenant/rollback coverage, pack/note preservation; purchase-order ownership remains explicit. |
+| 2 — Stock and receiving (implemented) | Inventory queries, adjustments/counts, discrepancies/manual waste and receipt coordination extracted; canonical consumption/deduction/statistics moved. | Physical stock/movement invariants, full/partial/replayed receipts, invalid replay, FEFO, six-decimal quantities, transaction failures and database concurrency. |
 | 3 — Catalog and production | Move menu/ingredient/recipe/batch definitions, then prep schedules/planning/production. Migrate duplicate dashboard/menu and prep definition methods. | Graph validation, recipe expansion, dated material demand, production atomicity/replay, waste identity, tenant checks. |
 | 4 — Sales and integrations | Establish canonical import/mutation/ingestion owners, then POS connection/mapping/sync services. Retain existing endpoints through adapters. | Conflict/import completeness, provider normalization, merchant-to-tenant routing, replay, auth context and rollback. |
 | 5 — Forecasting | Separate features/strategies/snapshots/query/scoring/persistence around the canonical pipeline. Decouple inventory statistics from model training. | Frozen snapshot replay, training/inference schema parity, observable-outcome scoring, Basic/Full equivalence, business dates. |
@@ -216,4 +216,4 @@ Test pure rules with concrete cases; test persistence with real repositories; te
 
 During migration, add focused architecture checks for route-to-repository shortcuts, repository-owned commits, and specific prohibited imports once those boundaries are implemented. Use explicit temporary exceptions for remaining legacy callers. Documentation states what is implemented versus planned and records remaining skips/validation limits.
 
-The next implementation slice is supplier ownership and the inventory/receiving boundary. This plan establishes the rest of the owners before that work starts.
+The next implementation slice is stage 3: catalog definitions and prep production. Migrate the mixed ingredient/supplier endpoint through the purchasing owner, move recipe rules to catalog, and then separate prep scheduling and production with preserved atomicity. Replenishment remains in the reduced `InventoryService` until stage 6.

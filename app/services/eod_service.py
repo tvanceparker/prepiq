@@ -20,8 +20,6 @@ from app.repositories.alerts_repo import AlertRepository
 from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
 from app.repositories.orders_repo import OrdersRepository
 from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.repositories.supplier_repo import SupplierRepository
 from app.repositories.eod_purchase_order_suggestion_repo import (
     EODPurchaseOrderSuggestionRepository,
@@ -30,16 +28,15 @@ from app.repositories.ingredients_repo import IngredientRepository
 from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
 from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
 from app.services.forecasting_engine import ForecastingEngine, convert_forecast_dict_to_list
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 from app.services.reorder_forecast_engine import ReorderForecastEngine
 from app.services.forecasting_engine_basic import ForecastingEngineBasic
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.utils.unit_conversion import convert_unit, normalize_unit
-from app.services.utils.inventory_deduction_helper import InventoryDeductionHelper
-from app.services.utils.purchase_order_note_helper import (
+from app.services.inventory.deduction_service import InventoryDeductionHelper
+from app.services.purchasing.notes import (
     build_purchase_order_explanation_item,
     build_purchase_order_review_context,
-    serialize_purchase_order_notes,
 )
 from app.services.utils.forecast_contract import build_forecast_contract
 from app.services.utils.subscription_tiers import (
@@ -59,6 +56,9 @@ from app.db.models.inventory_lot_orm import LotStatus
 
 
 
+from app.services.purchasing.order_service import PurchaseOrderService
+
+
 class EODService:
     def __init__(self, db: AsyncSession, restaurant_id: int, subscription_tier: str = None, employee_id = None):
         """Runs all end-of-day tasks in order: sales aggregation, spoilage, forecasting, reordering, and logging."""
@@ -75,8 +75,9 @@ class EODService:
             db, restaurant_id
         )
         self.ingredient_supplier_repo = IngredientSupplierRepository(db, restaurant_id)
-        self.purchase_order_repo = PurchaseOrderRepository(db, restaurant_id)
-        self.purchase_order_item_repo = PurchaseOrderItemRepository(db, restaurant_id)
+        self.purchase_order_service = PurchaseOrderService(db, restaurant_id, subscription_tier, employee_id)
+        self.purchase_order_repo = self.purchase_order_service.purchase_order_repo
+        self.purchase_order_item_repo = self.purchase_order_service.purchase_order_item_repo
         self.supplier_repo = SupplierRepository(db, restaurant_id)
         self.prep_schedule_repo = PrepScheduleRepository(db, restaurant_id)
         self.inventory_lot_repo = InventoryLotRepository(db, restaurant_id)
@@ -831,7 +832,7 @@ class EODService:
         from app.db.models.inventory_orm import Inventory
         from app.db.models.inventory_lot_orm import InventoryLot
         from app.db.models.inventory_usage_log_orm import InventoryUsageLog
-        from app.services.utils.inventory_consumption import remaining_quantity
+        from app.services.inventory.consumption_service import remaining_quantity
         expired = await self.inventory_lot_repo.get_expired_available_lots(target_date)
         for candidate in sorted(expired, key=lambda lot: (lot.inventory_id, lot.lot_id)):
             async with self.db.begin_nested():
@@ -1122,7 +1123,6 @@ class EODService:
                 )
                 continue
 
-            lead_time = items[0]["lead_time_days"] or 0
             order_date = max((self.reorder_engine._normalize_date_value(item.get("next_order_date")) or effective_run_date + timedelta(days=1) for item in items))
             expected_delivery_date = max((self.reorder_engine._normalize_date_value(item.get("expected_delivery_date")) or order_date + timedelta(days=item["lead_time_days"] or 0) for item in items))
             notes = self._build_eod_auto_po_note(effective_run_date, supplier_id)
@@ -1132,65 +1132,26 @@ class EODService:
                 explanation_items=[build_purchase_order_explanation_item(item) for item in items],
             )
 
-            total_order_price = Decimal("0.00")
-
-            # Step 1: Create the order (temporarily, total price is 0)
-            order = await self.purchase_order_repo.create(
-                {
-                    "restaurant_id": self.restaurant_id,
-                    "supplier_id": supplier_id,
-                    "order_date": order_date,
-                    "expected_delivery_date": expected_delivery_date,
-                    "status": "cart",
-                    "total_order_price": total_order_price,  # placeholder
-                    "notes": serialize_purchase_order_notes(
-                        system_note=notes,
-                        review_context=review_context,
-                    ),
-                }
-            )
-
-            order_id = order.order_id
-            await self.po_suggestion_repo.mark_written_for_supplier(
-                effective_run_date,
-                supplier_id,
-                order_id,
-            )
-            # Step 2: Create order items and calculate total price
+            po_items = []
             for item in items:
-                ingredient_id = item["ingredient_id"]
-                ingredient_supplier_id = item["ingredient_supplier_id"]
-                quantity_ordered = Decimal(item["total_quantity_ordered"])
-                unit = item["supplier_unit"]
-
                 unit_price = await self.ingredient_supplier_repo.get_price_per_unit(
-                    ingredient_supplier_id=item["ingredient_supplier_id"]
-                )
-
-                total_item_price = quantity_ordered * Decimal(unit_price)
-                total_order_price += total_item_price
-
-                await self.purchase_order_item_repo.create(
-                    {
-                        "restaurant_id": self.restaurant_id,
-                        "order_id": order_id,
-                        "ingredient_id": ingredient_id,
-                        "ingredient_supplier_id": ingredient_supplier_id,
-                        "quantity_ordered": quantity_ordered,
-                        "pack_quantity": item.get("pack_quantity"),
-                        "pack_count": item.get("suggested_packs_to_order"),
-                        "unit": unit,
-                        "unit_price": Decimal(unit_price),
-                        "total_item_price": total_item_price,
-                    }
-                )
-
-            # Step 3: Update order with final total
-            await self.purchase_order_repo.update(
-                order_id,
-                {"total_order_price": total_order_price}
+                    ingredient_supplier_id=item["ingredient_supplier_id"])
+                po_items.append({
+                    "ingredient_id": item["ingredient_id"],
+                    "ingredient_supplier_id": item["ingredient_supplier_id"],
+                    "quantity_ordered": Decimal(str(item["total_quantity_ordered"])),
+                    "pack_quantity": item.get("pack_quantity"),
+                    "pack_count": item.get("suggested_packs_to_order"),
+                    "unit": item["supplier_unit"], "unit_price": Decimal(str(unit_price)),
+                })
+            result = await self.purchase_order_service.create_purchase_order(
+                supplier_id=supplier_id, expected_delivery_date=expected_delivery_date,
+                items=po_items, system_note=notes, review_context=review_context,
+                order_date=order_date,
             )
-        
+            await self.po_suggestion_repo.mark_written_for_supplier(
+                effective_run_date, supplier_id, result["order_id"])
+
         logger.info("[EOD] Purchase orders written successfully")
 
     from datetime import date, timedelta

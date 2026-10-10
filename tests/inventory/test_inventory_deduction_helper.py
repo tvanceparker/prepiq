@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.services.utils.inventory_deduction_helper import InventoryDeductionHelper
+from app.services.inventory.deduction_service import InventoryDeductionHelper
 
 
 @pytest.fixture
@@ -14,6 +14,14 @@ def deduction_helper(mock_db):
     helper.alert_repo = AsyncMock()
     helper.alerts_service = AsyncMock()
     return helper
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("settings,enabled", [(None, False), ({"settings": {}}, False),
+    ({"settings": {"inventory_deduction_mode": "real_time"}}, True)])
+async def test_real_time_setting_defaults_to_eod(deduction_helper, settings, enabled):
+    deduction_helper.restaurant_repo.get_settings = AsyncMock(return_value=settings)
+    assert await deduction_helper.is_real_time_enabled() is enabled
 
 
 @pytest.mark.asyncio

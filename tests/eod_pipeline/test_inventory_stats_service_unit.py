@@ -8,7 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 
 
 class TestInventoryStatsServiceUnit:

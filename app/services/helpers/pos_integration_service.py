@@ -22,7 +22,7 @@ from app.repositories.pos_merchant_mappings_repo import POSMerchantMappingsRepos
 from app.repositories.orders_repo import OrdersRepository
 from app.services.order_service import OrderService
 from app.services.helpers.pos_menu_matcher import POSMenuMatcher
-from app.services.utils.inventory_deduction_helper import InventoryDeductionHelper
+from app.services.inventory.deduction_service import InventoryDeductionHelper
 from app.services.utils.subscription_tiers import is_full_service_tier
 from app.repositories.sales_repo import SalesRepository
 from app.schemas.order_dto import OrderCreate, OrderItemCreate

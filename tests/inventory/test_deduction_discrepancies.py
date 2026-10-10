@@ -5,7 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.inventory_service import InventoryService
+from app.services.inventory.discrepancy_service import InventoryDiscrepancyService
+from app.services.inventory.adjustment_service import InventoryAdjustmentService
 
 
 class _AsyncBegin:
@@ -18,7 +19,7 @@ class _AsyncBegin:
 
 @pytest.fixture
 def inventory_service(mock_db):
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
+    service = InventoryDiscrepancyService(mock_db, 1, 'full', employee_id=7)
     service.alert_repo = AsyncMock()
     service.discrepancy_repo = AsyncMock()
     service.discrepancy_repo.get_open.return_value = []
@@ -285,7 +286,7 @@ async def test_get_inventory_discrepancy_history_returns_resolved_entries(invent
 
 @pytest.mark.asyncio
 async def test_resolve_satisfied_deduction_alerts_clears_matching_alerts(mock_db):
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
+    service = InventoryDiscrepancyService(mock_db, 1, 'full', employee_id=7)
     service.alert_repo = AsyncMock()
     service.discrepancy_repo = AsyncMock()
 
@@ -324,7 +325,7 @@ async def test_resolve_satisfied_deduction_alerts_clears_matching_alerts(mock_db
 
 @pytest.mark.asyncio
 async def test_resolve_manual_inventory_review_flags_clears_all_open_rows_for_item(mock_db):
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
+    service = InventoryDiscrepancyService(mock_db, 1, 'full', employee_id=7)
     service.alert_repo = AsyncMock()
     service.discrepancy_repo = AsyncMock()
 
@@ -374,19 +375,19 @@ async def test_resolve_manual_inventory_review_flags_clears_all_open_rows_for_it
 
 @pytest.mark.asyncio
 async def test_set_inventory_current_stock_adds_delta_to_selected_lot(mock_db):
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
+    service = InventoryAdjustmentService(mock_db, 1, 'full', employee_id=7)
     service.db.begin_nested = MagicMock(return_value=_AsyncBegin())
     service.inventory_repo = AsyncMock()
     service.inventory_lot_repo = AsyncMock()
     service.inventory_usage_log_repo = AsyncMock()
-    service.inventory_stats = AsyncMock()
     service.alert_repo = AsyncMock()
-    service.resolve_manual_inventory_review_flags = AsyncMock(return_value=1)
-    service.inventory_stats.get_lot_remaining = AsyncMock(side_effect=[Decimal('4')])
+    service.discrepancy_service.resolve_manual_inventory_review_flags = AsyncMock(return_value=1)
+    service.inventory_usage_log_repo.get_all_by_lot_id.return_value = []
 
     inventory_item = SimpleNamespace(inventory_id=12, ingredient_id=101, unit='lb')
     lot = SimpleNamespace(
         lot_id=500,
+        quantity=Decimal("4"),
         ingredient_id=101,
         unit='lb',
         delivery_date=datetime(2026, 3, 30).date(),
@@ -417,19 +418,19 @@ async def test_set_inventory_current_stock_adds_delta_to_selected_lot(mock_db):
 
 @pytest.mark.asyncio
 async def test_handle_inventory_adjustment_normalizes_manual_addition_to_signed_adjustment(mock_db):
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
+    service = InventoryAdjustmentService(mock_db, 1, 'full', employee_id=7)
     service.db.begin_nested = MagicMock(return_value=_AsyncBegin())
     service.inventory_repo = AsyncMock()
     service.inventory_lot_repo = AsyncMock()
     service.inventory_usage_log_repo = AsyncMock()
-    service.inventory_stats = AsyncMock()
     service.alert_repo = AsyncMock()
-    service.resolve_manual_inventory_review_flags = AsyncMock(return_value=0)
-    service.inventory_stats.get_lot_remaining = AsyncMock(side_effect=[Decimal('4')])
+    service.discrepancy_service.resolve_manual_inventory_review_flags = AsyncMock(return_value=0)
+    service.inventory_usage_log_repo.get_all_by_lot_id.return_value = []
 
     inventory_item = SimpleNamespace(inventory_id=12, ingredient_id=101, unit='lb')
     lot = SimpleNamespace(
         lot_id=500,
+        quantity=Decimal("4"),
         inventory_id=12,
         ingredient_id=101,
         unit='lb',
@@ -459,19 +460,19 @@ async def test_handle_inventory_adjustment_normalizes_manual_addition_to_signed_
 
 @pytest.mark.asyncio
 async def test_set_inventory_current_stock_removes_delta_fifo(mock_db):
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
+    service = InventoryAdjustmentService(mock_db, 1, 'full', employee_id=7)
     service.db.begin_nested = MagicMock(return_value=_AsyncBegin())
     service.inventory_repo = AsyncMock()
     service.inventory_lot_repo = AsyncMock()
     service.inventory_usage_log_repo = AsyncMock()
-    service.inventory_stats = AsyncMock()
     service.alert_repo = AsyncMock()
-    service.resolve_manual_inventory_review_flags = AsyncMock(return_value=0)
-    service.inventory_stats.get_lot_remaining = AsyncMock(side_effect=[Decimal('2'), Decimal('5')])
+    service.discrepancy_service.resolve_manual_inventory_review_flags = AsyncMock(return_value=0)
+    service.inventory_usage_log_repo.get_all_by_lot_id.return_value = []
 
     inventory_item = SimpleNamespace(inventory_id=12, ingredient_id=101, unit='lb')
     older_lot = SimpleNamespace(
         lot_id=100,
+        quantity=Decimal("2"),
         ingredient_id=101,
         unit='lb',
         delivery_date=datetime(2026, 3, 28).date(),
@@ -479,6 +480,7 @@ async def test_set_inventory_current_stock_removes_delta_fifo(mock_db):
     )
     newer_lot = SimpleNamespace(
         lot_id=101,
+        quantity=Decimal("5"),
         ingredient_id=101,
         unit='lb',
         delivery_date=datetime(2026, 3, 30).date(),

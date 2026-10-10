@@ -17,15 +17,16 @@ class InventoryLotRepository(BaseRepository):
         super().__init__(db, InventoryLot, restaurant_id, pk_field="lot_id")
 
     async def get_inventory_lots_by_inventory_and_restaurant(
-        self, inventory_id: int
+        self, inventory_id: int, *, for_update: bool = False
     ) -> List[InventoryLot]:
         """Fetch all lots for a given inventory item and restaurant."""
-        result = await self.db.execute(
-            select(InventoryLot).filter(
-                InventoryLot.inventory_id == inventory_id,
-                InventoryLot.restaurant_id == self.restaurant_id,
-            )
+        query = select(InventoryLot).where(
+            InventoryLot.inventory_id == inventory_id,
+            InventoryLot.restaurant_id == self.restaurant_id,
         )
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        result = await self.db.execute(query)
         return result.scalars().all()
 
     async def get_lots_by_ingredient_id(self, ingredient_id: int) -> List[InventoryLot]:
@@ -56,9 +57,6 @@ class InventoryLotRepository(BaseRepository):
         self, inventory_id: int, max_days_old: int = 30
     ):
         threshold_date = date.today() - timedelta(days=max_days_old)
-        print(
-            f"Threshold date: {threshold_date}"
-        )  # Debug print to check the threshold date
 
         result = await self.db.execute(
             select(InventoryLot)
@@ -72,9 +70,6 @@ class InventoryLotRepository(BaseRepository):
 
         # Convert the result into a list
         result_list = result.scalars().all()
-        print(
-            f"Query result: {result_list}"
-        )  # Debug print to inspect the actual result
 
         return result_list
 

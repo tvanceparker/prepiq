@@ -54,41 +54,38 @@ Purpose:
 - menu items, recipes, ingredients, supplier-linked ingredient data
 - recipe usage and editor-backed CRUD flows
 
-### InventoryService
+### Inventory owners
 
-Purpose:
+`app/services/inventory/` separates responsibilities:
 
-- inventory views and adjustments
-- supplier relationships
-- stock movement and lot-level workflows
-- physical purchase-order receiving and receipt replay
-- PO suggestion generation and forecast-linked review context
-- suggestion-to-draft orchestration through `PurchaseOrderService`
+- `InventoryQueryService`: stock views, lot/usage details and movement history.
+- `InventoryAdjustmentService`: counted stock, signed adjustments and reconciliation.
+- `InventoryReceiptService`: normalized physical intake, unit conversion, lots and summary rollup.
+- `InventoryDiscrepancyService`: persisted and legacy discrepancy reads/resolution.
+- `InventoryWasteService`: manual raw/prepared waste, retry identities and attributed history.
+- `InventoryConsumption`: canonical FEFO allocation and movement recording.
+- `InventoryDeductionHelper`: menu/material demand deduction and discrepancy orchestration.
+- `InventoryStatsService` (`statistics_service.py`): usage, variability, usable stock, supplier lead times and shelf life. Its forecast dependency is a stage 5 cleanup task.
 
-### PurchaseOrderService
+`InventoryService` now retains forecast/replenishment views, stock watch, suggestion generation and suggestion-to-draft handoff. Its final replenishment extraction is stage 6. See [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md).
 
-Lives in `app/services/purchasing/order_service.py` and owns:
+### Purchasing owners
 
-- purchase-order creation, listing, and detail retrieval
-- draft item additions, edits, removals, and order deletion
-- non-receipt status changes and expected-delivery refresh on submission
-- shared item construction and persisted-line order totals
+`app/services/purchasing/` contains:
 
-Mutations use savepoints and tenant-scoped row locks. The caller owns the final commit. `purchasing/serialization.py` centralizes order responses and receipt variance rules. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) for boundaries and validation.
+- `PurchaseOrderService`: reads, drafts, non-receipt statuses, item rules and totals.
+- `SupplierService`: supplier/offer management and purchasing views.
+- `PurchaseOrderReceivingService`: order locks, receipt quantities/replay, manual pack normalization and inventory receipt coordination.
+- `serialization.py` and `notes.py`: shared response/variance and note/review-envelope rules.
 
-### InventoryStatsService
-
-Purpose:
-
-- average usage, variability, lead time, shelf life, MOQ, and stock-level inputs
-- support for reorder and ABC logic
+Mutations use savepoints and tenant-scoped locks; the caller owns the final commit. EOD creates drafts through the same purchasing operation. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md).
 
 ### PrepService
 
 Purpose:
 
 - prep schedules and logs
-- waste logs
+- waste compatibility adapters delegating to `InventoryWasteService`
 - batch recipe creation, update, deletion, and usage views
 
 ### ProfitAnalyticsService
@@ -195,8 +192,8 @@ Purpose:
 Important helper/service-adjacent areas include:
 
 - POS integration helpers under `app/services/helpers/`
-- purchase order note helpers under `app/services/utils/`
-- inventory deduction helpers under `app/services/utils/`
+- purchase order note rules in `app/services/purchasing/notes.py`
+- canonical consumption/deduction in `app/services/inventory/`
 - permission utilities for role-aware checks
 
 ## Assistant Integration Guidance
@@ -204,7 +201,7 @@ Important helper/service-adjacent areas include:
 If a future assistant needs live operational answers, the first retrieval targets should be:
 
 - `SalesForecastService`
-- `InventoryService`
+- `InventoryQueryService` and focused stock/purchasing owners
 - `MenuService`
 - `PrepService`
 - `TeamService`

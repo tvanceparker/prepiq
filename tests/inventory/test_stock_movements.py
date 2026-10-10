@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.inventory_service import InventoryService
+from app.services.inventory.query_service import InventoryQueryService
 
 
 class _ScalarResult:
@@ -25,7 +25,7 @@ class _ExecuteResult:
 
 @pytest.fixture
 def inventory_service(mock_db):
-    service = InventoryService(mock_db, 1, 'pro', employee_id=7)
+    service = InventoryQueryService(mock_db, 1, 'pro', employee_id=7)
     service.ingredient_repo = AsyncMock()
     service.batch_recipe_repo = AsyncMock()
     service.ingredient_supplier_repo = AsyncMock()

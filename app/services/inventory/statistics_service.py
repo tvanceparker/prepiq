@@ -1,9 +1,8 @@
-# app/services/inventory_stats_service.py
+# app/services/inventory/statistics_service.py
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
-import math
 from statistics import mean, pstdev
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +14,7 @@ from app.repositories.ingredients_repo import IngredientRepository
 from app.services.reorder.lot_projection import ReorderLotProjectionHelper
 from app.services.forecasting_engine import ForecastingEngine
 from app.services.utils.unit_conversion import convert_unit
-from app.services.utils.inventory_consumption import remaining_quantity
+from app.services.inventory.consumption_service import remaining_quantity
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
 

@@ -11,7 +11,7 @@ from app.repositories.batch_recipe_ingredients_repo import BatchRecipeIngredient
 from app.repositories.inventory_lot_repo import InventoryLotRepository
 from app.repositories.prep_schedule_repo import PrepScheduleRepository
 from app.repositories.ingredients_repo import IngredientRepository
-from app.services.inventory_stats_service import InventoryStatsService
+from app.services.inventory.statistics_service import InventoryStatsService
 from app.services.utils.unit_conversion import convert_unit
 
 
