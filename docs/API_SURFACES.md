@@ -26,6 +26,7 @@ Current route modules include:
 - `menu_routes`
 - `sales_forecast_routes`
 - `inventory_routes`
+- `purchasing_routes` (purchase-order reads and draft mutations under `/inventory`)
 - `settings_routes`
 - `alert_routes`
 - `auth_routes`

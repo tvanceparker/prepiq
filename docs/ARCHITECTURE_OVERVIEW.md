@@ -90,6 +90,7 @@ The current service layer includes:
 - `SalesForecastService`
 - `MenuService`
 - `InventoryService`
+- `PurchaseOrderService` (`app/services/purchasing/order_service.py`)
 - `InventoryStatsService`
 - `PrepService`
 - `ProfitAnalyticsService`

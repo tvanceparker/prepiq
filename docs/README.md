@@ -20,6 +20,7 @@ The files listed below are now the primary docs set for this repository.
 - `EOD_PIPELINE.md`
 - `FORECASTING_SYSTEM.md`
 - `INVENTORY_DEDUCTION_AND_PO.md`
+- [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) — implemented purchasing boundary, behavior changes, and checks
 - `REPLENISHMENT_POLICY_ENGINE.md`
 - `ALERTS_AND_DIAGNOSTICS.md`
 - `INTEGRATIONS.md`
@@ -30,6 +31,10 @@ The files listed below are now the primary docs set for this repository.
 - `MOBILE_ARCHITECTURE.md`
 
 ## Review Guidance
+
+The target domains, ownership boundaries, file structure, and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md). [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps every current Python module to its proposed owner or infrastructure/legacy disposition. Read these before the next service extraction.
+
+The current backend cleanup proposal and complete `app/` inventory are in [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md). It records proposed work, removal candidates, notes cleanup, and the pre-refactor test baseline; it is not a description of changes already implemented.
 
 Suggested reading order:
 

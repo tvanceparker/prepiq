@@ -11,6 +11,7 @@ from app.core.middleware import AuthExtractionMiddleware
 from app.api.v1 import (
     menu_routes,
     inventory_routes,
+    purchasing_routes,
     dashboard_routes,
     sales_forecast_routes,
     profit_analytic_routes,
@@ -82,6 +83,7 @@ app.include_router(admin_routes.router, prefix="/api/v1")
 app.include_router(menu_routes.router, prefix="/api/v1")
 app.include_router(sales_forecast_routes.router, prefix="/api/v1")
 app.include_router(inventory_routes.router, prefix="/api/v1")
+app.include_router(purchasing_routes.router, prefix="/api/v1")
 app.include_router(settings_routes.router, prefix="/api/v1")
 app.include_router(alert_routes.router, prefix="/api/v1")
 app.include_router(auth_routes.router, prefix="/api/v1")

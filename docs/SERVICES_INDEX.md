@@ -61,8 +61,20 @@ Purpose:
 - inventory views and adjustments
 - supplier relationships
 - stock movement and lot-level workflows
-- purchase order lifecycle
+- physical purchase-order receiving and receipt replay
 - PO suggestion generation and forecast-linked review context
+- suggestion-to-draft orchestration through `PurchaseOrderService`
+
+### PurchaseOrderService
+
+Lives in `app/services/purchasing/order_service.py` and owns:
+
+- purchase-order creation, listing, and detail retrieval
+- draft item additions, edits, removals, and order deletion
+- non-receipt status changes and expected-delivery refresh on submission
+- shared item construction and persisted-line order totals
+
+Mutations use savepoints and tenant-scoped row locks. The caller owns the final commit. `purchasing/serialization.py` centralizes order responses and receipt variance rules. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) for boundaries and validation.
 
 ### InventoryStatsService
 

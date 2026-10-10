@@ -1,6 +1,5 @@
 from app.services.utils.forecast_snapshot import restore
 from app.services.reorder.pack_contract import pack_order
-# core/services/inventory_service.py
 
 from typing import Any, Dict, List, Optional, Union
 from decimal import Decimal
@@ -15,8 +14,6 @@ from app.repositories.ingredients_repo import IngredientRepository
 from app.repositories.lead_time_data_repo import LeadTimeDataRepository
 from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
 from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.repositories.alerts_repo import AlertRepository
 from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
 from app.repositories.ingredient_forecast_breakdown_repo import IngredientForecastBreakdownRepository
@@ -27,78 +24,18 @@ from app.services.utils.unit_conversion import convert_unit, round_decimal
 from app.services.utils.purchase_order_note_helper import (
     build_purchase_order_explanation_item,
     build_purchase_order_review_context,
-    parse_purchase_order_notes,
-    serialize_purchase_order_notes,
 )
 from app.services.utils.forecast_contract import build_forecast_contract
 from app.services.utils.subscription_tiers import is_full_service_tier
 from app.utils.replenishment_policy import normalize_supplier_cadence_settings
 
+from app.services.purchasing.order_service import PurchaseOrderService
+from app.services.purchasing.serialization import UNSPECIFIED_SUPPLIER_NAME, classify_receipt_variance
+
+
 class InventoryService:
-    UNSPECIFIED_SUPPLIER_NAME = "Unspecified supplier"
+    UNSPECIFIED_SUPPLIER_NAME = UNSPECIFIED_SUPPLIER_NAME
 
-    def _classify_receipt_variance(
-        self,
-        quantity_ordered: Union[Decimal, float, int],
-        quantity_received: Optional[Union[Decimal, float, int]],
-    ) -> tuple[Optional[float], Optional[str]]:
-        if quantity_received is None:
-            return None, None
-
-        ordered_value = float(quantity_ordered or 0)
-        received_value = float(quantity_received)
-        variance_value = received_value - ordered_value
-
-        if abs(variance_value) < 1e-9:
-            variance_status = "matched"
-        elif variance_value < 0:
-            variance_status = "short"
-        else:
-            variance_status = "over"
-
-        return variance_value, variance_status
-
-    async def _resolve_purchase_order_item_received_quantity(
-        self,
-        item,
-        po_status: Optional[str] = None,
-    ) -> Optional[float]:
-        if getattr(item, "quantity_received", None) is not None:
-            return float(item.quantity_received)
-
-        if po_status == "delivered":
-            existing_lot = await self.inventory_lot_repo.get_by_purchase_order_item_id(
-                item.order_item_id, for_update=True
-            )
-            if existing_lot and getattr(existing_lot, "total_received", None) is not None:
-                return float(existing_lot.total_received)
-
-        return None
-
-    async def _serialize_purchase_order_item(self, item, po_status: Optional[str] = None) -> dict:
-        ingredient = await self.ingredient_repo.get_by_id(item.ingredient_id)
-        quantity_received = await self._resolve_purchase_order_item_received_quantity(item, po_status)
-        variance_quantity, variance_status = self._classify_receipt_variance(
-            item.quantity_ordered,
-            quantity_received,
-        )
-
-        return {
-            "order_item_id": item.order_item_id,
-            "order_id": item.order_id,
-            "ingredient_id": item.ingredient_id,
-            "ingredient_name": ingredient.name if ingredient else "Unknown",
-            "ingredient_supplier_id": item.ingredient_supplier_id,
-            "quantity_ordered": float(item.quantity_ordered),
-            "pack_quantity": float(item.pack_quantity) if isinstance(item.pack_quantity, (int, float, Decimal)) else None,
-            "pack_count": item.pack_count if isinstance(item.pack_count, int) else None,
-            "quantity_received": quantity_received,
-            "variance_quantity": variance_quantity,
-            "variance_status": variance_status,
-            "unit": item.unit,
-            "unit_price": float(item.unit_price),
-            "total_item_price": float(item.total_item_price),
-        }
 
     def _build_received_quantity_map(
         self,
@@ -162,203 +99,16 @@ class InventoryService:
             return abs(normalized_quantity), Decimal("0.00")
         return Decimal("0.00"), normalized_quantity
 
-    async def _get_purchase_order_or_raise(self, order_id: int):
-        purchase_order = await self.purchase_order_repo.get_by_id(order_id)
-        if not purchase_order:
-            raise ValueError(f"Purchase order {order_id} not found.")
-        return purchase_order
-
-    def _ensure_purchase_order_is_draft(self, purchase_order, *, action: str) -> None:
-        if getattr(purchase_order, "status", None) != "cart":
-            raise ValueError(
-                f"Cannot {action} purchase order {purchase_order.order_id}: only draft purchase orders can be modified."
-            )
 
     # --- Purchase Orders ---
-    async def create_purchase_order(
-        self,
-        supplier_id: Optional[int],
-        expected_delivery_date,
-        items: list,
-        notes: str = None,
-        *,
-        review_context: Optional[dict] = None,
-        system_note: Optional[str] = None,
-    ) -> dict:
-        """
-        Create a new purchase order with items.
-        """
-        import datetime
-        async with self.db.begin():
-            order_date = datetime.date.today()
-            po_data = {
-                "restaurant_id": self.restaurant_id,
-                "supplier_id": supplier_id,
-                "order_date": order_date,
-                "expected_delivery_date": expected_delivery_date,
-                "status": "cart",
-                "total_order_price": 0.0,
-                "notes": serialize_purchase_order_notes(
-                    user_note=notes,
-                    system_note=system_note,
-                    review_context=review_context,
-                ),
-            }
-            po = await self.purchase_order_repo.create(po_data)
-            total = 0.0
-            item_objs = []
-            for item in items:
-                item_data = {
-                    "restaurant_id": self.restaurant_id,
-                    "order_id": po.order_id,
-                    "ingredient_id": item["ingredient_id"],
-                    "ingredient_supplier_id": item.get("ingredient_supplier_id"),
-                    "quantity_ordered": item["quantity_ordered"],
-                    "pack_quantity": item.get("pack_quantity"),
-                    "pack_count": item.get("pack_count"),
-                    "unit": item["unit"],
-                    "unit_price": item["unit_price"],
-                    "total_item_price": float(item["quantity_ordered"]) * float(item["unit_price"]),
-                }
-                total += item_data["total_item_price"]
-                item_obj = await self.purchase_order_item_repo.create(item_data)
-                item_objs.append(item_obj)
-            await self.purchase_order_repo.update(po.order_id, {"total_order_price": total})
-        return {"order_id": po.order_id, "total_order_price": total, "status": "cart"}
 
-    async def get_purchase_orders(self, status: str = None, supplier_id: int = None) -> list:
-        """
-        List purchase orders, optionally filter by status or supplier.
-        """
-        pos = await self.purchase_order_repo.list_purchase_orders(
-            status=status,
-            supplier_id=supplier_id,
-        )
-        result = []
-        for po in pos:
-            supplier = await self.supplier_repo.get_by_id(po.supplier_id) if po.supplier_id else None
-            items = await self.purchase_order_item_repo.get_by_field("order_id", po.order_id)
-            parsed_notes = parse_purchase_order_notes(getattr(po, "notes", None))
-            item_dtos = []
-            for item in items:
-                item_dtos.append(await self._serialize_purchase_order_item(item, po.status))
-            expected_delivery_stale = bool(
-                po.expected_delivery_date
-                and po.status in {"cart", "pending"}
-                and po.expected_delivery_date < date.today()
-            )
-            result.append({
-                "order_id": po.order_id,
-                "restaurant_id": po.restaurant_id,
-                "supplier_id": po.supplier_id,
-                "supplier_name": supplier.name if supplier else self.UNSPECIFIED_SUPPLIER_NAME,
-                "order_date": po.order_date,
-                "expected_delivery_date": po.expected_delivery_date,
-                "actual_delivery_date": po.actual_delivery_date,
-                "status": po.status,
-                "total_order_price": float(po.total_order_price),
-                "items": item_dtos,
-                "notes": parsed_notes["user_note"],
-                "expected_delivery_stale": expected_delivery_stale,
-                "expected_delivery_status_message": (
-                    "Expected delivery date is in the past. Review before submitting or receiving this order."
-                    if expected_delivery_stale
-                    else None
-                ),
-                "review_context": parsed_notes["review_context"],
-            })
-        return result
-
-    async def get_purchase_order_detail(self, order_id: int) -> dict:
-        """
-        Get a single purchase order with items.
-        """
-        po = await self.purchase_order_repo.get_by_id(order_id)
-        if not po:
-            return None
-        supplier = await self.supplier_repo.get_by_id(po.supplier_id) if po.supplier_id else None
-        items = await self.purchase_order_item_repo.get_by_field("order_id", po.order_id)
-        parsed_notes = parse_purchase_order_notes(getattr(po, "notes", None))
-        item_dtos = []
-        for item in items:
-            item_dtos.append(await self._serialize_purchase_order_item(item, po.status))
-        expected_delivery_stale = bool(
-            po.expected_delivery_date
-            and po.status in {"cart", "pending"}
-            and po.expected_delivery_date < date.today()
-        )
-        return {
-            "order_id": po.order_id,
-            "restaurant_id": po.restaurant_id,
-            "supplier_id": po.supplier_id,
-            "supplier_name": supplier.name if supplier else self.UNSPECIFIED_SUPPLIER_NAME,
-            "order_date": po.order_date,
-            "expected_delivery_date": po.expected_delivery_date,
-            "actual_delivery_date": po.actual_delivery_date,
-            "status": po.status,
-            "total_order_price": float(po.total_order_price),
-            "items": item_dtos,
-            "notes": parsed_notes["user_note"],
-            "expected_delivery_stale": expected_delivery_stale,
-            "expected_delivery_status_message": (
-                "Expected delivery date is in the past. Review before submitting or receiving this order."
-                if expected_delivery_stale
-                else None
-            ),
-            "review_context": parsed_notes["review_context"],
-        }
 
     async def update_purchase_order_status(self, order_id: int, status: str) -> dict:
-        """
-        Update the status of a purchase order (cart, pending, delivered, etc).
-        """
+        """Coordinate physical receipt or delegate other status changes to purchasing."""
         if status == "delivered":
             return await self.receive_purchase_order(order_id)
+        return await self.purchase_order_service.update_purchase_order_status(order_id, status)
 
-        purchase_order = await self.purchase_order_repo.get_by_id(order_id)
-        if not purchase_order:
-            raise ValueError(f"Purchase order {order_id} not found.")
-
-        update_payload: Dict[str, Any] = {"status": status}
-        expected_delivery_refreshed = False
-
-        if status == "pending":
-            refreshed_expected_delivery = await self._calculate_expected_delivery_for_order(order_id)
-            if refreshed_expected_delivery and (
-                purchase_order.expected_delivery_date is None
-                or purchase_order.expected_delivery_date < date.today()
-            ):
-                update_payload["expected_delivery_date"] = refreshed_expected_delivery
-                expected_delivery_refreshed = True
-
-        await self.purchase_order_repo.update(order_id, update_payload)
-        return {
-            "order_id": order_id,
-            "status": status,
-            "expected_delivery_date": update_payload.get(
-                "expected_delivery_date",
-                purchase_order.expected_delivery_date,
-            ),
-            "expected_delivery_refreshed": expected_delivery_refreshed,
-        }
-
-    async def _calculate_expected_delivery_for_order(self, order_id: int) -> Optional[date]:
-        items = await self.purchase_order_item_repo.get_by_field("order_id", order_id)
-        if not items:
-            return None
-
-        max_lead_time = 0
-        for item in items:
-            if not getattr(item, "ingredient_supplier_id", None):
-                continue
-            ingredient_supplier = await self.ingredient_supplier_repo.get_by_id(
-                item.ingredient_supplier_id
-            )
-            if not ingredient_supplier:
-                continue
-            max_lead_time = max(max_lead_time, int(ingredient_supplier.lead_time_days or 0))
-
-        return date.today() + timedelta(days=max_lead_time)
 
     async def receive_purchase_order(
         self,
@@ -436,7 +186,7 @@ class InventoryService:
                         item.order_item_id,
                         {"quantity_received": existing_lot.total_received},
                     )
-                variance_quantity, variance_status = self._classify_receipt_variance(
+                variance_quantity, variance_status = classify_receipt_variance(
                     quantity_ordered,
                     existing_received_quantity,
                 )
@@ -474,7 +224,7 @@ class InventoryService:
                 {"quantity_received": Decimal(str(requested_received_quantity))},
             )
             newly_received_count += 1
-            variance_quantity, variance_status = self._classify_receipt_variance(
+            variance_quantity, variance_status = classify_receipt_variance(
                 quantity_ordered,
                 requested_received_quantity,
             )
@@ -518,116 +268,6 @@ class InventoryService:
             "received_items": received_items,
         }
 
-    async def add_item_to_purchase_order(self, order_id: int, item: dict) -> dict:
-        """
-        Add an item to an existing purchase order.
-        """
-        from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
-        from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-
-        poi_repo = PurchaseOrderItemRepository(self.db, self.restaurant_id)
-        po_repo = PurchaseOrderRepository(self.db, self.restaurant_id)
-        item_data = {
-            "restaurant_id": self.restaurant_id,
-            "order_id": order_id,
-            "ingredient_id": item["ingredient_id"],
-            "ingredient_supplier_id": item.get("ingredient_supplier_id"),
-            "quantity_ordered": item["quantity_ordered"],
-            "unit": item["unit"],
-            "unit_price": item["unit_price"],
-            "total_item_price": float(item["quantity_ordered"]) * float(item["unit_price"]),
-        }
-        obj = await poi_repo.create(item_data)
-        items = await poi_repo.get_by_field("order_id", order_id)
-        new_total = sum(float(it.total_item_price) for it in items)
-        await po_repo.update(order_id, {"total_order_price": new_total})
-        return {"order_item_id": obj.order_item_id, "order_total_price": new_total}
-
-    async def remove_item_from_purchase_order(self, order_id: int, order_item_id: int) -> dict:
-        """
-        Remove an item from a purchase order.
-        """
-        purchase_order = await self._get_purchase_order_or_raise(order_id)
-        self._ensure_purchase_order_is_draft(purchase_order, action="remove items from")
-
-        item = await self.purchase_order_item_repo.get_by_id(order_item_id)
-        if not item or item.order_id != order_id:
-            raise ValueError(f"Purchase order item {order_item_id} not found for order {order_id}.")
-
-        await self.purchase_order_item_repo.delete(order_item_id)
-
-        # Recalculate order total after removal
-        items = await self.purchase_order_item_repo.get_by_field("order_id", order_id)
-        new_total = sum(float(it.total_item_price) for it in items)
-        await self.purchase_order_repo.update(order_id, {"total_order_price": new_total})
-
-        return {"order_item_id": order_item_id, "removed": True, "order_total_price": new_total}
-
-    async def delete_purchase_order(self, order_id: int) -> dict:
-        """
-        Delete a draft purchase order and its items.
-        """
-        purchase_order = await self._get_purchase_order_or_raise(order_id)
-        self._ensure_purchase_order_is_draft(purchase_order, action="delete")
-
-        deleted = await self.purchase_order_repo.delete(order_id)
-        return {
-            "order_id": order_id,
-            "deleted": bool(deleted),
-            "status_before_delete": purchase_order.status,
-            "message": f"Draft purchase order {order_id} deleted successfully.",
-        }
-
-    async def update_purchase_order_item(self, order_id: int, order_item_id: int, updates: dict) -> dict:
-        """
-        Update fields on a purchase order item and recalculate order total.
-        """
-        from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
-        from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-
-        poi_repo = PurchaseOrderItemRepository(self.db, self.restaurant_id)
-        po_repo = PurchaseOrderRepository(self.db, self.restaurant_id)
-
-        item = await poi_repo.get_by_id(order_item_id)
-        if not item or item.order_id != order_id:
-            return None
-
-        # Prepare update payload
-        update_data = {}
-        if "quantity_ordered" in updates and updates["quantity_ordered"] is not None:
-            update_data["quantity_ordered"] = updates["quantity_ordered"]
-        if "unit_price" in updates and updates["unit_price"] is not None:
-            update_data["unit_price"] = updates["unit_price"]
-        if "unit" in updates and updates["unit"] is not None:
-            update_data["unit"] = updates["unit"]
-        if "ingredient_supplier_id" in updates and updates["ingredient_supplier_id"] is not None:
-            update_data["ingredient_supplier_id"] = updates["ingredient_supplier_id"]
-
-        # Always recompute line total using latest quantity/price
-        qty = update_data.get("quantity_ordered", item.quantity_ordered)
-        price = update_data.get("unit_price", item.unit_price)
-        update_data["total_item_price"] = float(qty) * float(price)
-
-        updated_item = await poi_repo.update(order_item_id, update_data)
-        if not updated_item:
-            return None
-
-        # Recalculate purchase order total
-        items = await poi_repo.get_by_field("order_id", order_id)
-        new_total = sum(float(it.total_item_price) for it in items)
-        await po_repo.update(order_id, {"total_order_price": new_total})
-
-        return {
-            "order_item_id": updated_item.order_item_id,
-            "order_id": updated_item.order_id,
-            "ingredient_id": updated_item.ingredient_id,
-            "ingredient_supplier_id": updated_item.ingredient_supplier_id,
-            "quantity_ordered": float(updated_item.quantity_ordered),
-            "unit": updated_item.unit,
-            "unit_price": float(updated_item.unit_price),
-            "total_item_price": float(updated_item.total_item_price),
-            "order_total_price": new_total,
-        }
 
     async def generate_purchase_order_suggestions(
         self, 
@@ -1285,7 +925,6 @@ class InventoryService:
             List of created order IDs
         """
         from collections import defaultdict
-        from datetime import date, timedelta
         
         # Handle both flat list and grouped format
         items_by_supplier = defaultdict(list)
@@ -1346,7 +985,7 @@ class InventoryService:
             )
             
             # Create the PO
-            result = await self.create_purchase_order(
+            result = await self.purchase_order_service.create_purchase_order(
                 supplier_id=supplier_id,
                 expected_delivery_date=expected_delivery,
                 items=po_items,
@@ -1365,7 +1004,6 @@ class InventoryService:
         self.employee_id = employee_id
         self.inventory_repo = InventoryRepository(db, restaurant_id)
         self.inventory_lot_repo = InventoryLotRepository(db, restaurant_id)
-        self.inventory_repo = InventoryRepository(db, restaurant_id)
         self.supplier_repo = SupplierRepository(db, restaurant_id)
         self.ingredient_supplier_repo = IngredientSupplierRepository(db, restaurant_id)
         self.inventory_usage_log_repo = InventoryUsageLogRepository(db, restaurant_id)
@@ -1373,8 +1011,9 @@ class InventoryService:
         self.lead_time_data_repo = LeadTimeDataRepository(db, restaurant_id)
         self.inventory_usage_repo = InventoryUsageLogRepository(db, restaurant_id)
         self.batch_recipe_repo = BatchRecipeRepository(db,restaurant_id)
-        self.purchase_order_repo = PurchaseOrderRepository(db, restaurant_id)
-        self.purchase_order_item_repo = PurchaseOrderItemRepository(db, restaurant_id)
+        self.purchase_order_service = PurchaseOrderService(db, restaurant_id, subscription_tier, employee_id)
+        self.purchase_order_repo = self.purchase_order_service.purchase_order_repo
+        self.purchase_order_item_repo = self.purchase_order_service.purchase_order_item_repo
         self.alert_repo = AlertRepository(db, restaurant_id)
         self.discrepancy_repo = InventoryDeductionDiscrepancyRepository(db, restaurant_id)
         self.ingredient_forecast_breakdown_repo = IngredientForecastBreakdownRepository(db, restaurant_id)

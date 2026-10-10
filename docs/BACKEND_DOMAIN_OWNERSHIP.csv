@@ -1,0 +1,216 @@
+current_file,target_owners,disposition,migration_note
+app/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/api/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/api/dependencies.py,platform,retain-composition,Compose focused request-scoped collaborators; remove dormant wiring after caller review.
+app/api/v1/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/api/v1/admin_routes.py,identity;restaurant;sales;eod;platform,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/alert_routes.py,alerts,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/auth_routes.py,identity,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/dashboard_routes.py,reporting;catalog;sales,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/eod_routes.py,eod,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/inventory_routes.py,inventory;purchasing;replenishment,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/menu_routes.py,catalog;purchasing;replenishment,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/orders_routes.py,sales;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
+app/api/v1/permission_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
+app/api/v1/pos_mappings_routes.py,integrations,thin-handler-refactor,Move route persistence into mapping service; address CurrentUser mismatch with focused regression.
+app/api/v1/pos_webhooks.py,integrations,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/prep_routes.py,prep;catalog;inventory,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/profit_analytic_routes.py,reporting,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/purchasing_routes.py,purchasing,implemented,Seven extracted handlers retain existing inventory URLs and DTOs.
+app/api/v1/sales_forecast_routes.py,sales;forecasting;reporting,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/settings_routes.py,restaurant;identity;integrations,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/team_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
+app/api/v1/waste_analytics_routes.py,reporting,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
+app/core/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/core/logging.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/core/middleware.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/db/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/db/init_db.py,platform,retirement-review,Obsolete initialization imports identified in audit; supported schema operations belong in scripts/migrations.
+app/db/models/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/db/models/activity_logs_orm.py,platform,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/alerts_orm.py,alerts,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/batch_recipe_forecast_breakdown_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/batch_recipe_ingredients_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/batch_recipes_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/clock_events_orm.py,legacy,relationship-review,Workforce persistence; review dashboard/team callers and relationships; no database deletion implied.
+app/db/models/daily_forecast_accuracy_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/devices_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/employees_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/eod_purchase_order_suggestion_orm.py,replenishment,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/eod_run_ledger_orm.py,eod,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/error_logs_orm.py,platform,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/forecast_accuracy_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/forecast_breakdown_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/forecast_run_ledger_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/forecasts_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/ingredient_forecast_breakdown_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/ingredient_supplier_orm.py,purchasing,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/ingredients_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/inventory_deduction_discrepancies_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/inventory_lot_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/inventory_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/inventory_usage_log_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/lead_time_data_orm.py,purchasing,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/menu_item_batch_usage_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/menu_item_recipes_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/menu_items_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/order_item_modifiers_orm.py,sales,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/order_items_orm.py,sales,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/orders_orm.py,sales,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/payments_orm.py,sales,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/permissions_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/pos_item_mappings_orm.py,integrations,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/pos_merchant_mappings_orm.py,integrations,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/prep_schedule_orm.py,prep,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/purchase_order_items_orm.py,purchasing,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/purchase_orders_orm.py,purchasing,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/recipe_ingredients_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/recipe_modifiers_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/recipes_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/restaurants_orm.py,restaurant,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/role_permissions_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/roles_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/sales_orm.py,sales,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/scheduled_shifts_orm.py,legacy,relationship-review,Workforce persistence; review dashboard/team callers and relationships; no database deletion implied.
+app/db/models/spoilage_data_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/supplier_orm.py,purchasing,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/supplier_preferences_orm.py,purchasing,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/traffic_data_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/waste_report_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/weather_data_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/session.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/integrations/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/integrations/clover_provider.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
+app/integrations/pos/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/integrations/pos/base_provider.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/integrations/pos/encryption_utils.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/integrations/pos/square_provider.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/integrations/quickbooks/__init__.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
+app/integrations/toast_provider.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
+app/integrations/traffic/__init__.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
+app/integrations/weather/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/integrations/weather/open_meteo_adapter.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
+app/repositories/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/repositories/activity_logs_repo.py,platform,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/alerts_repo.py,alerts,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/base_repository.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/repositories/batch_recipe_forecast_breakdown_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
+app/repositories/batch_recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/batch_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/clock_events_repo.py,legacy,caller-review,Dormant workforce plus existing dashboard clock-event reads; migrate supported consumers before retirement.
+app/repositories/daily_forecast_accuracy_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/devices_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/employees_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/eod_purchase_order_suggestion_repo.py,replenishment,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/eod_run_ledger_repo.py,eod,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/error_logs_repo.py,platform,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/forecast_accuracy_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/forecast_breakdown_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/forecast_run_ledger_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/forecasts_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/ingredient_forecast_breakdown_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/ingredient_supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_deduction_discrepancies_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_lot_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_usage_log_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/lead_time_data_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/menu_item_batch_usage_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/menu_item_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/menu_items_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/order_item_modifiers_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/order_items_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/orders_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/payments_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/permissions_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/pos_item_mappings_repo.py,integrations,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/pos_merchant_mappings_repo.py,integrations,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/prep_schedule_repo.py,prep,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/purchase_order_items_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/purchase_orders_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/recipe_modifiers_repo.py,catalog,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
+app/repositories/recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/restaurants_repo.py,restaurant,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/role_permissions_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/roles_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/sales_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/scheduled_shifts_repo.py,legacy,caller-review,Dormant workforce plus existing dashboard clock-event reads; migrate supported consumers before retirement.
+app/repositories/spoilage_data_repo.py,inventory,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
+app/repositories/supplier_preferences_repo.py,purchasing,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
+app/repositories/supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/traffic_data_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
+app/repositories/weather_data_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/schemas/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/schemas/admin_dto.py,identity;restaurant;sales;eod;platform,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/alert_dto.py,alerts,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/auth_dto.py,identity,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/dashboard_dto.py,reporting;catalog;sales,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/eod_dto.py,eod,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/inventory_dto.py,inventory;purchasing;replenishment,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/menu_dto.py,catalog;purchasing;replenishment,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/order_dto.py,sales;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/pos_dto.py,integrations;identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/prep_dto.py,prep;catalog;inventory,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/profit_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/sales_forecast_dto.py,sales;forecasting;reporting,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/settings_dto.py,restaurant;identity;integrations,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/team_dto.py,identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/waste_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/services/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/services/admin_service.py,identity;restaurant;sales;eod;platform,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/alerts_service.py,alerts,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/auth_service.py,identity,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/dashboard_service.py,reporting;catalog;sales,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/eod_service.py,eod;purchasing;replenishment;inventory;forecasting,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/forecasting_engine.py,forecasting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/forecasting_engine_basic.py,forecasting,adapter-review,Canonical run adapter supported; migrate useful old tests before retiring redundant methods.
+app/services/helpers/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/services/helpers/pos_integration_service.py,integrations,move-and-split,POS orchestration/matching consumes canonical catalog/sales operations.
+app/services/helpers/pos_menu_matcher.py,integrations,move-and-split,POS orchestration/matching consumes canonical catalog/sales operations.
+app/services/inventory_service.py,inventory;purchasing;replenishment,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/inventory_stats_service.py,inventory,move-and-decouple,Historical stock usage must not construct model training pipeline.
+app/services/menu_service.py,catalog;purchasing;replenishment,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/order_service.py,sales;inventory;legacy,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/permission_service.py,identity;legacy,maintenance-review,Dormant cross-tenant bulk operation; assess explicit maintenance script before retirement.
+app/services/prep_planning_service.py,prep,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/prep_service.py,prep;catalog;inventory,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/profit_analytics_service.py,reporting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/purchasing/__init__.py,purchasing,implemented,Extracted reads/drafts/shared serialization; suppliers and receipt coordination are future slices.
+app/services/purchasing/order_service.py,purchasing,implemented,Extracted reads/drafts/shared serialization; suppliers and receipt coordination are future slices.
+app/services/purchasing/serialization.py,purchasing,implemented,Extracted reads/drafts/shared serialization; suppliers and receipt coordination are future slices.
+app/services/reorder/__init__.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
+app/services/reorder/benchmark.py,replenishment,move-to-tooling,Offline benchmark under scripts/benchmarks; preserve provenance and result links.
+app/services/reorder/context_builder.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
+app/services/reorder/lot_projection.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
+app/services/reorder/pack_contract.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
+app/services/reorder/policy_bootstrap.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
+app/services/reorder/policy_math.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
+app/services/reorder_forecast_engine.py,replenishment,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/sales_forecast_service.py,sales;forecasting;reporting,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/settings_service.py,restaurant;identity;integrations;platform,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/team_service.py,identity;legacy,caller-review,Separate supported user accounts from dormant workforce operations; review dashboard clock readers.
+app/services/utils/convert.py,platform,usage-review,Retain generic ORM conversion only if supported callers need it; prefer explicit domain responses.
+app/services/utils/demand_observations.py,sales,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/forecast_contract.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/forecast_snapshot.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/graph_validation.py,catalog,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/inventory_consumption.py,inventory,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/inventory_deduction_helper.py,inventory,split,Canonical stock allocation/discrepancy operations; eliminate alert construction cycle.
+app/services/utils/metrics.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/model_path.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/permissions.py,identity,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/purchase_order_note_helper.py,purchasing,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/recipe_usage.py,catalog,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/subscription_tiers.py,restaurant,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
+app/services/utils/unit_conversion.py,platform,retain-shared,One canonical cross-domain physical-unit and quantity contract.
+app/services/waste_analytics_service.py,reporting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/sockets/connection_manager.py,legacy,caller-review,No registered websocket surface; supported order ingestion/tests still import this manager.
+app/utils/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/utils/business_date.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/utils/eod_runner.py,eod,move-workflow,Business-date orchestration/retries; scheduler composition stays in bootstrap.
+app/utils/job_lock.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/utils/logger_helpers.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/utils/replenishment_policy.py,replenishment,move-to-owner,Ordering policy/cadence normalization/resolution; preserve schema imports while moving.
+app/utils/security.py,identity,move-to-owner,Auth/password/token primitives exported to middleware/dependencies as needed.

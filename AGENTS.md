@@ -66,15 +66,18 @@ prepiq/
 
 ### 2.3 Data Layer & Repositories
 
+- **Domain migration plan**: `docs/BACKEND_DOMAIN_PLAN.md` defines proposed owners and extraction order; `docs/BACKEND_DOMAIN_OWNERSHIP.csv` maps current modules. Treat proposed destinations as planned, not implemented. Preserve the request/service/repository layers and current client contracts during extraction.
 - **Session**: `app/db/session.py` configures an async SQLAlchemy engine (`mysql+aiomysql://`) and exposes `AsyncSessionLocal`. The `get_db` dependency manages commit/rollback and session closing.
 - **Models**: Under `app/db/models`, each ORM class includes a `restaurant_id` column to enforce multi-tenancy.
 - **ORM Modules**: Tables are defined in `app/db/models/*_orm.py`. File names follow the domain plus `_orm` suffix (for example, `inventory_orm.py`) to keep persistence classes distinct from DTOs and services.
 - **Repositories**: Classes extend `app/repositories/base_repository.BaseRepository`. Each repository is instantiated with `(db, restaurant_id)` to scope queries. Override `pk_field` for non-standard primary keys.
 - **Services**: Reside in `app/services/`, encapsulating business logic. They are constructed via dependency injection (`build_service`) and call repositories. Decorators in `app/utils/logger_helpers.py` (`@log_route`, `@log_method`) add structured logging.
+- **Purchasing**: `app/services/purchasing/order_service.py` owns purchase-order reads, draft mutations, and non-receipt status changes. `purchasing/serialization.py` shares response formatting and receipt variance rules. Inventory still owns physical receiving and reorder suggestions, delegating suggested draft creation to `PurchaseOrderService`. Purchasing mutations use savepoints; the caller owns the final commit.
 
 ### 2.4 APIs & Schemas
 
 - **Routes**: Each module in `app/api/v1/` focuses on a domain (inventory, sales, auth, etc.) and wires to services via FastAPI dependency injection. File names match the service domain (e.g., `inventory_routes.py` pairs with `inventory_service.py`).
+- **Purchasing URLs**: `app/api/v1/purchasing_routes.py` injects `PurchaseOrderService` through `get_purchase_order_service` while preserving `/api/v1/inventory/purchase_orders` URLs and existing inventory DTOs for both clients. Receiving, status dispatch, and reorder suggestion routes remain in `inventory_routes.py`.
 - **DTO Modules**: Pydantic models live in `app/schemas/<domain>_dto.py`. Keep the DTO module name aligned to the service (`inventory_service` ↔ `inventory_dto`), and export request/response classes that mirror the service methods (for example, `InventoryRequest`, `InventoryResponse`).
 - **Validation & Errors**: Services raise `HTTPException` for user-facing errors; repositories raise domain exceptions where appropriate.
 

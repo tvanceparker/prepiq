@@ -36,6 +36,10 @@ The backend currently supports:
 - generating forecast-based suggestions
 - creating draft orders from suggestions
 
+`PurchaseOrderService` in `app/services/purchasing/order_service.py` owns order reads, draft mutations, and non-receipt status changes. `InventoryService` owns physical receiving and forecast-backed suggestions; it delegates draft creation from suggestions to purchasing. The status endpoint dispatches `delivered` through receiving so inventory lots and movements are recorded.
+
+Adding, updating, removing items, and deleting an order require `cart` status. Each purchasing mutation uses a savepoint, and the caller commits or rolls back the enclosing transaction. Parent-order locks serialize competing edits; locking item reads refresh totals and submission lead times after another edit commits. Existing `/api/v1/inventory/purchase_orders` URLs and DTOs remain the client contract. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md).
+
 ## PO Suggestion Sources
 
 Current suggestion generation supports two forecast modes:

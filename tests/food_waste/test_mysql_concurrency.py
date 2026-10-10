@@ -21,6 +21,7 @@ from app.db.models.batch_recipes_orm import BatchRecipe
 from app.db.models.batch_recipe_ingredients_orm import BatchRecipeIngredient
 from app.db.models.prep_schedule_orm import PrepSchedule
 from app.services.inventory_service import InventoryService
+from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.prep_service import PrepService
 from app.db.models.inventory_orm import Inventory
 from app.db.models.inventory_lot_orm import InventoryLot
@@ -29,6 +30,93 @@ from app.services.utils.inventory_consumption import InventoryConsumption
 from app.utils.job_lock import job_lock
 
 pytestmark = pytest.mark.mysql
+
+
+@pytest.mark.asyncio
+async def test_concurrent_draft_additions_rebuild_total_from_current_items(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    async with sessions() as seed:
+        seed.add(PurchaseOrder(order_id=1, restaurant_id=1, order_date=date(2026, 4, 5),
+                               status="cart", total_order_price=6))
+        seed.add(PurchaseOrderItem(order_item_id=1, restaurant_id=1, order_id=1,
+                                   ingredient_id=1, quantity_ordered=2, unit="kg",
+                                   unit_price=3, total_item_price=6))
+        await seed.commit()
+    ready = asyncio.Barrier(2)
+
+    async def add():
+        async with sessions() as db:
+            # Establish an older snapshot before competing for the order lock.
+            await db.execute(select(PurchaseOrderItem))
+            await ready.wait()
+            result = await PurchaseOrderService(db, 1, "full", None).add_item_to_purchase_order(1, {
+                "ingredient_id": 1, "quantity_ordered": 5, "unit": "kg", "unit_price": 2,
+            })
+            await db.commit()
+            return result["order_total_price"]
+
+    assert sorted(await asyncio.gather(add(), add())) == [16, 26]
+    async with sessions() as db:
+        assert await db.scalar(select(PurchaseOrder.total_order_price)) == Decimal("26")
+        assert await db.scalar(select(func.sum(PurchaseOrderItem.total_item_price))) == Decimal("26")
+
+
+@pytest.mark.asyncio
+async def test_concurrent_draft_edits_preserve_quantity_and_price(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    async with sessions() as seed:
+        seed.add(PurchaseOrder(order_id=1, restaurant_id=1, order_date=date(2026, 4, 5),
+                               status="cart", total_order_price=6))
+        seed.add(PurchaseOrderItem(order_item_id=1, restaurant_id=1, order_id=1,
+                                   ingredient_id=1, quantity_ordered=2, unit="kg",
+                                   unit_price=3, total_item_price=6))
+        await seed.commit()
+    ready = asyncio.Barrier(2)
+
+    async def edit(updates):
+        async with sessions() as db:
+            await db.execute(select(PurchaseOrderItem))
+            await ready.wait()
+            await PurchaseOrderService(db, 1, "full", None).update_purchase_order_item(1, 1, updates)
+            await db.commit()
+
+    await asyncio.gather(edit({"quantity_ordered": 5}), edit({"unit_price": 4}))
+    async with sessions() as db:
+        item = (await db.scalars(select(PurchaseOrderItem))).one()
+        assert item.quantity_ordered == Decimal("5")
+        assert item.unit_price == Decimal("4")
+        assert item.total_item_price == Decimal("20")
+        assert await db.scalar(select(PurchaseOrder.total_order_price)) == Decimal("20")
+
+
+@pytest.mark.asyncio
+async def test_submission_eta_observes_items_committed_after_earlier_read(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    async with sessions() as seed:
+        seed.add(PurchaseOrder(order_id=1, restaurant_id=1, order_date=date.today(),
+                               status="cart", total_order_price=6))
+        seed.add_all([
+            IngredientSupplier(ingredient_supplier_id=1, restaurant_id=1, ingredient_id=1,
+                               supplier_id=1, unit="kg", cost_per_unit=3, lead_time_days=1),
+            IngredientSupplier(ingredient_supplier_id=2, restaurant_id=1, ingredient_id=2,
+                               supplier_id=1, unit="kg", cost_per_unit=2, lead_time_days=7),
+            PurchaseOrderItem(order_item_id=1, restaurant_id=1, order_id=1, ingredient_id=1,
+                              ingredient_supplier_id=1, quantity_ordered=2, unit="kg",
+                              unit_price=3, total_item_price=6),
+        ])
+        await seed.commit()
+    async with sessions() as submitting, sessions() as editing:
+        await submitting.execute(select(PurchaseOrderItem))  # Establish the older snapshot.
+        await PurchaseOrderService(editing, 1, "full", None).add_item_to_purchase_order(1, {
+            "ingredient_id": 2, "ingredient_supplier_id": 2, "quantity_ordered": 5,
+            "unit": "kg", "unit_price": 2,
+        })
+        await editing.commit()
+        result = await PurchaseOrderService(submitting, 1, "full", None).update_purchase_order_status(1, "pending")
+        await submitting.commit()
+    from datetime import timedelta
+    assert result["expected_delivery_date"] == date.today() + timedelta(days=7)
+    assert result["expected_delivery_refreshed"] is True
 
 
 @pytest_asyncio.fixture

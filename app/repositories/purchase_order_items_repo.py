@@ -11,6 +11,30 @@ class PurchaseOrderItemRepository(BaseRepository):
         self.restaurant_id = restaurant_id
         super().__init__(db, PurchaseOrderItem, restaurant_id, pk_field="order_item_id")
 
+    async def get_by_id(self, obj_id: int, *, for_update: bool = False):
+        from sqlalchemy import select
+
+        query = select(PurchaseOrderItem).where(
+            PurchaseOrderItem.order_item_id == obj_id,
+            PurchaseOrderItem.restaurant_id == self.restaurant_id,
+        )
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().first()
+
+    async def list_for_order(self, order_id: int, *, for_update: bool = False):
+        from sqlalchemy import select
+
+        query = select(PurchaseOrderItem).where(
+            PurchaseOrderItem.order_id == order_id,
+            PurchaseOrderItem.restaurant_id == self.restaurant_id,
+        )
+        if for_update:
+            # Current reads include edits committed while this transaction was
+            # waiting for its parent order lock, even under repeatable read.
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().all()
+
     async def get_confirmed_inbound(self, ingredient_id):
         from sqlalchemy import select
         from app.db.models.purchase_orders_orm import PurchaseOrder
