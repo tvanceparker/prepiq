@@ -8,8 +8,8 @@ app/api/v1/alert_routes.py,alerts,retain-adapter,Preserve client URLs; inject ow
 app/api/v1/auth_routes.py,identity,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/dashboard_routes.py,reporting;catalog;sales,adapter-split,Menu CRUD and imports inject catalog owners; sales writes await stage 4; reports await stage 8.
 app/api/v1/eod_routes.py,eod,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
-app/api/v1/inventory_routes.py,inventory;replenishment,adapter-split,Stock handlers inject inventory owners; remaining forecast/replenishment handlers await stage 6.
-app/api/v1/menu_routes.py,catalog;purchasing;replenishment,adapter-split,Injects catalog menu/ingredient/recipe/batch owners; mixed supplier writes delegate to purchasing; policy fields await stage 6.
+app/api/v1/inventory_routes.py,inventory;purchasing;replenishment,implemented-adapter,"Stable URLs inject focused inventory, purchasing, preview, material forecast and stock-watch owners."
+app/api/v1/menu_routes.py,catalog;purchasing;replenishment,adapter-split,Stable catalog/purchasing adapter; ingredient policies and supplier cadence delegate to the replenishment settings owner.
 app/api/v1/orders_routes.py,sales;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
 app/api/v1/permission_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
 app/api/v1/pos_mappings_routes.py,integrations,thin-handler-refactor,Move route persistence into mapping service; address CurrentUser mismatch with focused regression.
@@ -93,7 +93,7 @@ app/integrations/weather/open_meteo_adapter.py,integrations,retain-adapter,Provi
 app/repositories/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/repositories/activity_logs_repo.py,platform,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/alerts_repo.py,alerts,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/base_repository.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/repositories/base_repository.py,platform,retain-infrastructure,Tenant-scoped reads and writes; optional current locking reads shared by domain repositories; no commits.
 app/repositories/batch_recipe_forecast_breakdown_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
 app/repositories/batch_recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/batch_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -109,7 +109,7 @@ app/repositories/forecast_accuracy_repo.py,forecasting,group-and-audit,Group und
 app/repositories/forecast_breakdown_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/forecast_run_ledger_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/forecasts_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/ingredient_forecast_breakdown_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/ingredient_forecast_breakdown_repo.py,forecasting,group-and-audit,"Legacy dated material read scoped by tenant, issuance window and completion cutoff; retain all menu contributions."
 app/repositories/ingredient_supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/inventory_deduction_discrepancies_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -172,7 +172,7 @@ app/services/auth_service.py,identity,move-to-owner,"See proposed classes table;
 app/services/catalog/__init__.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/batch_recipe_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/graph_validation.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
-app/services/catalog/ingredient_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
+app/services/catalog/ingredient_service.py,catalog,implemented,"Ingredient definitions and mixed workflow coordination; policy settings delegate to replenishment, offers to purchasing."
 app/services/catalog/material_demand_service.py,catalog,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/catalog/menu_import_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/menu_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
@@ -215,7 +215,6 @@ app/services/inventory/query_service.py,inventory,implemented,Extracted domain o
 app/services/inventory/receipt_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/inventory/statistics_service.py,inventory,moved-decoupling-pending,Implemented inventory owner; sales material usage replaces model-training dependency. Replenishment read boundaries remain stage 6.
 app/services/inventory/waste_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
-app/services/inventory_service.py,replenishment,extraction-pending,"Stock, suppliers and receiving removed; forecast state, stock watch, suggestions and draft handoff remain for stage 6."
 app/services/order_service.py,sales;inventory;legacy,split,Native compatibility operations remain; shared creation/sales recording call sales owners; retirement review stage 9.
 app/services/permission_service.py,identity;legacy,maintenance-review,Dormant cross-tenant bulk operation; assess explicit maintenance script before retirement.
 app/services/prep/__init__.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
@@ -225,18 +224,26 @@ app/services/prep/schedule_service.py,prep,implemented,"Scheduling, date-aware m
 app/services/profit_analytics_service.py,reporting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/purchasing/__init__.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
 app/services/purchasing/notes.py,purchasing,implemented,"One notes/review envelope shared by purchasing, replenishment adapters and EOD."
-app/services/purchasing/order_service.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
+app/services/purchasing/order_service.py,purchasing,implemented,"Canonical cart lifecycle, tenant/reference guards, totals and caller-owned transactions."
 app/services/purchasing/receiving_service.py,purchasing,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/purchasing/serialization.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
-app/services/purchasing/supplier_service.py,purchasing,implemented,"Owns supplier offers, including catalog replacement/deactivation with ingredient ownership validation."
-app/services/reorder/__init__.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
-app/services/reorder/benchmark.py,replenishment,move-to-tooling,Offline benchmark under scripts/benchmarks; preserve provenance and result links.
-app/services/reorder/context_builder.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
-app/services/reorder/lot_projection.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
-app/services/reorder/pack_contract.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
-app/services/reorder/policy_bootstrap.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
-app/services/reorder/policy_math.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
-app/services/reorder_forecast_engine.py,replenishment,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/purchasing/suggestion_order_service.py,purchasing,implemented,Atomic multi-supplier cart creation from reviewed suggestions; canonical purchasing writer owns references and totals.
+app/services/purchasing/supplier_service.py,purchasing,implemented,Commercial supplier/offer fields; cadence settings delegate to replenishment within the same transaction.
+app/services/replenishment/__init__.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/context_builder.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/engine.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/explanation.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/lot_projection.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/material_forecast.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/packs.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/policy.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/policy_bootstrap.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/policy_math.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/preview_service.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/recommendation_service.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/settings_service.py,replenishment,implemented,Stage 6 field-specific settings owner; catalog and purchasing delegate policy/cadence writes.
+app/services/replenishment/stock_watch_service.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
+app/services/replenishment/values.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
 app/services/reporting/__init__.py,reporting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/reporting/sales_analytics_service.py,reporting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/sales/__init__.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
@@ -262,5 +269,4 @@ app/utils/business_date.py,platform,retain-infrastructure,Platform/package suppo
 app/utils/eod_runner.py,eod,move-workflow,Business-date orchestration/retries; scheduler composition stays in bootstrap.
 app/utils/job_lock.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/logger_helpers.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/utils/replenishment_policy.py,replenishment,move-to-owner,Ordering policy/cadence normalization/resolution; preserve schema imports while moving.
 app/utils/security.py,identity,move-to-owner,Auth/password/token primitives exported to middleware/dependencies as needed.

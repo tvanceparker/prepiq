@@ -1,3 +1,4 @@
+import app.services.replenishment.recommendation_service as recommendation_module
 """
 End-to-End tests for complete EOD Pipeline.
 
@@ -20,7 +21,7 @@ class TestEODPipelineE2E:
 
     @pytest.mark.asyncio
     async def test_complete_eod_master_tier_success(
-        self,
+        self, monkeypatch,
         mock_db_session,
         restaurant_id,
         test_date,
@@ -139,8 +140,8 @@ class TestEODPipelineE2E:
         service.reorder_engine.stats_service.get_current_inventory = AsyncMock(
             return_value=(Decimal("20.00"), "lb")
         )
-        service.reorder_engine.classify_abc_item = AsyncMock(return_value="A")
-        service.reorder_engine.calculate_safety_stock = AsyncMock(return_value=Decimal("5.00"))
+
+        service.reorder_engine.policy_math.safety_stock = AsyncMock(return_value=Decimal("5.00"))
         service.reorder_engine.calculate_max_order = AsyncMock(return_value=Decimal("100.00"))
         service.reorder_engine.build_reorder_decision = AsyncMock(
             return_value={
@@ -165,7 +166,8 @@ class TestEODPipelineE2E:
                 "abc_defaulted": False,
             }
         )
-        service.reorder_engine.build_explanation_payload = MagicMock(return_value={"summary": "ok"})
+        explanation_mock = MagicMock(return_value={"summary": "ok"})
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         service.reorder_engine.alert_repo = AsyncMock()
         service.reorder_engine.ingredient_repo.get_by_id = AsyncMock(
             side_effect=lambda id: next(ing for ing in sample_ingredients if ing.ingredient_id == id)
@@ -176,6 +178,7 @@ class TestEODPipelineE2E:
         service.po_suggestion_repo.mark_written_for_supplier = AsyncMock()
         service.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(return_value=None)
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
+        service.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
         service.purchase_order_item_repo.create = AsyncMock()
         service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(

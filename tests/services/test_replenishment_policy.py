@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.utils.replenishment_policy import (
+from app.services.replenishment.policy import (
     normalize_supplier_cadence_settings,
     normalize_weekday_codes,
     resolve_cadence,

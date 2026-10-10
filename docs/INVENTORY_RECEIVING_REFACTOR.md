@@ -63,3 +63,5 @@ Current integrated verification is recorded in [CATALOG_PREP_REFACTOR.md](CATALO
 - Repository grouping, removal of remaining compatibility adapters and the evidence-based notes/archive cleanup follow the domain plan. Historical notes have not been deleted by this extraction.
 
 These are tracked migrations, not additional completed claims. No tables, customer data or migrations were removed.
+
+Stage 6 follow-up: the remaining `InventoryService` is now deleted. Its forecast, stock-watch, recommendation and suggestion-to-cart operations use the focused owners in [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md). The original extraction counts above describe stage 2.

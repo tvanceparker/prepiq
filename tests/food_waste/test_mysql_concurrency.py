@@ -13,6 +13,8 @@ from fastapi import HTTPException
 from sqlalchemy import MetaData, String, ForeignKeyConstraint, select, func
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.engine import make_url
+from app.db.models.supplier_orm import Supplier
+from app.db.models.alerts_orm import Alert
 from app.db.models.restaurants_orm import Restaurant
 from app.db.models.recipes_orm import Recipe
 from app.db.models.recipe_ingredients_orm import RecipeIngredient
@@ -105,6 +107,7 @@ async def test_same_order_receipts_ignore_earlier_snapshot_and_apply_once(mysql_
 async def test_concurrent_draft_additions_rebuild_total_from_current_items(mysql_engine):
     sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
     async with sessions() as seed:
+        seed.add(Ingredient(ingredient_id=1, restaurant_id=1, name="Tomato", unit="kg"))
         seed.add(PurchaseOrder(order_id=1, restaurant_id=1, order_date=date(2026, 4, 5),
                                status="cart", total_order_price=6))
         seed.add(PurchaseOrderItem(order_item_id=1, restaurant_id=1, order_id=1,
@@ -162,7 +165,9 @@ async def test_concurrent_draft_edits_preserve_quantity_and_price(mysql_engine):
 async def test_submission_eta_observes_items_committed_after_earlier_read(mysql_engine):
     sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
     async with sessions() as seed:
-        seed.add(PurchaseOrder(order_id=1, restaurant_id=1, order_date=date.today(),
+        seed.add_all([Supplier(supplier_id=1, restaurant_id=1, name="Produce"),
+                      Ingredient(ingredient_id=2, restaurant_id=1, name="Garlic", unit="kg")])
+        seed.add(PurchaseOrder(order_id=1, restaurant_id=1, supplier_id=1, order_date=date.today(),
                                status="cart", total_order_price=6))
         seed.add_all([
             IngredientSupplier(ingredient_supplier_id=1, restaurant_id=1, ingredient_id=1,
@@ -200,7 +205,7 @@ async def mysql_engine():
     # old ORM String-without-length declarations need an explicit MySQL length.
     for model in [Inventory, InventoryLot, InventoryUsageLog, Ingredient, IngredientSupplier,
                   PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule,
-                  Restaurant, Recipe, RecipeIngredient, MenuItem, Order, OrderItem,
+                  Restaurant, Supplier, Alert, Recipe, RecipeIngredient, MenuItem, Order, OrderItem,
                   OrderItemModifier, Sales, POSItemMapping, POSMerchantMapping]:
         table = model.__table__.to_metadata(metadata)
         for constraint in list(table.constraints):

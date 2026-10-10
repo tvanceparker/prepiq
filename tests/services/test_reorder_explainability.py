@@ -1,3 +1,5 @@
+import app.services.replenishment.recommendation_service as recommendation_module
+from app.services.replenishment.explanation import build_explanation_payload, build_policy_summary
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -5,8 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.inventory_service import InventoryService
-from app.services.reorder_forecast_engine import ReorderForecastEngine
+from app.services.replenishment.preview_service import ReplenishmentPreviewService
+from app.services.replenishment.engine import ReorderForecastEngine
 
 
 class DummyIngredient:
@@ -24,7 +26,7 @@ class DummyIngredient:
 @pytest.mark.asyncio
 async def test_choose_supplier_option_prefers_lowest_priority_preferred_supplier():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
 
     fallback_supplier = MagicMock(
         supplier_id=10,
@@ -45,7 +47,7 @@ async def test_choose_supplier_option_prefers_lowest_priority_preferred_supplier
         cost_per_unit=Decimal("5.00"),
     )
 
-    selected = await engine.choose_supplier_option(
+    selected = await engine.context_builder.choose_supplier_option(
         [fallback_supplier, preferred_high_priority, preferred_low_priority]
     )
 
@@ -60,7 +62,7 @@ async def test_choose_supplier_option_prefers_lowest_priority_preferred_supplier
 @pytest.mark.asyncio
 async def test_build_reorder_decision_returns_reusable_factor_breakdown():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(ingredient_id=1001, abc_class="B")
@@ -81,7 +83,7 @@ async def test_build_reorder_decision_returns_reusable_factor_breakdown():
         for index in range(5)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1001,
@@ -112,7 +114,7 @@ async def test_build_reorder_decision_returns_reusable_factor_breakdown():
 @pytest.mark.asyncio
 async def test_build_explanation_payload_for_fresh_perishable_surfaces_assumptions_and_pack_warning():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=SimpleNamespace(
@@ -157,7 +159,7 @@ async def test_build_explanation_payload_for_fresh_perishable_surfaces_assumptio
             manage_alerts=False,
         )
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision=decision,
         supplier_selection={
             "reason_code": "preferred_lowest_priority",
@@ -190,7 +192,7 @@ async def test_build_explanation_payload_for_fresh_perishable_surfaces_assumptio
 @pytest.mark.asyncio
 async def test_build_explanation_payload_for_stable_stocked_uses_reorder_point_summary():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(ingredient_id=1001, abc_class="B")
@@ -211,7 +213,7 @@ async def test_build_explanation_payload_for_stable_stocked_uses_reorder_point_s
         for index in range(5)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1001,
@@ -227,7 +229,7 @@ async def test_build_explanation_payload_for_stable_stocked_uses_reorder_point_s
                 manage_alerts=False,
             )
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision=decision,
         supplier_selection={
             "reason_code": "fallback_lowest_priority",
@@ -257,7 +259,7 @@ async def test_build_explanation_payload_for_stable_stocked_uses_reorder_point_s
 @pytest.mark.asyncio
 async def test_build_explanation_payload_preserves_public_structure():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(ingredient_id=1011, abc_class="B")
@@ -277,7 +279,7 @@ async def test_build_explanation_payload_preserves_public_structure():
         for index in range(5)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1011,
@@ -293,7 +295,7 @@ async def test_build_explanation_payload_preserves_public_structure():
                 manage_alerts=False,
             )
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision=decision,
         supplier_selection={
             "reason_code": "fallback_lowest_priority",
@@ -346,9 +348,9 @@ async def test_build_explanation_payload_preserves_public_structure():
 @pytest.mark.asyncio
 async def test_build_explanation_payload_remains_compatible_with_cap_fields():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision={
             "current_stock": Decimal("2.00"),
             "total_stock": Decimal("2.00"),
@@ -434,9 +436,9 @@ async def test_build_explanation_payload_remains_compatible_with_cap_fields():
 @pytest.mark.asyncio
 async def test_build_explanation_payload_surfaces_projected_fefo_waste():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision={
             "current_stock": Decimal("4.00"),
             "total_stock": Decimal("10.00"),
@@ -517,7 +519,7 @@ async def test_build_explanation_payload_surfaces_projected_fefo_waste():
 @pytest.mark.asyncio
 async def test_build_explanation_payload_for_recipe_dependent_uses_dependency_summary():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=SimpleNamespace(
@@ -531,13 +533,13 @@ async def test_build_explanation_payload_for_recipe_dependent_uses_dependency_su
             policy_override_reason=None,
         )
     )
-    engine.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[SimpleNamespace(recipe_id=7001)]
     )
-    engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[SimpleNamespace(batch_recipe_id=8001)]
     )
-    engine.menu_item_recipe_repo.get_by_recipe = AsyncMock(
+    engine.policy_math.menu_item_recipe_repo.get_by_recipe = AsyncMock(
         return_value=[SimpleNamespace(menu_item_id=9001)]
     )
     engine.stats_service.get_usable_inventory = AsyncMock(
@@ -572,7 +574,7 @@ async def test_build_explanation_payload_for_recipe_dependent_uses_dependency_su
             manage_alerts=False,
         )
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision=decision,
         supplier_selection={
             "reason_code": "fallback_lowest_priority",
@@ -599,7 +601,7 @@ async def test_build_explanation_payload_for_recipe_dependent_uses_dependency_su
 @pytest.mark.asyncio
 async def test_build_explanation_payload_for_intermittent_surfaces_moq_review_warning():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=SimpleNamespace(
@@ -632,7 +634,7 @@ async def test_build_explanation_payload_for_intermittent_surfaces_moq_review_wa
         (date(2026, 4, 19), Decimal("0.00")),
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("5.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("5.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("100.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=3002,
@@ -648,7 +650,7 @@ async def test_build_explanation_payload_for_intermittent_surfaces_moq_review_wa
                 manage_alerts=False,
             )
 
-    payload = engine.build_explanation_payload(
+    payload = build_explanation_payload(
         decision=decision,
         supplier_selection={
             "reason_code": "fallback_lowest_priority",
@@ -677,12 +679,12 @@ async def test_build_explanation_payload_for_intermittent_surfaces_moq_review_wa
 
 
 @pytest.mark.asyncio
-async def test_generate_purchase_order_suggestions_includes_explanation_payload():
-    service = InventoryService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
-    service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-    service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
-    service.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=None)
-    service.forecast_repo.get_forecasts_created_between = AsyncMock(
+async def test_generate_purchase_order_suggestions_includes_explanation_payload(monkeypatch):
+    service = ReplenishmentPreviewService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
+    service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+    service.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
+    service.forecasts.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=None)
+    service.forecasts.forecast_repo.get_forecasts_created_between = AsyncMock(
         return_value=[MagicMock(confidence_score=0.81, forecast_version=4)]
     )
 
@@ -730,14 +732,14 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
         "assumption_flags": {"inventory_source": "inventory_summary"},
     }
 
-    service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
-    service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
-    service.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
+    service.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
+    service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
+    service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine"
+        "app.services.replenishment.engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
         restaurant_repo = MagicMock()
         restaurant_repo.get_by_id = AsyncMock(return_value=MagicMock(last_eod_run_date=None))
@@ -760,7 +762,7 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
         forecasting_engine_cls.return_value = forecasting_engine
 
         reorder_engine = MagicMock()
-        reorder_engine.choose_supplier_option = AsyncMock(
+        reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": supplier,
                 "reason_code": "preferred_lowest_priority",
@@ -771,7 +773,8 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
             }
         )
         reorder_engine.build_reorder_decision = AsyncMock(return_value=reorder_decision)
-        reorder_engine.build_explanation_payload = MagicMock(return_value=explanation_payload)
+        explanation_mock = MagicMock(return_value=explanation_payload)
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         reorder_engine_cls.return_value = reorder_engine
 
         result = await service.generate_purchase_order_suggestions(
@@ -793,7 +796,7 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
     assert item["ingredient_id"] == 1001
     assert item["explanation"] == explanation_payload
     reorder_engine.build_reorder_decision.assert_awaited_once()
-    reorder_engine.build_explanation_payload.assert_called_once()
+    explanation_mock.assert_called_once()
     decision_kwargs = reorder_engine.build_reorder_decision.await_args.kwargs
     assert set(decision_kwargs.keys()) == {
         "ingredient_id",
@@ -808,19 +811,19 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
         "moq",
         "manage_alerts",
     }
-    explanation_kwargs = reorder_engine.build_explanation_payload.call_args.kwargs
+    explanation_kwargs = explanation_mock.call_args.kwargs
     assert explanation_kwargs["assumption_flags"]["inventory_source"] == "inventory_summary"
     assert explanation_kwargs["assumption_flags"]["lead_time_source"] == "supplier"
     assert explanation_kwargs["assumption_flags"]["moq_source"] == "supplier"
 
 
 @pytest.mark.asyncio
-async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_life_when_inventory_missing_value():
-    service = InventoryService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
-    service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-    service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
-    service.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=None)
-    service.forecast_repo.get_forecasts_created_between = AsyncMock(return_value=[])
+async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_life_when_inventory_missing_value(monkeypatch):
+    service = ReplenishmentPreviewService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
+    service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+    service.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
+    service.forecasts.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=None)
+    service.forecasts.forecast_repo.get_forecasts_created_between = AsyncMock(return_value=[])
 
     supplier = MagicMock(
         ingredient_supplier_id=3001,
@@ -858,14 +861,14 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
         "abc_defaulted": False,
     }
 
-    service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
-    service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
-    service.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
+    service.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
+    service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
+    service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine"
+        "app.services.replenishment.engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
         restaurant_repo = MagicMock()
         restaurant_repo.get_by_id = AsyncMock(return_value=MagicMock(last_eod_run_date=None))
@@ -888,7 +891,7 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
         forecasting_engine_cls.return_value = forecasting_engine
 
         reorder_engine = MagicMock()
-        reorder_engine.choose_supplier_option = AsyncMock(
+        reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": supplier,
                 "reason_code": "preferred_lowest_priority",
@@ -899,7 +902,8 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
             }
         )
         reorder_engine.build_reorder_decision = AsyncMock(return_value=reorder_decision)
-        reorder_engine.build_explanation_payload = MagicMock(return_value={"summary": "ok"})
+        explanation_mock = MagicMock(return_value={"summary": "ok"})
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         reorder_engine_cls.return_value = reorder_engine
 
         await service.generate_purchase_order_suggestions(
@@ -907,19 +911,19 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
             use_cached_forecast=False,
         )
 
-    explanation_kwargs = reorder_engine.build_explanation_payload.call_args.kwargs
+    explanation_kwargs = explanation_mock.call_args.kwargs
     assert explanation_kwargs["assumption_flags"]["shelf_life_source"] == "supplier"
 
 
 @pytest.mark.asyncio
-async def test_generate_purchase_order_suggestions_includes_unspecified_supplier_when_mapping_missing():
-    service = InventoryService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
-    service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-    service.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=None)
-    service.forecast_repo.get_forecasts_created_between = AsyncMock(return_value=[])
-    service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[])
-    service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
-    service.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+async def test_generate_purchase_order_suggestions_includes_unspecified_supplier_when_mapping_missing(monkeypatch):
+    service = ReplenishmentPreviewService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
+    service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+    service.forecasts.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=None)
+    service.forecasts.forecast_repo.get_forecasts_created_between = AsyncMock(return_value=[])
+    service.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[])
+    service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
+    service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(
         return_value=MagicMock(quantity_on_hand=Decimal("2.00"), unit="lb", shelf_life_days=3)
     )
 
@@ -948,7 +952,7 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine"
+        "app.services.replenishment.engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
         restaurant_repo = MagicMock()
         restaurant_repo.get_by_id = AsyncMock(return_value=MagicMock(last_eod_run_date=None))
@@ -972,7 +976,7 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
 
         reorder_engine = MagicMock()
         reorder_engine.build_reorder_decision = AsyncMock(return_value=reorder_decision)
-        reorder_engine.build_explanation_payload = MagicMock(
+        explanation_mock = MagicMock(
             return_value={
                 "summary": "Suggested for unspecified supplier draft.",
                 "why_reorder": {"current_stock": 2.0, "current_unit": "lb", "reorder_point": 1.0},
@@ -990,6 +994,7 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
                 },
             }
         )
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         reorder_engine_cls.return_value = reorder_engine
 
         result = await service.generate_purchase_order_suggestions(
@@ -1008,10 +1013,10 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
 
 
 @pytest.mark.asyncio
-async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when_fresh_run_fails():
-    service = InventoryService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
-    service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-    service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
+async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when_fresh_run_fails(monkeypatch):
+    service = ReplenishmentPreviewService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
+    service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+    service.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
 
     supplier = MagicMock(
         ingredient_supplier_id=3001,
@@ -1049,16 +1054,16 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
         "abc_defaulted": False,
     }
 
-    service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
-    service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
-    service.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
-    service._get_last_eod_ledger = AsyncMock(
-        return_value=MagicMock(finalized=True, finished_at=datetime.utcnow())
+    service.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
+    service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
+    service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
+    service.forecasts.ledger = AsyncMock(
+        return_value=MagicMock(finalized=True, finished_at=datetime.utcnow(), result_snapshot={"version": 1})
     )
-    service.forecast_repo.get_forecasts_created_between = AsyncMock(
+    service.forecasts.forecast_repo.get_forecasts_created_between = AsyncMock(
         return_value=[MagicMock(confidence_score=0.77, forecast_version=2)]
     )
-    service._load_cached_ingredient_forecast = AsyncMock(
+    service.forecasts.materials = AsyncMock(
         return_value={
             1001: {
                 "unit": "lb",
@@ -1073,7 +1078,7 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine"
+        "app.services.replenishment.engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
         restaurant_repo = MagicMock()
         restaurant_repo.get_by_id = AsyncMock(return_value=MagicMock(last_eod_run_date=date.today()))
@@ -1086,7 +1091,7 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
         forecasting_engine_cls.return_value = forecasting_engine
 
         reorder_engine = MagicMock()
-        reorder_engine.choose_supplier_option = AsyncMock(
+        reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": supplier,
                 "reason_code": "preferred_lowest_priority",
@@ -1097,7 +1102,8 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
             }
         )
         reorder_engine.build_reorder_decision = AsyncMock(return_value=reorder_decision)
-        reorder_engine.build_explanation_payload = MagicMock(return_value={"summary": "fallback ok"})
+        explanation_mock = MagicMock(return_value={"summary": "fallback ok"})
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         reorder_engine_cls.return_value = reorder_engine
 
         result = await service.generate_purchase_order_suggestions(
@@ -1116,11 +1122,11 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
 
 
 @pytest.mark.asyncio
-async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecast_when_restaurant_date_missing():
-    service = InventoryService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
-    service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-    service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
-    service.forecast_repo.get_forecasts_created_between = AsyncMock(return_value=[])
+async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecast_when_restaurant_date_missing(monkeypatch):
+    service = ReplenishmentPreviewService(MagicMock(), restaurant_id=1, subscription_tier="master", employee_id=99)
+    service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+    service.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Primary Supplier"))
+    service.forecasts.forecast_repo.get_forecasts_created_between = AsyncMock(return_value=[])
 
     supplier = MagicMock(
         ingredient_supplier_id=3001,
@@ -1160,15 +1166,16 @@ async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecas
     latest_ledger = MagicMock(
         run_date=date.today(),
         finished_at=datetime.utcnow(),
+        result_snapshot={"version": 1},
         finalized=True,
     )
 
-    service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
-    service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
-    service.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
-    service.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=latest_ledger)
-    service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=latest_ledger)
-    service._load_cached_ingredient_forecast = AsyncMock(
+    service.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[supplier])
+    service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
+    service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
+    service.forecasts.forecast_run_ledger_repo.get_latest_finalized = AsyncMock(return_value=latest_ledger)
+    service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=latest_ledger)
+    service.forecasts.materials = AsyncMock(
         return_value={
             1001: {
                 "unit": "lb",
@@ -1181,14 +1188,14 @@ async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecas
     )
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine"
+        "app.services.replenishment.engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
         restaurant_repo = MagicMock()
         restaurant_repo.get_by_id = AsyncMock(return_value=MagicMock(last_eod_run_date=None))
         restaurant_repo_cls.return_value = restaurant_repo
 
         reorder_engine = MagicMock()
-        reorder_engine.choose_supplier_option = AsyncMock(
+        reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": supplier,
                 "reason_code": "preferred_lowest_priority",
@@ -1199,7 +1206,8 @@ async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecas
             }
         )
         reorder_engine.build_reorder_decision = AsyncMock(return_value=reorder_decision)
-        reorder_engine.build_explanation_payload = MagicMock(return_value={"summary": "cached ok"})
+        explanation_mock = MagicMock(return_value={"summary": "cached ok"})
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         reorder_engine_cls.return_value = reorder_engine
 
         result = await service.generate_purchase_order_suggestions(
@@ -1213,4 +1221,4 @@ async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecas
     assert result["forecast_reused"] is True
     assert result["last_eod_run_date"] == str(date.today())
     assert len(result["all_items"]) == 1
-    service.forecast_run_ledger_repo.get_latest_finalized.assert_awaited()
+    service.forecasts.forecast_run_ledger_repo.get_latest_finalized.assert_awaited()

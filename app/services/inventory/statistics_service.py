@@ -11,7 +11,7 @@ from app.repositories.inventory_lot_repo import InventoryLotRepository
 from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
 from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
 from app.repositories.ingredients_repo import IngredientRepository
-from app.services.reorder.lot_projection import ReorderLotProjectionHelper
+from app.services.replenishment.lot_projection import ReorderLotProjectionHelper
 from app.services.sales.material_usage_service import SalesMaterialUsageService
 from app.services.utils.unit_conversion import convert_unit
 from app.services.inventory.consumption_service import remaining_quantity

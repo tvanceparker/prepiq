@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.inventory_service import InventoryService
+from app.services.purchasing.suggestion_order_service import SuggestionOrderService
 from app.services.purchasing.notes import serialize_purchase_order_notes
 
 
@@ -18,13 +18,7 @@ def inventory_service(mock_db):
     mock_db.begin_nested = MagicMock(return_value=transaction)
     mock_db.in_transaction = MagicMock(return_value=False)
 
-    service = InventoryService(mock_db, 1, 'full', employee_id=7)
-    service.purchase_order_repo = AsyncMock()
-    service.purchase_order_item_repo = AsyncMock()
-    service.inventory_repo = AsyncMock()
-    service.inventory_lot_repo = AsyncMock()
-    service.ingredient_supplier_repo = AsyncMock()
-    service.ingredient_repo = AsyncMock()
+    service = SuggestionOrderService(mock_db, 1, 'full', employee_id=7)
     return service
 
 

@@ -2,7 +2,7 @@
 
 Reviewed October 10, 2026 on `refactor/backend-services` at `f2c35d3`, before implementation changes. This is a proposal based on the current checkout, not a description of a completed refactor.
 
-Follow-up: purchasing, inventory/receiving, and catalog/prep have now been extracted; see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
+Follow-up: stages 2–6 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting and replenishment) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
 
 ## Scope and evidence
 
@@ -423,7 +423,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/helpers/__init__.py](../app/services/helpers/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
 | [app/services/helpers/pos_integration_service.py](../app/services/integrations/sync_service.py) | 714 | Move to POS services; separate connection, mapping and sync orchestration. |
 | [app/services/helpers/pos_menu_matcher.py](../app/services/integrations/menu_matcher.py) | 232 | Move to POS services; retain matching behavior. |
-| [app/services/inventory_service.py](../app/services/inventory_service.py) | 3132 | Extract stock, purchasing, suppliers and replenishment; temporary explicit facade. |
+| [app/services/inventory_service.py](REPLENISHMENT_REFACTOR.md) | 3132 | Extract stock, purchasing, suppliers and replenishment; temporary explicit facade. |
 | [app/services/inventory_stats_service.py](../app/services/inventory/statistics_service.py) | 647 | Retain calculations; move to inventory and decouple from the forecasting engine. |
 | [app/services/menu_service.py](../app/services/catalog/menu_service.py) | 764 | Split catalog menu, ingredient and recipe owners; compose supplier operations. |
 | [app/services/order_service.py](../app/services/order_service.py) | 410 | Retain POS ingestion; separate dormant UI/status/socket responsibilities. |
@@ -431,14 +431,14 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/prep_planning_service.py](../app/services/prep/planning_service.py) | 184 | Retain net material planner; name nested planning steps and extract persistence reads. |
 | [app/services/prep_service.py](../app/services/prep/schedule_service.py) | 899 | Split schedule, production and waste; move definition editing to catalog. |
 | [app/services/profit_analytics_service.py](../app/services/profit_analytics_service.py) | 404 | Retain reporting; extract persistence queries; review valuation before sharing costs. |
-| [app/services/reorder/__init__.py](../app/services/reorder/__init__.py) | 11 | Retain minimal package boundary; review exports when modules move. |
-| [app/services/reorder/benchmark.py](../app/services/reorder/benchmark.py) | 273 | Move offline experiment implementation to tooling; migrate script/test imports. |
-| [app/services/reorder/context_builder.py](../app/services/reorder/context_builder.py) | 451 | Move to replenishment; inject focused data loaders instead of entire engine. |
-| [app/services/reorder/lot_projection.py](../app/services/reorder/lot_projection.py) | 215 | Retain reusable FEFO projection; separate projected stock from actual consumption. |
-| [app/services/reorder/pack_contract.py](../app/services/reorder/pack_contract.py) | 27 | Retain canonical pack feasibility gate; move to replenishment. |
-| [app/services/reorder/policy_bootstrap.py](../app/services/reorder/policy_bootstrap.py) | 323 | Move to replenishment; retain inference/manual override semantics. |
-| [app/services/reorder/policy_math.py](../app/services/reorder/policy_math.py) | 512 | Move to replenishment; retain formulas, use explicit typed context. |
-| [app/services/reorder_forecast_engine.py](../app/services/reorder_forecast_engine.py) | 1443 | Retain rules; move to replenishment and narrow collaborator dependencies. |
+| [app/services/reorder/__init__.py](../app/services/replenishment/__init__.py) | 11 | Retain minimal package boundary; review exports when modules move. |
+| [app/services/reorder/benchmark.py](../scripts/benchmarks/reorder.py) | 273 | Move offline experiment implementation to tooling; migrate script/test imports. |
+| [app/services/reorder/context_builder.py](../app/services/replenishment/context_builder.py) | 451 | Move to replenishment; inject focused data loaders instead of entire engine. |
+| [app/services/reorder/lot_projection.py](../app/services/replenishment/lot_projection.py) | 215 | Retain reusable FEFO projection; separate projected stock from actual consumption. |
+| [app/services/reorder/pack_contract.py](../app/services/replenishment/packs.py) | 27 | Retain canonical pack feasibility gate; move to replenishment. |
+| [app/services/reorder/policy_bootstrap.py](../app/services/replenishment/policy_bootstrap.py) | 323 | Move to replenishment; retain inference/manual override semantics. |
+| [app/services/reorder/policy_math.py](../app/services/replenishment/policy_math.py) | 512 | Move to replenishment; retain formulas, use explicit typed context. |
+| [app/services/reorder_forecast_engine.py](../app/services/replenishment/engine.py) | 1443 | Retain rules; move to replenishment and narrow collaborator dependencies. |
 | [app/services/sales_forecast_service.py](../app/services/forecasting/query_service.py) | 1077 | Split sales queries/mutations, forecast views and costing responsibility. |
 | [app/services/settings_service.py](../app/services/settings_service.py) | 239 | Retain focused settings/account operations; share activity recording. |
 | [app/services/team_service.py](../app/services/team_service.py) | 413 | Dormant HTTP consumer; remove dependency wiring, then assess shared employee operations. |
@@ -463,5 +463,5 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/utils/eod_runner.py](../app/utils/eod_runner.py) | 64 | Move to EOD background area; preserve business-date scheduling and retry orchestration. |
 | [app/utils/job_lock.py](../app/utils/job_lock.py) | 44 | Retain cross-domain primitive and supported callers. |
 | [app/utils/logger_helpers.py](../app/utils/logger_helpers.py) | 81 | Retain cross-domain primitive and supported callers. |
-| [app/utils/replenishment_policy.py](../app/utils/replenishment_policy.py) | 417 | Move supplier/policy rule ownership into replenishment; preserve defaults and cadence. |
+| [app/utils/replenishment_policy.py](../app/services/replenishment/policy.py) | 417 | Move supplier/policy rule ownership into replenishment; preserve defaults and cadence. |
 | [app/utils/security.py](../app/utils/security.py) | 92 | Retain cross-domain primitive and supported callers. |

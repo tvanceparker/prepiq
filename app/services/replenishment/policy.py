@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional, Sequence
 
-
 POLICY_TYPES = {
     "fresh_perishable",
     "stable_stocked",
@@ -53,7 +52,9 @@ def _coerce_blank(value):
     return value
 
 
-def _normalize_choice(value, *, field_name: str, allowed_values: set[str]) -> Optional[str]:
+def _normalize_choice(
+    value, *, field_name: str, allowed_values: set[str]
+) -> Optional[str]:
     value = _coerce_blank(value)
     if value is None:
         return None
@@ -155,9 +156,7 @@ def normalize_weekday_codes(value) -> Optional[list[str]]:
             seen_values.add(normalized_value)
 
     if invalid_values:
-        raise ValueError(
-            "Invalid weekday values: " + ", ".join(sorted(invalid_values))
-        )
+        raise ValueError("Invalid weekday values: " + ", ".join(sorted(invalid_values)))
 
     return normalized_values or None
 
@@ -191,42 +190,52 @@ def normalize_ingredient_policy_settings(payload: dict) -> dict:
 
     policy_type = normalized.get(
         "policy_type",
-        normalize_policy_type(payload.get("policy_type"))
-        if "policy_type" in payload
-        else None,
+        (
+            normalize_policy_type(payload.get("policy_type"))
+            if "policy_type" in payload
+            else None
+        ),
     )
     policy_assignment_mode = normalized.get(
         "policy_assignment_mode",
-        normalize_policy_assignment_mode(payload.get("policy_assignment_mode"))
-        if "policy_assignment_mode" in payload
-        else None,
+        (
+            normalize_policy_assignment_mode(payload.get("policy_assignment_mode"))
+            if "policy_assignment_mode" in payload
+            else None
+        ),
     )
     target_service_level = normalized.get(
         "target_service_level",
-        _coerce_optional_float(
-            payload.get("target_service_level"),
-            field_name="target_service_level",
-            minimum=0.0,
-            maximum=0.9999,
-        )
-        if "target_service_level" in payload
-        else None,
+        (
+            _coerce_optional_float(
+                payload.get("target_service_level"),
+                field_name="target_service_level",
+                minimum=0.0,
+                maximum=0.9999,
+            )
+            if "target_service_level" in payload
+            else None
+        ),
     )
     service_level_z = normalized.get(
         "service_level_z",
-        _coerce_optional_float(
-            payload.get("service_level_z"),
-            field_name="service_level_z",
-            minimum=0.0,
-        )
-        if "service_level_z" in payload
-        else None,
+        (
+            _coerce_optional_float(
+                payload.get("service_level_z"),
+                field_name="service_level_z",
+                minimum=0.0,
+            )
+            if "service_level_z" in payload
+            else None
+        ),
     )
     policy_override_reason = normalized.get(
         "policy_override_reason",
-        _coerce_blank(payload.get("policy_override_reason"))
-        if "policy_override_reason" in payload
-        else None,
+        (
+            _coerce_blank(payload.get("policy_override_reason"))
+            if "policy_override_reason" in payload
+            else None
+        ),
     )
 
     has_policy_metadata = any(
@@ -242,7 +251,11 @@ def normalize_ingredient_policy_settings(payload: dict) -> dict:
         raise ValueError(
             "policy_type is required when policy assignment or service-level settings are provided"
         )
-    if policy_type is not None and target_service_level is None and service_level_z is None:
+    if (
+        policy_type is not None
+        and target_service_level is None
+        and service_level_z is None
+    ):
         raise ValueError(
             "target_service_level or service_level_z is required when policy_type is set"
         )
@@ -255,7 +268,9 @@ def normalize_supplier_cadence_settings(payload: dict) -> dict:
 
     if "order_schedule_anchor_date" in payload:
         anchor = payload.get("order_schedule_anchor_date")
-        normalized["order_schedule_anchor_date"] = date.fromisoformat(anchor) if isinstance(anchor, str) else anchor
+        normalized["order_schedule_anchor_date"] = (
+            date.fromisoformat(anchor) if isinstance(anchor, str) else anchor
+        )
     if "review_period_days" in payload:
         normalized["review_period_days"] = _coerce_optional_int(
             payload.get("review_period_days"),
@@ -314,7 +329,9 @@ class CadenceResolution:
     warnings: tuple[str, ...]
 
 
-def _next_matching_date(anchor_date: date, weekday_codes: Sequence[str]) -> Optional[date]:
+def _next_matching_date(
+    anchor_date: date, weekday_codes: Sequence[str]
+) -> Optional[date]:
     if not weekday_codes:
         return None
 
@@ -341,12 +358,17 @@ def resolve_cadence(
 
     normalized_order_schedule_type = normalize_order_schedule_type(order_schedule_type)
     normalized_order_days = tuple(normalize_weekday_codes(allowed_order_days) or [])
-    normalized_delivery_days = tuple(normalize_weekday_codes(allowed_delivery_days) or [])
+    normalized_delivery_days = tuple(
+        normalize_weekday_codes(allowed_delivery_days) or []
+    )
 
-    normalized_review_period = _coerce_optional_int(
-        review_period_days,
-        field_name="review_period_days",
-    ) or 1
+    normalized_review_period = (
+        _coerce_optional_int(
+            review_period_days,
+            field_name="review_period_days",
+        )
+        or 1
+    )
     normalized_lead_time = max(int(lead_time_days or 0), 0)
 
     if normalized_order_schedule_type is None:
@@ -357,7 +379,10 @@ def resolve_cadence(
             "fixed_days_of_week" if normalized_order_days else "ad_hoc"
         )
 
-    if normalized_order_schedule_type == "fixed_days_of_week" and not normalized_order_days:
+    if (
+        normalized_order_schedule_type == "fixed_days_of_week"
+        and not normalized_order_days
+    ):
         warnings.append(
             "fixed_days_of_week schedule requires allowed_order_days; falling back to ad_hoc"
         )
@@ -383,7 +408,9 @@ def resolve_cadence(
             anchor = date.fromisoformat(anchor)
         if not isinstance(anchor, date):
             anchor = date(1970, 1, 1)
-            warnings.append("every_n_days uses the fixed 1970-01-01 anchor until an explicit anchor is configured")
+            warnings.append(
+                "every_n_days uses the fixed 1970-01-01 anchor until an explicit anchor is configured"
+            )
         elapsed = max((today - anchor).days, 0)
         periods = (elapsed + normalized_review_period - 1) // normalized_review_period
         next_order_date = anchor + timedelta(days=periods * normalized_review_period)
@@ -392,16 +419,21 @@ def resolve_cadence(
 
     next_delivery_date = next_order_date + timedelta(days=normalized_lead_time)
     if normalized_delivery_days:
-        next_delivery_date = _next_matching_date(next_delivery_date, normalized_delivery_days)
+        next_delivery_date = _next_matching_date(
+            next_delivery_date, normalized_delivery_days
+        )
 
     days_until_next_order = max((next_order_date - today).days, 0)
-    delivery_gap_days = max((next_delivery_date - next_order_date).days, normalized_lead_time)
-    following_order = (next_order_date + timedelta(days=normalized_review_period))
+    following_order = next_order_date + timedelta(days=normalized_review_period)
     if normalized_order_schedule_type == "fixed_days_of_week":
-        following_order = _next_matching_date(next_order_date + timedelta(days=1), normalized_order_days)
+        following_order = _next_matching_date(
+            next_order_date + timedelta(days=1), normalized_order_days
+        )
     following_delivery = following_order + timedelta(days=normalized_lead_time)
     if normalized_delivery_days:
-        following_delivery = _next_matching_date(following_delivery, normalized_delivery_days)
+        following_delivery = _next_matching_date(
+            following_delivery, normalized_delivery_days
+        )
     protection_window_days = (following_delivery - today).days
 
     return CadenceResolution(

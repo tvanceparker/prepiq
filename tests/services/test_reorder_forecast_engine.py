@@ -4,7 +4,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
-from app.services.reorder_forecast_engine import ReorderForecastEngine
+from app.services.replenishment.engine import ReorderForecastEngine
 
 
 class DummyIngredient:
@@ -38,17 +38,17 @@ class DummyIngredient:
 @pytest.mark.asyncio
 async def test_classify_abc_item_uses_cache(monkeypatch):
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
 
     ingredient = DummyIngredient(ingredient_id=42, unit_cost=Decimal("1.00"), abc_class="B")
     engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
 
-    first = await engine.classify_abc_item(42)
+    first = (await engine._get_abc_context(42))["abc_class"]
     assert first == "B"
     assert engine.ingredient_repo.get_by_id.await_count == 1
 
     engine.ingredient_repo.get_by_id.reset_mock()
-    second = await engine.classify_abc_item(42)
+    second = (await engine._get_abc_context(42))["abc_class"]
     assert second == "B"
     engine.ingredient_repo.get_by_id.assert_not_awaited()
 
@@ -56,7 +56,7 @@ async def test_classify_abc_item_uses_cache(monkeypatch):
 @pytest.mark.asyncio
 async def test_classify_all_updates_only_changed_items(monkeypatch):
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
 
     ingredients = [
         DummyIngredient(ingredient_id=1, unit_cost=Decimal("2.00"), abc_class="B"),
@@ -73,6 +73,7 @@ async def test_classify_all_updates_only_changed_items(monkeypatch):
         ]
     )
     engine.ingredient_repo.update = AsyncMock()
+    engine.policy_bootstrap.settings.ingredient_repo = engine.ingredient_repo
     engine.ingredient_supplier_repo.get_preferred_or_lowest_priority_supplier = AsyncMock(return_value=SimpleNamespace(cost_per_unit=Decimal("2"), unit="lb"))
 
     await engine.classify_all_ingredients(days=30)
@@ -94,7 +95,7 @@ async def test_classify_all_updates_only_changed_items(monkeypatch):
 @pytest.mark.asyncio
 async def test_choose_supplier_option_prefers_best_cadence_when_configured():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
 
     slower_preferred = SimpleNamespace(
         supplier_id=10,
@@ -123,7 +124,7 @@ async def test_choose_supplier_option_prefers_best_cadence_when_configured():
         cadence_confidence_score=0.95,
     )
 
-    selected = await engine.choose_supplier_option(
+    selected = await engine.context_builder.choose_supplier_option(
         [slower_preferred, faster_preferred],
         as_of_date=date(2026, 4, 15),
     )
@@ -137,7 +138,7 @@ async def test_choose_supplier_option_prefers_best_cadence_when_configured():
 @pytest.mark.asyncio
 async def test_build_reorder_decision_from_forecast_uses_cadence_window_and_shelf_life_cap():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -193,7 +194,7 @@ async def test_build_reorder_decision_from_forecast_uses_cadence_window_and_shel
         for index in range(10)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("99.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("99.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("100.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1001,
@@ -255,7 +256,7 @@ async def test_build_reorder_decision_from_forecast_uses_cadence_window_and_shel
 @pytest.mark.asyncio
 async def test_build_reorder_decision_preserves_public_payload_contract():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -283,7 +284,7 @@ async def test_build_reorder_decision_preserves_public_payload_contract():
         for index in range(5)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1010,
@@ -368,7 +369,7 @@ async def test_build_reorder_decision_preserves_public_payload_contract():
 @pytest.mark.asyncio
 async def test_bootstrap_missing_policy_config_assigns_fresh_perishable_for_short_shelf_life():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     ingredient = DummyIngredient(
         ingredient_id=2001,
         unit_cost=Decimal("1.00"),
@@ -382,19 +383,20 @@ async def test_bootstrap_missing_policy_config_assigns_fresh_perishable_for_shor
 
     engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
     engine.ingredient_repo.update = AsyncMock()
+    engine.policy_bootstrap.settings.ingredient_repo = engine.ingredient_repo
     engine.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[])
-    engine.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+    engine.policy_bootstrap.inventory_repo.get_inventory_by_ingredient = AsyncMock(
         return_value=SimpleNamespace(shelf_life_days=3)
     )
-    engine.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[]
     )
-    engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[]
     )
-    engine.menu_item_recipe_repo.get_by_recipe = AsyncMock(return_value=[])
+    engine.policy_math.menu_item_recipe_repo.get_by_recipe = AsyncMock(return_value=[])
 
-    summary = await engine.bootstrap_missing_policy_config(
+    summary = await engine.policy_bootstrap.bootstrap_missing_policy_config(
         ingredient_forecast={
             2001: {
                 "daily_breakdown": [
@@ -409,7 +411,7 @@ async def test_bootstrap_missing_policy_config_assigns_fresh_perishable_for_shor
     update_payload = engine.ingredient_repo.update.await_args.args[1]
     assert update_payload["policy_type"] == "fresh_perishable"
     assert update_payload["policy_assignment_mode"] == "system"
-    assert update_payload["target_service_level"] == Decimal("0.9000")
+    assert Decimal(str(update_payload["target_service_level"])) == Decimal("0.9000")
     assert "EOD bootstrap inferred policy_type=fresh_perishable" in update_payload[
         "policy_override_reason"
     ]
@@ -420,7 +422,7 @@ async def test_bootstrap_missing_policy_config_assigns_fresh_perishable_for_shor
 @pytest.mark.asyncio
 async def test_bootstrap_missing_policy_config_preserves_existing_manual_policy_type_when_filling_service_level():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     ingredient = DummyIngredient(
         ingredient_id=2002,
         unit_cost=Decimal("1.00"),
@@ -434,10 +436,11 @@ async def test_bootstrap_missing_policy_config_preserves_existing_manual_policy_
 
     engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
     engine.ingredient_repo.update = AsyncMock()
+    engine.policy_bootstrap.settings.ingredient_repo = engine.ingredient_repo
     engine.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[])
-    engine.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=None)
+    engine.policy_bootstrap.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=None)
 
-    summary = await engine.bootstrap_missing_policy_config(
+    summary = await engine.policy_bootstrap.bootstrap_missing_policy_config(
         ingredient_forecast={
             2002: {
                 "daily_breakdown": [
@@ -452,7 +455,7 @@ async def test_bootstrap_missing_policy_config_preserves_existing_manual_policy_
     update_payload = engine.ingredient_repo.update.await_args.args[1]
     assert "policy_type" not in update_payload
     assert "policy_assignment_mode" not in update_payload
-    assert update_payload["target_service_level"] == Decimal("0.9500")
+    assert Decimal(str(update_payload["target_service_level"])) == Decimal("0.9500")
     assert (
         update_payload["policy_override_reason"]
         == "EOD bootstrap filled missing service-level defaults for policy_type=stable_stocked."
@@ -463,7 +466,7 @@ async def test_bootstrap_missing_policy_config_preserves_existing_manual_policy_
 @pytest.mark.asyncio
 async def test_bootstrap_missing_policy_config_skips_complete_manual_policy():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     ingredient = DummyIngredient(
         ingredient_id=2003,
         unit_cost=Decimal("1.00"),
@@ -475,8 +478,9 @@ async def test_bootstrap_missing_policy_config_skips_complete_manual_policy():
 
     engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
     engine.ingredient_repo.update = AsyncMock()
+    engine.policy_bootstrap.settings.ingredient_repo = engine.ingredient_repo
 
-    summary = await engine.bootstrap_missing_policy_config(
+    summary = await engine.policy_bootstrap.bootstrap_missing_policy_config(
         ingredient_forecast={2003: {"daily_breakdown": []}},
         as_of_date=date(2026, 4, 15),
     )
@@ -489,7 +493,7 @@ async def test_bootstrap_missing_policy_config_skips_complete_manual_policy():
 @pytest.mark.asyncio
 async def test_bootstrap_missing_policy_config_prefers_fresh_over_recipe_dependency():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     ingredient = DummyIngredient(
         ingredient_id=2004,
         unit_cost=Decimal("1.00"),
@@ -502,18 +506,19 @@ async def test_bootstrap_missing_policy_config_prefers_fresh_over_recipe_depende
 
     engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
     engine.ingredient_repo.update = AsyncMock()
+    engine.policy_bootstrap.settings.ingredient_repo = engine.ingredient_repo
     engine.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[])
-    engine.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+    engine.policy_bootstrap.inventory_repo.get_inventory_by_ingredient = AsyncMock(
         return_value=SimpleNamespace(shelf_life_days=3)
     )
-    engine.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[]
     )
-    engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[SimpleNamespace(batch_recipe_id=7001)]
     )
 
-    await engine.bootstrap_missing_policy_config(
+    await engine.policy_bootstrap.bootstrap_missing_policy_config(
         ingredient_forecast={
             2004: {
                 "daily_breakdown": [
@@ -532,7 +537,7 @@ async def test_bootstrap_missing_policy_config_prefers_fresh_over_recipe_depende
 @pytest.mark.asyncio
 async def test_bootstrap_missing_policy_config_assigns_intermittent_for_sparse_demand():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     ingredient = DummyIngredient(
         ingredient_id=2005,
         unit_cost=Decimal("1.00"),
@@ -545,15 +550,16 @@ async def test_bootstrap_missing_policy_config_assigns_intermittent_for_sparse_d
 
     engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
     engine.ingredient_repo.update = AsyncMock()
+    engine.policy_bootstrap.settings.ingredient_repo = engine.ingredient_repo
     engine.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(return_value=[])
-    engine.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=None)
-    engine.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_bootstrap.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=None)
+    engine.policy_math.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[]
     )
-    engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[]
     )
-    engine.menu_item_recipe_repo.get_by_recipe = AsyncMock(return_value=[])
+    engine.policy_math.menu_item_recipe_repo.get_by_recipe = AsyncMock(return_value=[])
 
     daily_breakdown = [
         (date(2026, 4, 15) + timedelta(days=index), Decimal("0.00"))
@@ -561,20 +567,20 @@ async def test_bootstrap_missing_policy_config_assigns_intermittent_for_sparse_d
     ]
     daily_breakdown[4] = (date(2026, 4, 19), Decimal("1.50"))
 
-    await engine.bootstrap_missing_policy_config(
+    await engine.policy_bootstrap.bootstrap_missing_policy_config(
         ingredient_forecast={2005: {"daily_breakdown": daily_breakdown}},
         as_of_date=date(2026, 4, 15),
     )
 
     update_payload = engine.ingredient_repo.update.await_args.args[1]
     assert update_payload["policy_type"] == "intermittent_low_turn"
-    assert update_payload["target_service_level"] == Decimal("0.8800")
+    assert Decimal(str(update_payload["target_service_level"])) == Decimal("0.8800")
 
 
 @pytest.mark.asyncio
 async def test_build_reorder_decision_without_supplier_uses_shelf_life_window():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -600,7 +606,7 @@ async def test_build_reorder_decision_without_supplier_uses_shelf_life_window():
         for index in range(5)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("0.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("0.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("100.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1002,
@@ -626,7 +632,7 @@ async def test_build_reorder_decision_without_supplier_uses_shelf_life_window():
 @pytest.mark.asyncio
 async def test_stable_stocked_does_not_reorder_when_inventory_above_reorder_point():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -654,7 +660,7 @@ async def test_stable_stocked_does_not_reorder_when_inventory_above_reorder_poin
         for index in range(3)
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("100.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1200,
@@ -680,7 +686,7 @@ async def test_stable_stocked_does_not_reorder_when_inventory_above_reorder_poin
 @pytest.mark.asyncio
 async def test_fresh_perishable_applies_spoilage_cap_before_moq():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -740,7 +746,7 @@ async def test_fresh_perishable_applies_spoilage_cap_before_moq():
 @pytest.mark.asyncio
 async def test_recipe_dependent_uses_minimal_topology_guard_without_recomputing_forecast():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -752,13 +758,13 @@ async def test_recipe_dependent_uses_minimal_topology_guard_without_recomputing_
             target_service_level=0.90,
         )
     )
-    engine.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[SimpleNamespace(recipe_id=7001)]
     )
-    engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[SimpleNamespace(batch_recipe_id=8001)]
     )
-    engine.menu_item_recipe_repo.get_by_recipe = AsyncMock(
+    engine.policy_math.menu_item_recipe_repo.get_by_recipe = AsyncMock(
         return_value=[SimpleNamespace(menu_item_id=9001)]
     )
     engine.stats_service.get_usable_inventory = AsyncMock(
@@ -813,7 +819,7 @@ async def test_recipe_dependent_uses_minimal_topology_guard_without_recomputing_
 @pytest.mark.asyncio
 async def test_build_reorder_decision_dispatches_intermittent_policy_method():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -844,7 +850,7 @@ async def test_build_reorder_decision_dispatches_intermittent_policy_method():
         (date(2026, 4, 19), Decimal("0.00")),
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("2.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("2.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("100.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1003,
@@ -875,7 +881,7 @@ async def test_build_reorder_decision_dispatches_intermittent_policy_method():
 @pytest.mark.asyncio
 async def test_intermittent_low_turn_flags_moq_inflation_review():
     engine = ReorderForecastEngine(db=MagicMock(), restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=DummyIngredient(
@@ -906,7 +912,7 @@ async def test_intermittent_low_turn_flags_moq_inflation_review():
         (date(2026, 4, 19), Decimal("0.00")),
     ]
 
-    with patch.object(engine, "calculate_safety_stock", return_value=Decimal("5.00")):
+    with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("5.00")):
         with patch.object(engine, "calculate_max_order", return_value=Decimal("100.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1004,

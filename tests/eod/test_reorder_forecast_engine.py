@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
-from app.services.reorder_forecast_engine import ReorderForecastEngine
+from app.services.replenishment.engine import ReorderForecastEngine
 
 
 @pytest.mark.asyncio
@@ -15,8 +15,9 @@ async def test_calculate_safety_stock():
     stats_service_mock.get_std_dev_usage = AsyncMock(return_value=Decimal("2.5"))
 
     engine = ReorderForecastEngine(db=None, restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.stats_service = stats_service_mock
+    engine.context_builder.stats_service = stats_service_mock
 
     result = await engine.calculate_safety_stock(
         ingredient_id=42,
@@ -33,17 +34,17 @@ async def test_classify_abc_item_defaults_to_c():
     )
 
     engine = ReorderForecastEngine(db=None, restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.ingredient_repo = ingredient_repo_mock
 
-    result = await engine.classify_abc_item(ingredient_id=1)
+    result = (await engine._get_abc_context(ingredient_id=1))["abc_class"]
     assert result == "C"
 
 
 @pytest.mark.asyncio
 async def test_build_reorder_decision_recipe_dependent_keeps_eod_facing_entrypoint_compatible():
     engine = ReorderForecastEngine(db=None, restaurant_id=1)
-    engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+    engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
     engine.alert_repo = AsyncMock()
     engine.ingredient_repo.get_by_id = AsyncMock(
         return_value=type(
@@ -59,13 +60,13 @@ async def test_build_reorder_decision_recipe_dependent_keeps_eod_facing_entrypoi
             },
         )()
     )
-    engine.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[type("RecipeLink", (), {"recipe_id": 7001})()]
     )
-    engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
+    engine.policy_math.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type = AsyncMock(
         return_value=[]
     )
-    engine.menu_item_recipe_repo.get_by_recipe = AsyncMock(
+    engine.policy_math.menu_item_recipe_repo.get_by_recipe = AsyncMock(
         return_value=[type("MenuRecipeLink", (), {"menu_item_id": 9001})()]
     )
     engine.stats_service.get_usable_inventory = AsyncMock(

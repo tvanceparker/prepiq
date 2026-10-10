@@ -42,7 +42,8 @@ class ReorderLotProjectionHelper:
             if demand_day < projection_start_date or demand_day > projection_end_date:
                 continue
             demand_by_day[demand_day] = (
-                demand_by_day.get(demand_day, Decimal("0.00")) + self._to_decimal(quantity)
+                demand_by_day.get(demand_day, Decimal("0.00"))
+                + self._to_decimal(quantity)
             ).quantize(Decimal("0.000001"))
 
         simulated_lots: List[Dict[str, Any]] = []
@@ -110,9 +111,9 @@ class ReorderLotProjectionHelper:
                     ):
                         continue
 
-                    consumed_quantity = min(remaining_quantity, demand_remaining).quantize(
-                        Decimal("0.000001")
-                    )
+                    consumed_quantity = min(
+                        remaining_quantity, demand_remaining
+                    ).quantize(Decimal("0.000001"))
                     if consumed_quantity <= 0:
                         continue
 
@@ -211,5 +212,7 @@ class ReorderLotProjectionHelper:
             "fefo_applied": True,
             "projection_start_date": projection_start_date,
             "projection_end_date": projection_end_date,
-            "unmet_demand_quantity": unmet_demand_quantity.quantize(Decimal("0.000001")),
+            "unmet_demand_quantity": unmet_demand_quantity.quantize(
+                Decimal("0.000001")
+            ),
         }

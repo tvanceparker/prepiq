@@ -59,3 +59,5 @@ Forecast accuracy uses past training data and completed multi-step outcomes. Hor
 | volatile_demand | calendar_gbm | 0.119 | -0.018 | 0.015 | — | 1.000 |
 
 These are controlled comparisons, not restaurant performance claims. Candidate search helps on some fixtures and performs poorly on others. Missing imports, stockout-censored sales, uncertain delivery, prep capacity and customer cost tradeoffs need representative validation. Full arithmetic, origin dates and decisions are in [the JSON artifact](reorder-benchmark-results.json).
+
+Stage 6 relocation: benchmark code, results and this interpretation now live together in `scripts/benchmarks/`. The invocation above records the original generation location. To rerun at the current location, use `python -m scripts.benchmark_reorder --gbm --output scripts/benchmarks/reorder-benchmark-results.json`.

@@ -89,9 +89,13 @@ class AlertRepository(BaseRepository):
                 Alert.restaurant_id == self.restaurant_id,
                 Alert.alert_type == "LowStock",
                 Alert.status.in_(["Active", "Acknowledged"]),
-                Alert.meta["ingredient_id"].as_string() == str(ingredient_id),
+                Alert.meta["ingredient_id"].as_integer() == ingredient_id,
             )
             .order_by(Alert.date_created.desc())
+            .with_for_update()
+            .execution_options(populate_existing=True)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         result = await self.db.execute(stmt)
         return result.scalars().first()
@@ -101,9 +105,9 @@ class AlertRepository(BaseRepository):
             Alert.restaurant_id == self.restaurant_id,
             Alert.alert_type == "LowStock",
             Alert.status.in_(["Active", "Acknowledged"]),
-            Alert.meta["ingredient_id"].as_string() == str(ingredient_id),
+            Alert.meta["ingredient_id"].as_integer() == ingredient_id,
         )
-        result = await self.db.execute(stmt)
+        result = await self.db.execute(stmt.with_for_update().execution_options(populate_existing=True))
         alerts = result.scalars().all()
         for alert in alerts:
             alert.status = "Resolved"

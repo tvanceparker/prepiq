@@ -6,7 +6,7 @@ Input quantities must share one canonical physical unit per scenario.
 import argparse
 import json
 from pathlib import Path
-from app.services.reorder.benchmark import Scenario, demo_scenarios, simulate, compare_forecasts
+from scripts.benchmarks.reorder import Scenario, demo_scenarios, simulate, compare_forecasts
 
 
 def main():

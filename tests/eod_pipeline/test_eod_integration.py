@@ -1,3 +1,4 @@
+import app.services.replenishment.recommendation_service as recommendation_module
 """
 Integration tests for EOD Pipeline.
 
@@ -11,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.services.eod_service import EODService
 from app.services.forecasting.pipeline import ForecastingEngine
-from app.services.reorder_forecast_engine import ReorderForecastEngine
+from app.services.replenishment.engine import ReorderForecastEngine
 from app.services.inventory.statistics_service import InventoryStatsService
 
 
@@ -57,7 +58,7 @@ class TestEODPipelineIntegration:
         async def persist_purchase_order_suggestions(run_date, suggestions):
             call_order.append("persist")
 
-        service.reorder_engine.bootstrap_missing_policy_config = AsyncMock(
+        service.reorder_engine.policy_bootstrap.bootstrap_missing_policy_config = AsyncMock(
             side_effect=bootstrap_missing_policy_config
         )
         service.reorder_engine.classify_all_ingredients = AsyncMock(
@@ -79,7 +80,7 @@ class TestEODPipelineIntegration:
             reorder_horizon_days=30,
         )
 
-        service.reorder_engine.bootstrap_missing_policy_config.assert_awaited_once_with(
+        service.reorder_engine.policy_bootstrap.bootstrap_missing_policy_config.assert_awaited_once_with(
             ingredient_forecast=ingredient_forecast,
             as_of_date=date(2026, 4, 15),
         )
@@ -104,7 +105,7 @@ class TestEODPipelineIntegration:
             }
         }
 
-        service.reorder_engine.bootstrap_missing_policy_config = AsyncMock(
+        service.reorder_engine.policy_bootstrap.bootstrap_missing_policy_config = AsyncMock(
             return_value={
                 "updated_count": 0,
                 "skipped_count": 0,
@@ -173,12 +174,13 @@ class TestEODPipelineIntegration:
 
     @pytest.mark.asyncio
     async def test_forecasting_to_reorder_engine_integration(
-        self, mock_db_session, restaurant_id, mock_inventory_stats, sample_suppliers
+        self, monkeypatch, mock_db_session, restaurant_id, mock_inventory_stats, sample_suppliers
     ):
         """Test forecast output feeds into reorder calculations."""
         eod_service = EODService(mock_db_session, restaurant_id, "master")
         eod_service.inventory_helper.is_real_time_enabled = AsyncMock(return_value=False)
         eod_service.reorder_engine.stats_service = mock_inventory_stats
+        eod_service.reorder_engine.context_builder.stats_service = mock_inventory_stats
         
         # Setup ingredient forecast
         ingredient_forecast = {
@@ -228,7 +230,8 @@ class TestEODPipelineIntegration:
                 "abc_defaulted": False,
             }
         )
-        eod_service.reorder_engine.build_explanation_payload = MagicMock(return_value={"summary": "ok"})
+        explanation_mock = MagicMock(return_value={"summary": "ok"})
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         
         # Generate PO suggestions
         result = await eod_service.generate_suggested_purchase_orders(ingredient_forecast)
@@ -240,7 +243,7 @@ class TestEODPipelineIntegration:
 
     @pytest.mark.asyncio
     async def test_eod_generate_suggested_purchase_orders_uses_stable_reorder_public_contract(
-        self, mock_db_session, restaurant_id, sample_suppliers
+        self, monkeypatch, mock_db_session, restaurant_id, sample_suppliers
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
         service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
@@ -271,7 +274,7 @@ class TestEODPipelineIntegration:
                 unit="lb",
             )
         )
-        service.reorder_engine.choose_supplier_option = AsyncMock(
+        service.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": supplier,
                 "reason_code": "preferred_best_cadence",
@@ -304,9 +307,10 @@ class TestEODPipelineIntegration:
                 "abc_defaulted": False,
             }
         )
-        service.reorder_engine.build_explanation_payload = MagicMock(
+        explanation_mock = MagicMock(
             return_value={"summary": "ok"}
         )
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
 
         result = await service.generate_suggested_purchase_orders(
             ingredient_forecast,
@@ -328,7 +332,7 @@ class TestEODPipelineIntegration:
             "moq",
             "manage_alerts",
         }
-        service.reorder_engine.build_explanation_payload.assert_called_once()
+        explanation_mock.assert_called_once()
         assert result[0]["explanation"]["summary"] == "ok"
 
     @pytest.mark.asyncio
@@ -338,8 +342,9 @@ class TestEODPipelineIntegration:
         """Test inventory stats service provides data to reorder engine."""
         stats_service = InventoryStatsService(mock_db_session, restaurant_id, "master")
         reorder_engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        reorder_engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        reorder_engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         reorder_engine.stats_service = stats_service
+        reorder_engine.context_builder.stats_service = stats_service
         
         # Mock inventory stats data
         stats_service.get_std_dev_usage = AsyncMock(return_value=Decimal("0.75"))
@@ -469,6 +474,7 @@ class TestEODPipelineIntegration:
         # Mock database writes
         mock_order = MagicMock(order_id=7001)
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
+        service.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
         service.purchase_order_item_repo.create = AsyncMock()
         service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(
@@ -494,12 +500,13 @@ class TestEODPipelineDataFlow:
 
     @pytest.mark.asyncio
     async def test_full_ingredient_forecast_to_po_flow(
-        self, mock_db_session, restaurant_id, mock_inventory_stats, sample_suppliers
+        self, monkeypatch, mock_db_session, restaurant_id, mock_inventory_stats, sample_suppliers
     ):
         """Test complete flow from forecast generation to PO creation."""
         service = EODService(mock_db_session, restaurant_id, "master")
         service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.reorder_engine.stats_service = mock_inventory_stats
+        service.reorder_engine.context_builder.stats_service = mock_inventory_stats
         
         # Step 1: Generate forecast
         service.forecasting_engine.run_forecasting_pipeline = AsyncMock(return_value={
@@ -555,7 +562,8 @@ class TestEODPipelineDataFlow:
                 "abc_defaulted": False,
             }
         )
-        service.reorder_engine.build_explanation_payload = MagicMock(return_value={"summary": "ok"})
+        explanation_mock = MagicMock(return_value={"summary": "ok"})
+        monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         
         po_suggestions = await service.generate_suggested_purchase_orders(ingredient_forecast)
         
@@ -564,6 +572,7 @@ class TestEODPipelineDataFlow:
         service.purchase_order_suggestions = po_suggestions
         mock_order = MagicMock(order_id=7001)
         service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
+        service.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
         service.purchase_order_item_repo.create = AsyncMock()
         service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
         service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(
@@ -586,8 +595,9 @@ class TestEODPipelineDataFlow:
     ):
         """Test ABC classification remains visible without hardcoded quantity buffers."""
         reorder_engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        reorder_engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        reorder_engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         reorder_engine.stats_service = mock_inventory_stats
+        reorder_engine.context_builder.stats_service = mock_inventory_stats
         reorder_engine.alert_repo = AsyncMock()
         
         mock_inventory_stats.get_average_daily_usage.return_value = Decimal("2.00")
@@ -614,7 +624,7 @@ class TestEODPipelineDataFlow:
                 target_service_level=0.95,
             )
         )
-        reorder_engine.calculate_safety_stock = AsyncMock(return_value=Decimal("5.00"))
+        reorder_engine.policy_math.safety_stock = AsyncMock(return_value=Decimal("5.00"))
         reorder_engine.calculate_max_order = AsyncMock(return_value=Decimal("190.00"))
         
         decision_a = await reorder_engine.build_reorder_decision(

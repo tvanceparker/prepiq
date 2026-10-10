@@ -45,7 +45,7 @@ Prep completion locks its prep identity and checks its existing output lot befor
 - Prep creation accepts its supported fields, forces scheduled status and derives a fractional batch count when omitted. Completed production cannot be reopened or deleted through schedule CRUD. Zero-quantity components do not cause a zero-consumption error.
 - Menu file imports isolate database failures per row, allowing later valid rows to succeed. Shared activity recording serializes actual ORM columns and isolates failed audit writes from business writes.
 
-The mixed ingredient adapter still normalizes legacy ingredient ordering-policy fields. Moving those fields behind a replenishment policy operation remains stage 6. Prep planning still uses inventory statistics for lot balances; statistics' forecasting-engine dependency remains stage 5. Recipe costing and the remaining dashboard sales writes are separate planned slices.
+Stage 6 follow-up: mixed ingredient/offer edits delegate policy and cadence writes to `ReplenishmentSettingsService`. Inventory statistics use the sales material reader rather than model training. Canonical sales owners replaced dashboard sales writes in stage 4. Recipe costing policies remain a reporting decision. See [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md).
 
 ## Validation
 

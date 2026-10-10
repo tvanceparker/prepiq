@@ -1,5 +1,6 @@
+from app.services.replenishment.values import normalize_date_value
 from app.services.forecasting.snapshot import restore, decode
-from app.services.reorder.pack_contract import pack_order
+from app.services.replenishment.recommendation_service import RecommendationService
 from app.utils.job_lock import serialized_job
 # app/services/eod_service.py
 
@@ -27,12 +28,12 @@ from app.repositories.eod_purchase_order_suggestion_repo import (
 from app.repositories.ingredients_repo import IngredientRepository
 from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
 from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-from app.services.forecasting.pipeline import ForecastingEngine, convert_forecast_dict_to_list
+from app.services.forecasting.pipeline import ForecastingEngine
 from app.services.inventory.statistics_service import InventoryStatsService
-from app.services.reorder_forecast_engine import ReorderForecastEngine
+from app.services.replenishment.engine import ReorderForecastEngine
 from app.services.forecasting.basic_service import BasicForecastService
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.services.utils.unit_conversion import convert_unit, normalize_unit
+from app.services.utils.unit_conversion import convert_unit
 from app.services.inventory.deduction_service import InventoryDeductionHelper
 from app.services.purchasing.notes import (
     build_purchase_order_explanation_item,
@@ -44,11 +45,9 @@ from app.services.utils.subscription_tiers import (
     normalize_subscription_tier,
 )
 from typing import List, Dict, Optional, Any
-import math
 from decimal import Decimal
 from datetime import date, datetime, timedelta
 from collections import defaultdict
-import logging
 import contextlib
 from app.utils.logger_helpers import log_method
 from app.core.logging import logger 
@@ -98,6 +97,11 @@ class EODService:
         )
         self.reorder_engine = ReorderForecastEngine(
             db=db, restaurant_id=restaurant_id, subscription_tier=subscription_tier
+        )
+        self.recommendations = RecommendationService(
+            db, restaurant_id, inventory_repo=self.inventory_repo,
+            ingredient_repo=self.ingredient_repo, ingredient_supplier_repo=self.ingredient_supplier_repo,
+            supplier_repo=self.supplier_repo,
         )
         self.inventory_stats = InventoryStatsService(
             db=db, restaurant_id=restaurant_id, subscription_tier=subscription_tier
@@ -638,7 +642,7 @@ class EODService:
             "failed_items": [],
         }
         try:
-            summary = await self.reorder_engine.bootstrap_missing_policy_config(
+            summary = await self.reorder_engine.policy_bootstrap.bootstrap_missing_policy_config(
                 ingredient_forecast=ingredient_forecast,
                 as_of_date=run_date,
             )
@@ -710,7 +714,7 @@ class EODService:
             ingredient_forecast,
             run_date=run_date,
         )
-        await self._persist_purchase_order_suggestions(run_date, suggestions)
+        self._set_purchase_order_suggestions(suggestions)
         await self.ledger_repo.mark_stage_complete(ledger, 'reorder_completed', int((datetime.utcnow()-t0).total_seconds()*1000))
         return len(suggestions or [])
 
@@ -730,7 +734,7 @@ class EODService:
                     ingredient_forecast,
                     run_date=run_date,
                 )
-                await self._persist_purchase_order_suggestions(run_date, suggestions)
+                self._set_purchase_order_suggestions(suggestions)
         if not self._purchase_order_suggestions:
             logger.info('[EOD] No PO suggestions to write')
             await self.ledger_repo.mark_stage_complete(ledger, 'po_written', 0)
@@ -889,200 +893,21 @@ class EODService:
 
         return ingredient_forecast
 
-    async def generate_suggested_purchase_orders(
-        self,
-        ingredient_forecast,
-        run_date: Optional[date] = None,
-    ) -> None:
-        logger.info("[EOD] Generating suggested purchase orders")
-        purchase_orders = []
-        effective_run_date = (run_date + timedelta(days=1)) if run_date else date.today()
-
-        ingredient_ids = set(ingredient_forecast.keys())
-        logger.debug(f"[EOD] Ingredient IDs to process: {ingredient_ids}")
-
-        for ingredient_id in ingredient_ids:
-            logger.debug(f"[EOD] Processing ingredient={ingredient_id}")
-
-            suppliers = await self.ingredient_supplier_repo.get_all_by_ingredient_id(
-                ingredient_id
-            )
-            if not suppliers:
-                raise ValueError(f"Ingredient {ingredient_id} has no supplier mapping; configure it and retry EOD")
-
-            supplier_selection = await self.reorder_engine.choose_supplier_option(suppliers, as_of_date=effective_run_date)
-            if not supplier_selection:
-                raise ValueError(f"Ingredient {ingredient_id} has no usable supplier option; review cadence and retry EOD")
-
-            supplier = supplier_selection["supplier"]
-
-            ingredient_supplier_id = supplier.ingredient_supplier_id
-            supplier_id = supplier.supplier_id
-            lead_time = supplier.lead_time_days or 0
-            supplier_unit = supplier.unit
-            min_order_quantity = Decimal(str(supplier.min_order_quantity or 0)).quantize(
-                Decimal("0.000001")
-            )
-            pack_size = supplier.pack_size or 1
-            quantity_per_pack_item = Decimal(str(supplier.quantity_per_pack_item or 1)).quantize(
-                Decimal("0.000001")
-            )
-
-            inventory = await self.inventory_repo.get_inventory_by_ingredient(
-                ingredient_id
-            )
-            if inventory:
-                if inventory.shelf_life_days is not None:
-                    shelf_life = inventory.shelf_life_days
-                    shelf_life_source = "inventory"
-                elif supplier.shelf_life_days is not None:
-                    shelf_life = supplier.shelf_life_days
-                    shelf_life_source = "supplier"
-                else:
-                    shelf_life = 0
-                    shelf_life_source = "missing_assumed_zero"
-                inventory_unit = inventory.unit
-                current_stock = Decimal(str(inventory.quantity_on_hand or 0)).quantize(
-                    Decimal("0.000001")
-                )
-                inventory_source = "inventory_summary"
-            else:
-                shelf_life = supplier.shelf_life_days or 0
-                inventory_unit = supplier_unit
-                current_stock = Decimal("0.00")
-                shelf_life_source = (
-                    "supplier"
-                    if supplier.shelf_life_days is not None
-                    else "missing_assumed_zero"
-                )
-                inventory_source = "missing_assumed_zero"
-
-            daily_forecast = ingredient_forecast[ingredient_id].get(
-                "daily_breakdown", []
-            )
-            unit = ingredient_forecast[ingredient_id].get("unit", "?")
-
-            try:
-                decision = await self.reorder_engine.build_reorder_decision(
-                    ingredient_id=ingredient_id,
-                    unit=unit,
-                    lead_time=lead_time,
-                    daily_forecast=daily_forecast,
-                    supplier=supplier,
-                    as_of_date=effective_run_date,
-                    shelf_life_days=shelf_life,
-                    current_stock=current_stock,
-                    current_unit=inventory_unit or supplier_unit,
-                    moq=min_order_quantity,
-                    manage_alerts=True,
-                )
-            except ValueError as exc:
-                logger.warning(
-                    "[EOD] Skip ingredient=%s due to invalid replenishment policy configuration: %s",
-                    ingredient_id,
-                    exc,
-                )
-                continue
-
-            logger.debug(
-                f"[EOD] Suggested reorder qty ingredient={ingredient_id} qty={decision['final_quantity']}"
-            )
-
-            if not decision["should_reorder"]:
-                logger.debug(f"[EOD] Skip PO generation ingredient={ingredient_id} qty<=0")
-                continue
-
-            packed = pack_order(decision, stock_unit=inventory_unit,
-                supplier_unit=supplier_unit, pack_size=pack_size,
-                quantity_per_pack_item=quantity_per_pack_item,
-                minimum_quantity=min_order_quantity)
-            converted_qty = convert_unit(decision["final_quantity"], inventory_unit, supplier_unit)
-            quantity_per_pack = packed["pack_quantity"]
-            packs_to_order = packed["pack_count"]
-            total_quantity_ordered = packed["quantity"]
-            unit_conversion_fallback = False
-
-            ingredient = await self.ingredient_repo.get_by_id(ingredient_id)
-            ingredient_name = ingredient.name if ingredient else f"Ingredient {ingredient_id}"
-            supplier_obj = await self.supplier_repo.get_by_id(supplier_id)
-            supplier_name = supplier_obj.name if supplier_obj else f"Supplier {supplier_id}"
-
-            explanation = self.reorder_engine.build_explanation_payload(
-                decision=decision,
-                supplier_selection=supplier_selection,
-                supplier_name=supplier_name,
-                inventory_unit=inventory_unit,
-                supplier_unit=supplier_unit,
-                converted_quantity_needed=converted_qty,
-                pack_size=pack_size,
-                quantity_per_pack_item=quantity_per_pack_item,
-                packs_to_order=packs_to_order,
-                total_quantity_ordered=total_quantity_ordered,
-                assumption_flags={
-                    "inventory_source": inventory_source,
-                    "lead_time_source": (
-                        "supplier" if supplier.lead_time_days is not None else "missing_assumed_zero"
-                    ),
-                    "moq_source": (
-                        "supplier" if supplier.min_order_quantity is not None else "missing_assumed_zero"
-                    ),
-                    "shelf_life_source": shelf_life_source,
-                    "unit_conversion_fallback": unit_conversion_fallback,
-                    "pricing_missing": supplier.cost_per_unit is None,
-                },
-            )
-
-            explanation["review_required"] = packed["review_required"]
-            explanation.setdefault("warnings", []).extend(packed["warnings"])
-            explanation.setdefault("assumption_flags", {}).setdefault("warnings", []).extend(packed["warnings"])
-
-            purchase_orders.append(
-                {
-                    "ingredient_id": ingredient_id,
-                    "ingredient_name": ingredient_name,
-                    "pack_quantity": float(quantity_per_pack),
-                    "review_required": packed["review_required"],
-                    "next_order_date": decision.get("next_order_date"),
-                    "expected_delivery_date": decision.get("next_delivery_date"),
-                    "ingredient_supplier_id": ingredient_supplier_id,
-                    "supplier_id": supplier_id,
-                    "supplier_name": supplier_name,
-                    "lead_demand": float(decision["lead_demand"]),
-                    "shelf_demand": float(decision["shelf_demand"]),
-                    "forecast_unit": inventory_unit,
-                    "converted_quantity_needed": float(converted_qty),
-                    "suggested_packs_to_order": packs_to_order,
-                    "total_quantity_ordered": float(total_quantity_ordered),
-                    "supplier_unit": supplier_unit,
-                    "inventory_unit": inventory_unit,
-                    "lead_time_days": lead_time,
-                    "shelf_life_days": shelf_life,
-                    "pack_size": pack_size,
-                    "quantity_per_pack_item": float(quantity_per_pack_item),
-                    "min_order_quantity": float(min_order_quantity),
-                    "current_stock": float(decision["current_stock"]),
-                    "raw_quantity_needed": float(converted_qty),
-                    "quantity_to_order": float(total_quantity_ordered),
-                    "packs_to_order": packs_to_order,
-                    "unit": supplier_unit,
-                    "unit_price": float(supplier.cost_per_unit or 0),
-                    "line_total": float(total_quantity_ordered) * float(supplier.cost_per_unit or 0),
-                    "explanation": explanation,
-                }
-            )
-
-        logger.info(f"[EOD] Generated {len(purchase_orders)} purchase order suggestions")
-
+    async def generate_suggested_purchase_orders(self, ingredient_forecast, run_date: Optional[date] = None) -> list:
+        """Assemble recommendations once and checkpoint them for retry-safe EOD."""
+        review_required = False
         if run_date is not None:
             forecast_ledger = await self.forecast_run_ledger_repo.get_one_by({"run_date": run_date})
             snapshot = getattr(forecast_ledger, "result_snapshot", None)
             quality = restore(snapshot).get("history_quality", {}) if isinstance(snapshot, dict) else {}
             plan_review = restore(snapshot).get("material_plan", {}).get("review_required", False) if isinstance(snapshot, dict) else False
-            if quality.get("review_required") or plan_review:
-                for suggestion in purchase_orders:
-                    suggestion["review_required"] = True
-                    suggestion.setdefault("explanation", {})["review_required"] = True
-                    suggestion["explanation"].setdefault("warnings", []).append("Sales history or incomplete/excess prep requires review")
+            review_required = bool(quality.get("review_required") or plan_review)
+        purchase_orders = await self.recommendations.assemble(
+            ingredient_forecast, engine=self.reorder_engine,
+            planning_date=run_date + timedelta(days=1) if run_date else date.today(),
+            horizon_days=0, require_supplier=True, review_required=review_required,
+        )
+        if run_date is not None:
             await self._persist_purchase_order_suggestions(run_date, purchase_orders)
         else:
             self._set_purchase_order_suggestions(purchase_orders)
@@ -1122,8 +947,8 @@ class EODService:
                 )
                 continue
 
-            order_date = max((self.reorder_engine._normalize_date_value(item.get("next_order_date")) or effective_run_date + timedelta(days=1) for item in items))
-            expected_delivery_date = max((self.reorder_engine._normalize_date_value(item.get("expected_delivery_date")) or order_date + timedelta(days=item["lead_time_days"] or 0) for item in items))
+            order_date = max((normalize_date_value(item.get("next_order_date")) or effective_run_date + timedelta(days=1) for item in items))
+            expected_delivery_date = max((normalize_date_value(item.get("expected_delivery_date")) or order_date + timedelta(days=item["lead_time_days"] or 0) for item in items))
             notes = self._build_eod_auto_po_note(effective_run_date, supplier_id)
             review_context = build_purchase_order_review_context(
                 source_type="eod_auto",

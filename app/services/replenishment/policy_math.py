@@ -1,16 +1,25 @@
 from __future__ import annotations
+from app.services.replenishment.values import to_decimal
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
-
-if TYPE_CHECKING:
-    from app.services.reorder_forecast_engine import ReorderForecastEngine
+from typing import Any, Dict, List, Optional
 
 
-class ReorderPolicyMathHelper:
-    def __init__(self, engine: "ReorderForecastEngine"):
-        self.engine = engine
+class PolicyCalculator:
+    def __init__(
+        self,
+        context_builder,
+        safety_stock,
+        recipe_ingredient_repo,
+        batch_recipe_ingredient_repo,
+        menu_item_recipe_repo,
+    ):
+        self.context_builder = context_builder
+        self.safety_stock = safety_stock
+        self.recipe_ingredient_repo = recipe_ingredient_repo
+        self.batch_recipe_ingredient_repo = batch_recipe_ingredient_repo
+        self.menu_item_recipe_repo = menu_item_recipe_repo
 
     @staticmethod
     def zero_policy_quantities(reorder_method: str) -> Dict[str, Any]:
@@ -35,7 +44,11 @@ class ReorderPolicyMathHelper:
         effective_shelf_life_days = demand_context.get("effective_shelf_life_days")
         if not effective_shelf_life_days:
             return 0
-        protection_window_days = int(demand_context.get("post_delivery_days") or demand_context.get("uncapped_coverage_days") or 0)
+        protection_window_days = int(
+            demand_context.get("post_delivery_days")
+            or demand_context.get("uncapped_coverage_days")
+            or 0
+        )
         if protection_window_days <= 0:
             protection_window_days = int(effective_shelf_life_days)
         return max(
@@ -52,12 +65,12 @@ class ReorderPolicyMathHelper:
         forecast_use: Decimal,
         usable_window_days: int,
     ) -> Decimal:
-        forecast_use = self.engine._to_decimal(forecast_use)
+        forecast_use = to_decimal(forecast_use)
         if forecast_use <= 0 or usable_window_days <= 0:
             return Decimal("0.00")
-        average_daily_demand = (forecast_use / Decimal(str(usable_window_days))).quantize(
-            Decimal("0.000001")
-        )
+        average_daily_demand = (
+            forecast_use / Decimal(str(usable_window_days))
+        ).quantize(Decimal("0.000001"))
         return min(average_daily_demand, forecast_use).quantize(Decimal("0.000001"))
 
     def resolve_fresh_spoilage_cap(
@@ -71,17 +84,20 @@ class ReorderPolicyMathHelper:
         if effective_shelf_life_days is None or int(effective_shelf_life_days) <= 0:
             return Decimal("0.00")
         historical_spoilage_rate = max(
-            self.engine._to_decimal(
-                getattr(supplier, "spoilage_rate", None) if supplier is not None else None
+            to_decimal(
+                getattr(supplier, "spoilage_rate", None)
+                if supplier is not None
+                else None
             ),
             Decimal("0.00"),
         )
         base_freshness_buffer = Decimal("0.10")
         freshness_buffer = max(
-            base_freshness_buffer - min(historical_spoilage_rate, base_freshness_buffer),
+            base_freshness_buffer
+            - min(historical_spoilage_rate, base_freshness_buffer),
             Decimal("0.00"),
         ).quantize(Decimal("0.000001"))
-        shelf_life_demand = self.engine._sum_forecast_window(
+        shelf_life_demand = self.context_builder.sum_forecast_window(
             daily_forecast,
             start_date=as_of_date,
             window_days=int(effective_shelf_life_days),
@@ -110,7 +126,7 @@ class ReorderPolicyMathHelper:
                 "reserve_type": "perishable_reserve",
             }
 
-        forecast_use = self.engine._sum_forecast_window(
+        forecast_use = self.context_builder.sum_forecast_window(
             daily_forecast,
             start_date=demand_context.get("arrival_date", as_of_date),
             window_days=usable_window_days,
@@ -120,7 +136,11 @@ class ReorderPolicyMathHelper:
             usable_window_days=usable_window_days,
         )
         inventory_position = inventory_position_context["inventory_position"]
-        target_stock = (self.engine._to_decimal(demand_context.get("lead_demand")) + forecast_use + perishable_reserve).quantize(Decimal("0.000001"))
+        target_stock = (
+            to_decimal(demand_context.get("lead_demand"))
+            + forecast_use
+            + perishable_reserve
+        ).quantize(Decimal("0.000001"))
         raw_order_quantity = max(
             target_stock - inventory_position,
             Decimal("0.00"),
@@ -131,10 +151,13 @@ class ReorderPolicyMathHelper:
             supplier=supplier,
             as_of_date=demand_context.get("arrival_date", as_of_date),
         )
-        raw_order_quantity = max(raw_order_quantity, demand_context.get("post_delivery_shortfall", Decimal("0")))
-        policy_capped_quantity = min(raw_order_quantity, spoilage_cap_quantity).quantize(
-            Decimal("0.000001")
+        raw_order_quantity = max(
+            raw_order_quantity,
+            demand_context.get("post_delivery_shortfall", Decimal("0")),
         )
+        policy_capped_quantity = min(
+            raw_order_quantity, spoilage_cap_quantity
+        ).quantize(Decimal("0.000001"))
         protection_window_days = int(demand_context.get("uncapped_coverage_days") or 0)
         return {
             "reorder_point": target_stock,
@@ -150,7 +173,8 @@ class ReorderPolicyMathHelper:
             "forecast_use": forecast_use,
             "spoilage_cap_quantity": spoilage_cap_quantity,
             "reserve_type": "perishable_reserve",
-            "coverage_days": int(demand_context.get("effective_lead_days") or 0) + usable_window_days,
+            "coverage_days": int(demand_context.get("effective_lead_days") or 0)
+            + usable_window_days,
             "coverage_capped_by_shelf_life": bool(
                 protection_window_days and usable_window_days < protection_window_days
             ),
@@ -162,11 +186,13 @@ class ReorderPolicyMathHelper:
         ingredient_id: int,
         lead_time: int,
         service_level_z: Decimal,
+        current_unit: Optional[str] = None,
     ) -> Decimal:
-        return await self.engine.calculate_safety_stock(
+        return await self.safety_stock(
             ingredient_id,
             lead_time,
             service_level_z=service_level_z,
+            current_unit=current_unit,
         )
 
     async def build_stable_stocked_decision(
@@ -177,8 +203,8 @@ class ReorderPolicyMathHelper:
         inventory_position_context: Dict[str, Any],
         service_level_z: Decimal,
     ) -> Dict[str, Any]:
-        lead_demand = self.engine._to_decimal(demand_context.get("protection_lead_demand"))
-        protection_window_demand = self.engine._to_decimal(
+        lead_demand = to_decimal(demand_context.get("protection_lead_demand"))
+        protection_window_demand = to_decimal(
             demand_context.get("protection_total_demand")
         )
         if protection_window_demand <= 0:
@@ -188,6 +214,7 @@ class ReorderPolicyMathHelper:
             ingredient_id=ingredient_id,
             lead_time=int(demand_context.get("effective_lead_days") or 0),
             service_level_z=service_level_z,
+            current_unit=demand_context.get("current_unit"),
         )
         reorder_point = (lead_demand + safety_stock).quantize(Decimal("0.000001"))
         reorder_target = (protection_window_demand + safety_stock).quantize(
@@ -218,13 +245,17 @@ class ReorderPolicyMathHelper:
         self,
         ingredient_id: int,
     ) -> Dict[str, Any]:
-        recipe_links = await self.engine.recipe_ingredient_repo.get_all_by_reference_id_and_type(
-            "ingredient",
-            ingredient_id,
+        recipe_links = (
+            await self.recipe_ingredient_repo.get_all_by_reference_id_and_type(
+                "ingredient",
+                ingredient_id,
+            )
         )
-        batch_links = await self.engine.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type(
-            "ingredient",
-            ingredient_id,
+        batch_links = (
+            await self.batch_recipe_ingredient_repo.get_all_by_reference_id_and_type(
+                "ingredient",
+                ingredient_id,
+            )
         )
 
         recipe_ids = {
@@ -240,7 +271,7 @@ class ReorderPolicyMathHelper:
         menu_item_ids = set()
         menu_linked_recipe_ids = set()
         for recipe_id in recipe_ids:
-            menu_links = await self.engine.menu_item_recipe_repo.get_by_recipe(recipe_id)
+            menu_links = await self.menu_item_recipe_repo.get_by_recipe(recipe_id)
             if not menu_links:
                 continue
             menu_linked_recipe_ids.add(recipe_id)
@@ -271,8 +302,8 @@ class ReorderPolicyMathHelper:
         demand_context: Dict[str, Any],
         dependency_context: Dict[str, Any],
     ) -> Dict[str, Decimal]:
-        average_daily_demand = self.engine._to_decimal(demand_context.get("average_daily_demand"))
-        daily_peak_quantity = self.engine._to_decimal(demand_context.get("max_daily_demand"))
+        average_daily_demand = to_decimal(demand_context.get("average_daily_demand"))
+        daily_peak_quantity = to_decimal(demand_context.get("max_daily_demand"))
         menu_guard_quantity = min(average_daily_demand, daily_peak_quantity).quantize(
             Decimal("0.000001")
         )
@@ -303,7 +334,7 @@ class ReorderPolicyMathHelper:
         inventory_position_context: Dict[str, Any],
     ) -> Dict[str, Any]:
         dependency_context = await self.build_recipe_dependency_context(ingredient_id)
-        net_requirement_quantity = self.engine._to_decimal(
+        net_requirement_quantity = to_decimal(
             demand_context.get("protection_total_demand")
         )
         guard_context = self.compute_recipe_requirement_guard(
@@ -375,12 +406,16 @@ class ReorderPolicyMathHelper:
         )
         if protection_window_days <= 0:
             protection_window_days = 1
-        forecast_points = self.engine._window_forecast_points(
+        forecast_points = self.context_builder.window_forecast_points(
             daily_forecast,
             start_date=as_of_date,
             window_days=protection_window_days,
         )
-        positive_points = [(day, qty) for day, qty in forecast_points if qty > 0 and day >= demand_context.get("arrival_date", as_of_date)]
+        positive_points = [
+            (day, qty)
+            for day, qty in forecast_points
+            if qty > 0 and day >= demand_context.get("arrival_date", as_of_date)
+        ]
         event_spacing_days = [
             (positive_points[index][0] - positive_points[index - 1][0]).days
             for index in range(1, len(positive_points))
@@ -405,12 +440,12 @@ class ReorderPolicyMathHelper:
         demand_context: Dict[str, Any],
         sparsity_context: Dict[str, Any],
     ) -> Decimal:
-        trigger_quantity = self.engine._to_decimal(demand_context.get("next_event_demand"))
+        trigger_quantity = to_decimal(demand_context.get("next_event_demand"))
         if trigger_quantity <= 0 or sparsity_context.get("event_count", 0) <= 1:
             return Decimal("0.00")
 
-        average_daily_demand = self.engine._to_decimal(demand_context.get("average_daily_demand"))
-        max_daily_demand = self.engine._to_decimal(demand_context.get("max_daily_demand"))
+        average_daily_demand = to_decimal(demand_context.get("average_daily_demand"))
+        max_daily_demand = to_decimal(demand_context.get("max_daily_demand"))
         peak_delta = max(max_daily_demand - trigger_quantity, Decimal("0.00"))
         return min(
             average_daily_demand,
@@ -424,19 +459,20 @@ class ReorderPolicyMathHelper:
         moq_floor: Decimal,
         final_quantity: Decimal,
     ) -> Dict[str, Any]:
-        policy_safe_quantity = self.engine._to_decimal(policy_safe_quantity)
-        moq_floor = self.engine._to_decimal(moq_floor)
-        final_quantity = self.engine._to_decimal(final_quantity)
+        policy_safe_quantity = to_decimal(policy_safe_quantity)
+        moq_floor = to_decimal(moq_floor)
+        final_quantity = to_decimal(final_quantity)
         materially_inflated = False
         if final_quantity > policy_safe_quantity:
             if policy_safe_quantity <= 0:
                 materially_inflated = final_quantity > 0 and moq_floor > 0
             else:
-                materially_inflated = (
-                    final_quantity >= (policy_safe_quantity * Decimal("1.50")).quantize(
-                        Decimal("0.000001")
-                    )
-                    or (final_quantity - policy_safe_quantity) >= Decimal("1.00")
+                materially_inflated = final_quantity >= (
+                    policy_safe_quantity * Decimal("1.50")
+                ).quantize(Decimal("0.000001")) or (
+                    final_quantity - policy_safe_quantity
+                ) >= Decimal(
+                    "1.00"
                 )
 
         return {
@@ -456,7 +492,7 @@ class ReorderPolicyMathHelper:
         inventory_position_context: Dict[str, Any],
         as_of_date: date,
     ) -> Dict[str, Any]:
-        trigger_quantity = self.engine._to_decimal(demand_context.get("next_event_demand"))
+        trigger_quantity = to_decimal(demand_context.get("next_event_demand"))
         sparsity_context = self.assess_demand_sparsity(
             daily_forecast=daily_forecast,
             as_of_date=as_of_date,

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.supplier_repo import SupplierRepository
 from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
 from app.repositories.ingredients_repo import IngredientRepository
-from app.utils.replenishment_policy import normalize_supplier_cadence_settings
+from app.services.replenishment.settings_service import ReplenishmentSettingsService, SUPPLIER_CADENCE_FIELDS
 
 
 class SupplierService:
@@ -17,6 +17,7 @@ class SupplierService:
         self.supplier_repo = SupplierRepository(db, restaurant_id)
         self.ingredient_supplier_repo = IngredientSupplierRepository(db, restaurant_id)
         self.ingredient_repo = IngredientRepository(db, restaurant_id)
+        self.policies = ReplenishmentSettingsService(db, restaurant_id)
 
     def _serialize_supplier_cadence(self, supplier_mapping) -> dict:
         return {
@@ -74,10 +75,14 @@ class SupplierService:
         try:
             create_data = self._offer_payload({**create_data, "supplier_id": supplier_id})
             await self._validate_offer_references(create_data)
-            create_data.update(normalize_supplier_cadence_settings(create_data))
+            cadence = {key: create_data.pop(key) for key in list(create_data) if key in SUPPLIER_CADENCE_FIELDS}
 
             async with self.db.begin_nested():
+                await self.ingredient_repo.get_by_id(create_data["ingredient_id"], for_update=True)
                 created_ingredient_supplier = await self.ingredient_supplier_repo.create(create_data)
+                if cadence and created_ingredient_supplier:
+                    created_ingredient_supplier = await self.policies.update_supplier_cadence(
+                        created_ingredient_supplier.ingredient_supplier_id, cadence)
                 if not created_ingredient_supplier:
                     return {"success": False, "message": "Failed to create ingredient-supplier relationship"}
 
@@ -113,11 +118,22 @@ class SupplierService:
         try:
             update_data = self._offer_payload(update_data)
             await self._validate_offer_references(update_data)
-            update_data.update(normalize_supplier_cadence_settings(update_data))
+            cadence = {key: update_data.pop(key) for key in list(update_data) if key in SUPPLIER_CADENCE_FIELDS}
             async with self.db.begin_nested():
+                existing = await self.ingredient_supplier_repo.get_by_id(ingredient_supplier_id)
+                if existing is None:
+                    return {"success": False, "message": "Ingredient-Supplier relationship not found"}
+                parents = sorted({existing.ingredient_id, update_data.get("ingredient_id", existing.ingredient_id)})
+                for parent_id in parents:
+                    await self.ingredient_repo.get_by_id(parent_id, for_update=True)
+                current = await self.ingredient_supplier_repo.get_by_id(ingredient_supplier_id, for_update=True)
+                if current is None or current.ingredient_id not in parents:
+                    raise ValueError("Supplier offer changed ingredients; retry the update.")
                 updated_ing_sup = await self.ingredient_supplier_repo.update(
-                    ingredient_supplier_id, update_data
+                    ingredient_supplier_id, update_data, for_update=True
                 )
+                if cadence and updated_ing_sup:
+                    await self.policies.update_supplier_cadence(ingredient_supplier_id, cadence)
                 if not updated_ing_sup:
                     return {
                         "success": False,
@@ -315,12 +331,16 @@ class SupplierService:
                 data.update(ingredient_id=ingredient_id, is_active=True,
                             unit=data.get("unit") or ingredient.unit)
                 await self._validate_offer_references(data)
-                data.update(normalize_supplier_cadence_settings(data))
+                cadence = {key: data.pop(key) for key in list(data) if key in SUPPLIER_CADENCE_FIELDS}
                 if offer_id is None:
                     row = await self.ingredient_supplier_repo.create(data)
+                    if cadence:
+                        await self.policies.update_supplier_cadence(row.ingredient_supplier_id, cadence)
                     retained.add(row.ingredient_supplier_id)
                 else:
                     await self.ingredient_supplier_repo.update(offer_id, data, for_update=True)
+                    if cadence:
+                        await self.policies.update_supplier_cadence(offer_id, cadence)
                     retained.add(offer_id)
             for offer_id, row in existing.items():
                 if offer_id not in retained and row.is_active:

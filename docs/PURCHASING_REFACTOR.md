@@ -30,7 +30,7 @@ EOD and suggestion-to-draft adapters call the same `PurchaseOrderService.create_
 - Supplier/offer writes copy their input, validate tenant-scoped references and reject identity/private/unknown fields. Supplier mutations now join active transactions rather than opening conflicting top-level transactions; unreachable rollbacks were removed.
 - List/detail share formatting, including notes, stale ETA warnings, packs and receipt variance. Read-only detail retrieval does not lock receipt lots.
 
-The purchasing operations formerly in `InventoryService` are extracted. The catalog's mixed ingredient/supplier adapter now delegates replacement and deactivation to `SupplierService`. Offer identities must belong to the edited ingredient and tenant. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for this stage 3 follow-up; ingredient policy fields still await the replenishment operation in stage 6.
+The purchasing operations formerly in `InventoryService` are extracted. The catalog's mixed ingredient/supplier adapter now delegates replacement and deactivation to `SupplierService`. Offer identities must belong to the edited ingredient and tenant. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for this stage 3 follow-up; ingredient policy and cadence fields now delegate to the replenishment settings operation (stage 6).
 
 ## Validation
 
@@ -47,3 +47,5 @@ Run the backend suite:
 Set `PREPIQ_TEST_MYSQL_URL` to a disposable database named `prepiq_validation` to include real row/advisory locking and migration checks. The local checks use isolated MariaDB 12.2.2 with `innodb_snapshot_isolation=OFF` and no TCP listener; CI uses MySQL 8.0. MySQL 8.0 CI remains the production-dialect check and was not run remotely in this task. The setting permits current locking reads rather than MariaDB's snapshot-conflict rejection ([MariaDB documentation](https://mariadb.com/docs/server/server-usage/storage-engines/innodb/innodb-system-variables), [MySQL locking reads](https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html)).
 
 No schema migration is needed for this extraction.
+
+Stage 6 follow-up: `SuggestionOrderService` now owns multi-supplier cart creation with one enclosing savepoint. `PurchaseOrderService` rejects foreign and mismatched ingredient/supplier/offer references on new drafts, added items and offer reassignment. Historical drafts with removed mappings retain their existing ETA fallback. See [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md).

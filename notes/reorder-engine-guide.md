@@ -21,7 +21,7 @@ flowchart TD
   W --> V[Review incomplete data, infeasible packs, shortages or stock discrepancies]
 ```
 
-`EODService` owns stage persistence and retries. `ForecastingEngine.run_forecasting_pipeline` owns the frozen forecast snapshot; Basic uses the same pipeline. `RecipeUsageExpander` owns typed recipe references and conversions. `PrepPlanningService` owns net production/material demand. `ReorderContextBuilder`, `ReorderPolicyMathHelper`, and `pack_order` respectively own context, quantity rules, and the physical purchase contract. `InventoryConsumption` owns actual lot allocation.
+`EODService` owns stage persistence and retries. `ForecastingEngine.run_forecasting_pipeline` owns the frozen forecast snapshot; Basic uses the same pipeline. `RecipeUsageExpander` owns typed recipe references and conversions. `PrepPlanningService` owns net production/material demand. `ReorderContextBuilder`, `PolicyCalculator`, and `pack_order` respectively own context, quantity rules, and the physical purchase contract. `InventoryConsumption` owns actual lot allocation.
 
 Sales consume a prepared batch, without consuming that batch's raw inputs again. Completing production consumes its direct raw or already-produced child inputs and creates one output lot. Receipts add a physical quantity once. Waste and expiry consume remaining lot balances; prepared waste has a batch identity and nullable raw ingredient identity. Quantities are stored to six decimal places; money keeps its monetary precision.
 
@@ -72,4 +72,6 @@ The recorded run includes actual calendar H2O GBM fits alongside mean, weekday a
 
 The most useful finding is **pack infeasibility**: on the steady short-life synthetic case, a 22 kg fresh target with 5 kg packs repeatedly fails the cap review gate. Candidate search can choose 20 kg and cover service without that rounding conflict. On the large-pack/small-demand case, even the candidate cannot meet demand within the shelf-life cap: supplier pack size or a manual availability/waste tradeoff must change. This deserves discussion before changing production policy.
 
-See [benchmark results](reorder-benchmark-results.json) and [benchmark summary](reorder-benchmark-summary.md). The candidate remains offline; there is no hidden production algorithm switch. Run representative held-out restaurant histories and agree acceptable fill-rate, waste and cash outcomes before adoption.
+See [benchmark results](../scripts/benchmarks/reorder-benchmark-results.json) and [benchmark summary](../scripts/benchmarks/reorder-benchmark-summary.md). The candidate remains offline; there is no hidden production algorithm switch. Run representative held-out restaurant histories and agree acceptable fill-rate, waste and cash outcomes before adoption.
+
+Implemented domain structure: [REPLENISHMENT_REFACTOR.md](../docs/REPLENISHMENT_REFACTOR.md). Runtime policies, cadence, projections and pack rules live in `app/services/replenishment/`. EOD and previews use one recommendation builder; offline benchmark code and evidence live together in `scripts/benchmarks/`.

@@ -74,12 +74,27 @@ class PurchaseOrderService:
         await self.purchase_order_repo.update(order_id, {"total_order_price": total})
         return total
 
+    async def _validate_references(self, supplier_id, items) -> None:
+        """Reject foreign and mismatched references before creating any draft rows."""
+        if supplier_id is not None and await self.supplier_repo.get_by_id(supplier_id) is None:
+            raise ValueError(f"Supplier {supplier_id} not found.")
+        for item in items:
+            ingredient_id = item["ingredient_id"]
+            if await self.ingredient_repo.get_by_id(ingredient_id) is None:
+                raise ValueError(f"Ingredient {ingredient_id} not found.")
+            offer_id = item.get("ingredient_supplier_id")
+            if offer_id is not None:
+                offer = await self.ingredient_supplier_repo.get_by_id(offer_id)
+                if offer is None or offer.ingredient_id != ingredient_id or offer.supplier_id != supplier_id:
+                    raise ValueError(f"Supplier offer {offer_id} does not match the ingredient and supplier.")
+
     async def create_purchase_order(
         self, supplier_id: Optional[int], expected_delivery_date, items: list,
         notes: Optional[str] = None, *, review_context: Optional[dict] = None,
         system_note: Optional[str] = None, order_date: Optional[date] = None,
     ) -> dict:
         async with self.db.begin_nested():
+            await self._validate_references(supplier_id, items)
             order = await self.purchase_order_repo.create({
                 "restaurant_id": self.restaurant_id,
                 "supplier_id": supplier_id,
@@ -163,6 +178,7 @@ class PurchaseOrderService:
         async with self.db.begin_nested():
             order = await self._get_order_or_raise(order_id)
             self._ensure_draft(order, action="add items to")
+            await self._validate_references(order.supplier_id, [item])
             created = await self.purchase_order_item_repo.create(self._build_item_data(order_id, item))
             total = await self._recalculate_order_total(order_id)
         return {"order_item_id": created.order_item_id, "order_total_price": total}
@@ -178,6 +194,11 @@ class PurchaseOrderService:
                 return None
             allowed_fields = {"quantity_ordered", "unit_price", "unit", "ingredient_supplier_id"}
             update_data = {key: value for key, value in updates.items() if key in allowed_fields and value is not None}
+            if "ingredient_supplier_id" in update_data:
+                await self._validate_references(order.supplier_id, [{
+                    "ingredient_id": item.ingredient_id,
+                    "ingredient_supplier_id": update_data["ingredient_supplier_id"],
+                }])
             update_data["total_item_price"] = self._line_total(
                 update_data.get("quantity_ordered", item.quantity_ordered),
                 update_data.get("unit_price", item.unit_price),

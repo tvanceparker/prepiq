@@ -25,13 +25,13 @@ from app.services.prep.schedule_service import PrepScheduleService
 from app.services.prep.production_service import PrepProductionService
 from app.services.inventory.waste_service import InventoryWasteService
 from app.services.prep.planning_service import PrepPlanningService
-from app.services.reorder_forecast_engine import ReorderForecastEngine
-from app.services.reorder.pack_contract import pack_order
+from app.services.replenishment.engine import ReorderForecastEngine
+from app.services.replenishment.packs import pack_order
 from app.services.forecasting.snapshot import encode, restore
 from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
 from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.utils.eod_runner import due_business_dates
-from app.utils.replenishment_policy import resolve_cadence
+from app.services.replenishment.policy import resolve_cadence
 
 DAY = date(2026, 10, 5)
 D = Decimal
@@ -354,7 +354,7 @@ async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db)
 
 def test_shadow_benchmark_conserves_food_and_cannot_see_future():
     from dataclasses import replace
-    from app.services.reorder.benchmark import Scenario, simulate
+    from scripts.benchmarks.reorder import Scenario, simulate
     scenario = Scenario('prefix', tuple([2.] * 28 + [8.] * 28), 2, 2, 3, 1)
     for algorithm in ['legacy', 'corrected', 'corrected_stable', 'corrected_recipe', 'corrected_intermittent', 'periodic', 'seasonal_periodic', 'candidate']:
         result = simulate(scenario, algorithm)

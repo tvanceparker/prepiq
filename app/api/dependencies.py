@@ -161,7 +161,10 @@ def get_auth_service(db: AsyncSession = Depends(get_db)):
 
 # Dependency injections for services
 from app.services.catalog.menu_service import MenuService
-from app.services.inventory_service import InventoryService
+from app.services.replenishment.preview_service import ReplenishmentPreviewService
+from app.services.replenishment.stock_watch_service import StockWatchService
+from app.services.replenishment.material_forecast import MaterialForecastReader
+from app.services.purchasing.suggestion_order_service import SuggestionOrderService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.dashboard_service import DashboardService
 from app.services.profit_analytics_service import ProfitAnalyticsService
@@ -175,7 +178,10 @@ from app.services.order_service import OrderService
 
 get_menu_service = build_service(MenuService)
 get_dashboard_service = build_service(DashboardService)
-get_inventory_service = build_service(InventoryService)
+get_replenishment_preview_service = build_service(ReplenishmentPreviewService)
+get_stock_watch_service = build_service(StockWatchService)
+get_material_forecast_reader = build_service(MaterialForecastReader)
+get_suggestion_order_service = build_service(SuggestionOrderService)
 get_purchase_order_service = build_service(PurchaseOrderService)
 get_profit_analytics_service = build_service(ProfitAnalyticsService)
 get_eod_service = build_service(EODService)

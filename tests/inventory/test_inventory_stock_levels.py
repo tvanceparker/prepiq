@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.inventory_service import InventoryService
+from app.services.replenishment.stock_watch_service import StockWatchService
 
 
 @pytest.fixture
 def inventory_service(mock_db):
-    service = InventoryService(mock_db, 5, "full", employee_id=11)
+    service = StockWatchService(mock_db, 5, "full", employee_id=11)
     service.ingredient_repo = AsyncMock()
     service.inventory_repo = AsyncMock()
     service.ingredient_supplier_repo = AsyncMock()
@@ -34,13 +34,13 @@ async def test_get_ingredients_with_stock_levels_prefers_safety_stock_for_watch_
     inventory_service.ingredient_repo.get_all.return_value = [ingredient]
     inventory_service.inventory_repo.get_inventory_by_ingredient.return_value = inventory
     inventory_service.ingredient_supplier_repo.get_by_ingredient_ids.return_value = [supplier]
-    inventory_service._resolve_cached_forecast_run_date = AsyncMock(
+    inventory_service.forecasts.latest_run_date = AsyncMock(
         return_value=date(2026, 4, 20)
     )
-    inventory_service._get_last_eod_ledger = AsyncMock(
+    inventory_service.forecasts.ledger = AsyncMock(
         return_value=MagicMock(finalized=True, finished_at=datetime(2026, 4, 20, 9, 0, 0))
     )
-    inventory_service._load_cached_ingredient_forecast = AsyncMock(
+    inventory_service.forecasts.materials = AsyncMock(
         return_value={
             101: {
                 "daily_breakdown": [
@@ -53,7 +53,7 @@ async def test_get_ingredients_with_stock_levels_prefers_safety_stock_for_watch_
     )
 
     reorder_engine = MagicMock()
-    reorder_engine.choose_supplier_option = AsyncMock(return_value={"supplier": supplier})
+    reorder_engine.context_builder.choose_supplier_option = AsyncMock(return_value={"supplier": supplier})
     reorder_engine.build_reorder_decision = AsyncMock(
         return_value={
             "reorder_point": Decimal("12.00"),
@@ -63,7 +63,7 @@ async def test_get_ingredients_with_stock_levels_prefers_safety_stock_for_watch_
     restaurant = MagicMock(last_eod_run_date=date(2026, 4, 20), forecast_length=30)
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine",
+        "app.services.replenishment.engine.ReorderForecastEngine",
         return_value=reorder_engine,
     ):
         restaurant_repo_cls.return_value.get_by_id = AsyncMock(return_value=restaurant)
@@ -92,15 +92,15 @@ async def test_get_ingredients_with_stock_levels_marks_unavailable_without_final
     inventory_service.ingredient_repo.get_all.return_value = [ingredient]
     inventory_service.inventory_repo.get_inventory_by_ingredient.return_value = inventory
     inventory_service.ingredient_supplier_repo.get_by_ingredient_ids.return_value = []
-    inventory_service._resolve_cached_forecast_run_date = AsyncMock(return_value=None)
+    inventory_service.forecasts.latest_run_date = AsyncMock(return_value=None)
 
     reorder_engine = MagicMock()
-    reorder_engine.choose_supplier_option = AsyncMock()
+    reorder_engine.context_builder.choose_supplier_option = AsyncMock()
     reorder_engine.build_reorder_decision = AsyncMock()
     restaurant = MagicMock(last_eod_run_date=None, forecast_length=30)
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.reorder_forecast_engine.ReorderForecastEngine",
+        "app.services.replenishment.engine.ReorderForecastEngine",
         return_value=reorder_engine,
     ):
         restaurant_repo_cls.return_value.get_by_id = AsyncMock(return_value=restaurant)

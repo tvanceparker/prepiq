@@ -8,8 +8,11 @@ from app.api.dependencies import get_inventory_query_service, get_inventory_adju
 # app/api/v1/inventory_routes.py
 
 from fastapi import APIRouter, Depends, HTTPException, status, Query
-from app.services.inventory_service import InventoryService
-from app.api.dependencies import get_inventory_service
+from app.services.replenishment.preview_service import ReplenishmentPreviewService
+from app.services.replenishment.stock_watch_service import StockWatchService
+from app.services.replenishment.material_forecast import MaterialForecastReader
+from app.services.purchasing.suggestion_order_service import SuggestionOrderService
+from app.api.dependencies import get_replenishment_preview_service, get_stock_watch_service, get_material_forecast_reader, get_suggestion_order_service
 from app.schemas.inventory_dto import InventoryAdjustmentIn, InventoryAdjustmentResultDTO, InventoryDTO, InventoryDetailsDTO, InventorySetCurrentStockIn
 from app.schemas.inventory_dto import StockMovementItem, PurchaseOrderCreateResultDTO, InventoryDeductionDiscrepancyDTO, InventoryDiscrepancyHistoryItemDTO, POSuggestionsResponseDTO, CreatePOsFromSuggestionsRequestDTO, LastEodDateDTO, IngredientStockLevelDTO
 from typing import List
@@ -22,7 +25,7 @@ router = APIRouter(prefix="/inventory", tags=["Inventory"])
 async def generate_po_suggestions(
     horizon_days: int = Query(7, ge=1, le=90, description="Number of days to forecast"),
     use_cached_forecast: bool = Query(True, description="Use cached forecast from last EOD or run fresh"),
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: ReplenishmentPreviewService = Depends(get_replenishment_preview_service),
 ):
     """
     Generate purchase order suggestions based on forecast data.
@@ -42,7 +45,7 @@ async def generate_po_suggestions(
 @router.post("/purchase_orders/create-from-suggestions", response_model=List[PurchaseOrderCreateResultDTO])
 async def create_pos_from_suggestions(
     payload: CreatePOsFromSuggestionsRequestDTO,
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: SuggestionOrderService = Depends(get_suggestion_order_service),
 ):
     """
     Create purchase orders from generated suggestions.
@@ -50,7 +53,7 @@ async def create_pos_from_suggestions(
     
     Expected payload:
     {
-        "suggestions": [...],  // List of suggestion items or grouped suppliers
+        "suggestions": [...],  // Flat list of suggestion items
         "notes": "Optional notes"
     }
     """
@@ -65,13 +68,15 @@ async def create_pos_from_suggestions(
             suggestions=suggestions,
             notes=notes,
         )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error creating orders: {str(e)}")
 
 
 @router.get("/ingredients/stock-levels", response_model=List[IngredientStockLevelDTO])
 async def get_ingredients_stock_levels(
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: StockWatchService = Depends(get_stock_watch_service),
 ):
     """
     Get all ingredients with current stock levels and reorder status.
@@ -128,7 +133,7 @@ async def get_inventory_discrepancy_history(
 
 @router.get("/last-eod-date", response_model=LastEodDateDTO)
 async def get_last_eod_date(
-    inventory_service: InventoryService = Depends(get_inventory_service),
+    inventory_service: MaterialForecastReader = Depends(get_material_forecast_reader),
 ):
     """
     Get the last EOD run date for the restaurant.

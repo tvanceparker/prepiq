@@ -9,7 +9,7 @@ from app.db.models.inventory_lot_orm import InventoryLot
 from app.db.models.purchase_order_items_orm import PurchaseOrderItem
 from app.db.models.purchase_orders_orm import PurchaseOrder
 from app.schemas.inventory_dto import PurchaseOrderDTO
-from app.services.inventory_service import InventoryService
+from app.services.purchasing.suggestion_order_service import SuggestionOrderService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.purchasing.notes import parse_purchase_order_notes
 from tests.purchasing.helpers import DAY, draft, item
@@ -47,7 +47,7 @@ async def test_totals_use_persisted_line_precision(service):
 
 @pytest.mark.asyncio
 async def test_suggestions_create_multiple_drafts_with_shared_transaction(db):
-    inventory = InventoryService(db, 1, "full", 7)
+    inventory = SuggestionOrderService(db, 1, "full", 7)
     suggestions = [
         {**item(), "supplier_id": 301, "quantity_to_order": 4, "packs_to_order": 2,
          "expected_delivery_date": "2026-04-08"},
@@ -143,12 +143,12 @@ async def test_add_update_remove_rebuild_order_totals_and_keep_pack_fields(servi
     added_row = await db.get(PurchaseOrderItem, added["order_item_id"])
     assert added_row.pack_count == 3
     updated = await service.update_purchase_order_item(order_id, added["order_item_id"], {
-        "quantity_ordered": 2, "unit_price": 5, "unit": "kg", "ingredient_supplier_id": 202,
+        "quantity_ordered": 2, "unit_price": 5, "unit": "kg", "ingredient_supplier_id": 201,
         "restaurant_id": 999, "order_id": 999, "total_item_price": 999,
     })
     assert updated == {
         "order_item_id": added["order_item_id"], "order_id": order_id, "ingredient_id": 101,
-        "ingredient_supplier_id": 202, "quantity_ordered": 2, "unit": "kg", "unit_price": 5,
+        "ingredient_supplier_id": 201, "quantity_ordered": 2, "unit": "kg", "unit_price": 5,
         "total_item_price": 10, "order_total_price": 24,
     }
     assert added_row.restaurant_id == 1
@@ -241,7 +241,7 @@ async def test_orders_and_items_are_tenant_and_parent_scoped(service, db):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("eta,expected_refreshed", [(None, True), (DAY - timedelta(days=1), True), (DAY, False), (DAY + timedelta(days=5), False)])
 async def test_submit_refreshes_only_missing_or_stale_eta(service, eta, expected_refreshed):
-    created = await draft(service, expected_delivery_date=eta, items=[item(), item(ingredient_supplier_id=202)])
+    created = await draft(service, expected_delivery_date=eta, items=[item(), item(ingredient_id=102, ingredient_supplier_id=202)])
     result = await service.update_purchase_order_status(created["order_id"], "pending")
     assert result["expected_delivery_refreshed"] is expected_refreshed
     assert result["expected_delivery_date"] == (DAY + timedelta(days=3) if expected_refreshed else eta)
@@ -249,8 +249,15 @@ async def test_submit_refreshes_only_missing_or_stale_eta(service, eta, expected
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("items,expected_eta", [([], None), ([item(ingredient_supplier_id=None)], DAY), ([item(ingredient_supplier_id=999)], DAY)])
-async def test_submit_without_usable_supplier_lead_times(service, items, expected_eta):
-    created = await draft(service, expected_delivery_date=None, items=items)
+async def test_submit_without_usable_supplier_lead_times(service, db, items, expected_eta):
+    # A removed mapping is historical data; new drafts reject unknown references.
+    historical_mapping = any(entry.get("ingredient_supplier_id") == 999 for entry in items)
+    valid_items = [{**entry, "ingredient_supplier_id": None} if entry.get("ingredient_supplier_id") == 999 else entry for entry in items]
+    created = await draft(service, expected_delivery_date=None, items=valid_items)
+    if historical_mapping:
+        row = (await db.scalars(select(PurchaseOrderItem))).one()
+        row.ingredient_supplier_id = 999
+        await db.flush()
     result = await service.update_purchase_order_status(created["order_id"], "pending")
     assert result["expected_delivery_date"] == expected_eta
 

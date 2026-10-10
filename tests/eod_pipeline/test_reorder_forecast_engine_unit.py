@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.services.reorder_forecast_engine import ReorderForecastEngine
+from app.services.replenishment.engine import ReorderForecastEngine
 
 
 class TestReorderForecastEngineUnit:
@@ -22,8 +22,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
 
         mock_inventory_stats.get_std_dev_usage.return_value = Decimal("0.50")
         lead_time = 3
@@ -42,8 +43,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
 
         mock_inventory_stats.get_std_dev_usage.return_value = Decimal("0")
 
@@ -60,8 +62,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
 
         mock_inventory_stats.get_max_stock_level.return_value = Decimal("100.00")
 
@@ -77,8 +80,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
 
         mock_inventory_stats.get_max_stock_level.return_value = None
 
@@ -94,8 +98,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
 
         mock_inventory_stats.get_max_stock_level.return_value = Decimal("100.00")
 
@@ -111,8 +116,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
         engine.alert_repo = AsyncMock()
 
         ingredient = sample_ingredients[0]
@@ -133,7 +139,7 @@ class TestReorderForecastEngineUnit:
             for index in range(3)
         ]
 
-        with patch.object(engine, "calculate_safety_stock", return_value=Decimal("5.00")):
+        with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("5.00")):
             with patch.object(engine, "calculate_max_order", return_value=Decimal("190.00")):
                 decision = await engine.build_reorder_decision(
                     ingredient_id=1001,
@@ -160,8 +166,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
         engine.alert_repo = AsyncMock()
 
         ingredient = sample_ingredients[1]
@@ -182,7 +189,7 @@ class TestReorderForecastEngineUnit:
             for index in range(3)
         ]
 
-        with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+        with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
             with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
                 decision = await engine.build_reorder_decision(
                     ingredient_id=1002,
@@ -211,8 +218,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
         engine.alert_repo = AsyncMock()
 
         ingredient = sample_ingredients[2]
@@ -233,7 +241,7 @@ class TestReorderForecastEngineUnit:
             for index in range(3)
         ]
 
-        with patch.object(engine, "calculate_safety_stock", return_value=Decimal("2.00")):
+        with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("2.00")):
             with patch.object(engine, "calculate_max_order", return_value=Decimal("77.00")):
                 decision = await engine.build_reorder_decision(
                     ingredient_id=1003,
@@ -261,8 +269,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
         engine.alert_repo = AsyncMock()
         engine.alert_repo.resolve_open_low_stock_alerts = AsyncMock(return_value=1)
 
@@ -282,7 +291,7 @@ class TestReorderForecastEngineUnit:
             for index in range(3)
         ]
 
-        with patch.object(engine, "calculate_safety_stock", return_value=Decimal("5.00")):
+        with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("5.00")):
             decision = await engine.build_reorder_decision(
                 ingredient_id=1001,
                 unit="lb",
@@ -306,8 +315,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, mock_inventory_stats, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
         engine.alert_repo = AsyncMock()
         engine.create_low_stock_alert = AsyncMock()
 
@@ -327,7 +337,7 @@ class TestReorderForecastEngineUnit:
             for index in range(3)
         ]
 
-        with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+        with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
             with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
                 await engine.build_reorder_decision(
                     ingredient_id=1001,
@@ -350,7 +360,7 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.alert_repo = AsyncMock()
         engine.ingredient_repo.get_by_id = AsyncMock(return_value=sample_ingredients[0])
         engine.stats_service.get_average_daily_usage = AsyncMock(return_value=Decimal("1.00"))
@@ -370,7 +380,7 @@ class TestReorderForecastEngineUnit:
             (date(2026, 4, 16), 2),
         ]
 
-        with patch.object(engine, "calculate_safety_stock", return_value=Decimal("3.00")):
+        with patch.object(engine.policy_math, "safety_stock", return_value=Decimal("3.00")):
             with patch.object(engine, "calculate_max_order", return_value=Decimal("95.00")):
                 decision = await engine.build_reorder_decision(
                     ingredient_id=1001,
@@ -397,11 +407,11 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine._abc_cache = {1001: "A"}
         engine.ingredient_repo.get_by_id = AsyncMock()
 
-        result = await engine.classify_abc_item(ingredient_id=1001)
+        result = (await engine._get_abc_context(ingredient_id=1001))["abc_class"]
 
         assert result == "A"
         engine.ingredient_repo.get_by_id.assert_not_called()
@@ -411,10 +421,10 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.ingredient_repo.get_by_id = AsyncMock(return_value=sample_ingredients[0])
 
-        result = await engine.classify_abc_item(ingredient_id=1001)
+        result = (await engine._get_abc_context(ingredient_id=1001))["abc_class"]
 
         assert result == "A"
         assert engine._abc_cache[1001] == "A"
@@ -424,12 +434,12 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         ingredient = sample_ingredients[0]
         ingredient.abc_class = None
         engine.ingredient_repo.get_by_id = AsyncMock(return_value=ingredient)
 
-        result = await engine.classify_abc_item(ingredient_id=1001)
+        result = (await engine._get_abc_context(ingredient_id=1001))["abc_class"]
 
         assert result == "C"
 
@@ -438,8 +448,9 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, sample_ingredients, mock_inventory_stats
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.stats_service = mock_inventory_stats
+        engine.context_builder.stats_service = mock_inventory_stats
         engine.ingredient_repo.get_all = AsyncMock(return_value=sample_ingredients)
         engine.ingredient_repo.update = AsyncMock()
         engine.ingredient_supplier_repo.get_preferred_or_lowest_priority_supplier = AsyncMock(
@@ -472,7 +483,7 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.ingredient_repo.get_all = AsyncMock(return_value=[])
 
         await engine.classify_all_ingredients(days=90)
@@ -484,7 +495,7 @@ class TestReorderForecastEngineUnit:
         self, mock_db_session, restaurant_id, sample_ingredients
     ):
         engine = ReorderForecastEngine(mock_db_session, restaurant_id, "master")
-        engine.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
+        engine.context_builder.purchase_order_item_repo.get_confirmed_inbound = AsyncMock(return_value=[])
         engine.ingredient_repo.get_by_id = AsyncMock(return_value=sample_ingredients[0])
         engine.alert_repo = AsyncMock()
         engine.alert_repo.get_open_low_stock_alert = AsyncMock(return_value=None)

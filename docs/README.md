@@ -24,6 +24,7 @@ The files listed below are now the primary docs set for this repository.
 - [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) — implemented purchasing boundary, behavior changes, and checks
 - [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md) — stock/receiving ownership, transaction rules and checks
 - `REPLENISHMENT_POLICY_ENGINE.md`
+- [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) — shared recommendations, forecast reads, stock watch and retired root services
 - `ALERTS_AND_DIAGNOSTICS.md`
 - `INTEGRATIONS.md`
 

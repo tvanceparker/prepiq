@@ -26,13 +26,13 @@ class BaseRepository(Generic[T]):
     def _pk_filter(self, obj_id: int):
         return getattr(self.model, self.pk_field) == obj_id
 
-    async def get_by_id(self, obj_id: int) -> Optional[T]:
-        result = await self.db.execute(
-            select(self.model).filter(
-                self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id
-            )
+    async def get_by_id(self, obj_id: int, *, for_update: bool = False) -> Optional[T]:
+        stmt = select(self.model).filter(
+            self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id
         )
-        return result.scalars().first()
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(stmt)).scalars().first()
 
     async def get_all(self, skip: int = 0, limit: int = 0) -> List[T]:
         query = select(self.model).filter(self.model.restaurant_id == self.restaurant_id).offset(skip)

@@ -65,15 +65,26 @@ Purpose:
 - `InventoryWasteService`: manual raw/prepared waste, retry identities and attributed history.
 - `InventoryConsumption`: canonical FEFO allocation and movement recording.
 - `InventoryDeductionHelper`: menu/material demand deduction and discrepancy orchestration.
-- `InventoryStatsService` (`statistics_service.py`): usage, variability, usable stock, supplier lead times and shelf life. Its forecast dependency is a stage 5 cleanup task.
+- `InventoryStatsService` (`statistics_service.py`): usage, variability, usable stock, supplier lead times and shelf life. Gross sales-material usage is read through the sales domain; statistics do not train models.
 
-`InventoryService` now retains forecast/replenishment views, stock watch, suggestion generation and suggestion-to-draft handoff. Its final replenishment extraction is stage 6. See [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md).
+`InventoryService` is deleted. Replenishment now owns these operations:
+
+- `ReplenishmentPreviewService`: cached/fresh source selection and grouped previews.
+- `MaterialForecastReader`: finalized run metadata and frozen dated materials.
+- `StockWatchService`: forecast-backed stock health without alert mutations.
+- `RecommendationService`: shared EOD/preview supplier, stock, pack and explanation assembly.
+- `ReorderForecastEngine`: composed decision evaluation using explicit context and policy calculators.
+- `PolicyBootstrapService`: missing policy configuration, guarded per ingredient.
+- `ReplenishmentSettingsService`: ingredient policy and supplier cadence fields; catalog and purchasing coordinate these edits.
+
+See [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md).
 
 ### Purchasing owners
 
 `app/services/purchasing/` contains:
 
-- `PurchaseOrderService`: reads, drafts, non-receipt statuses, item rules and totals.
+- `PurchaseOrderService`: reads, drafts, non-receipt statuses, tenant/reference rules and totals.
+- `SuggestionOrderService`: atomic creation of multiple supplier carts from suggestions.
 - `SupplierService`: supplier/offer management and purchasing views.
 - `PurchaseOrderReceivingService`: order locks, receipt quantities/replay, manual pack normalization and inventory receipt coordination.
 - `serialization.py` and `notes.py`: shared response/variance and note/review-envelope rules.

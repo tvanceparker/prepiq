@@ -334,8 +334,7 @@ def mock_reorder_engine():
     """Mock reorder engine with common methods."""
     engine = AsyncMock()
     engine.classify_all_ingredients = AsyncMock()
-    engine.classify_abc_item = AsyncMock(return_value="A")
-    engine.calculate_safety_stock = AsyncMock(return_value=Decimal("5.00"))
+
     engine.build_reorder_decision = AsyncMock(
         return_value={
             "current_stock": Decimal("5.00"),
@@ -359,7 +358,6 @@ def mock_reorder_engine():
             "abc_defaulted": False,
         }
     )
-    engine.build_explanation_payload = MagicMock(return_value={"summary": "ok"})
     return engine
 
 
