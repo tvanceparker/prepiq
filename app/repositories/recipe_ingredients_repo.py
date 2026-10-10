@@ -16,26 +16,26 @@ class RecipeIngredientRepository(BaseRepository):
             db, RecipeIngredient, restaurant_id, pk_field="recipe_ingredient_id"
         )
 
-    async def get_by_recipe_id(self, recipe_id: int) -> List[RecipeIngredient]:
+    async def get_by_recipe_id(self, recipe_id: int, *, for_update: bool = False) -> List[RecipeIngredient]:
         stmt = select(RecipeIngredient).where(
             RecipeIngredient.recipe_id == recipe_id,
             RecipeIngredient.restaurant_id == self.restaurant_id,
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
     async def get_all_by_reference_id_and_type(
-        self, ingredient_type: str, reference_id: int
+        self, ingredient_type: str, reference_id: int, *, for_update: bool = False
     ) -> List[RecipeIngredient]:
-        """Get all recipe ingredients by type ('batch') and reference_id (batch_recipe_id)."""
-        result = await self.db.execute(
-            select(RecipeIngredient).filter_by(
-                restaurant_id=self.restaurant_id,
-                ingredient_type=ingredient_type,
-                reference_id=reference_id,
-            )
-        )
-        return result.scalars().all()
+        query = select(RecipeIngredient).where(
+            RecipeIngredient.restaurant_id == self.restaurant_id,
+            RecipeIngredient.ingredient_type == ingredient_type,
+            RecipeIngredient.reference_id == reference_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().all()
 
     async def delete_by_recipe_id(self, recipe_id: int) -> int:
         """

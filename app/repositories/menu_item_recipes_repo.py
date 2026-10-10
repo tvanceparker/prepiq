@@ -14,11 +14,13 @@ class MenuItemRecipeRepository(BaseRepository):
         self.restaurant_id = restaurant_id
         super().__init__(db, MenuItemRecipe, restaurant_id)
 
-    async def get_by_menu_item(self, menu_item_id: int):
+    async def get_by_menu_item(self, menu_item_id: int, *, for_update: bool = False):
         stmt = select(self.model).filter(
             self.model.menu_item_id == menu_item_id,
             self.model.restaurant_id == self.restaurant_id,
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().all()
 

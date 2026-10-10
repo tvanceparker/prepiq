@@ -30,13 +30,13 @@ EOD and suggestion-to-draft adapters call the same `PurchaseOrderService.create_
 - Supplier/offer writes copy their input, validate tenant-scoped references and reject identity/private/unknown fields. Supplier mutations now join active transactions rather than opening conflicting top-level transactions; unreachable rollbacks were removed.
 - List/detail share formatting, including notes, stale ETA warnings, packs and receipt variance. Read-only detail retrieval does not lock receipt lots.
 
-The purchasing operations formerly in `InventoryService` are extracted. The catalog's mixed ingredient/supplier upsert still writes offers and soft-deactivates omitted mappings; migrating that adapter through purchasing belongs to stage 3. Its catalog/policy behavior is not restructured in this slice.
+The purchasing operations formerly in `InventoryService` are extracted. The catalog's mixed ingredient/supplier adapter now delegates replacement and deactivation to `SupplierService`. Offer identities must belong to the edited ingredient and tenant. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for this stage 3 follow-up; ingredient policy fields still await the replenishment operation in stage 6.
 
 ## Validation
 
 Tests cover every public purchasing workflow and the shared serializers, with real repository tests for tenant/parent scope, draft restrictions, persisted precision, packaging, notes/review context, supplier cadence, input ownership, full/partial/resumed receipts, conflicting replay and rollback after partial writes. HTTP checks exercise the actual extracted owners and verify every previous inventory URL is registered once.
 
-Current suite results and inventory coverage are recorded in [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). The initial order-service/serializer foundation had 100% line and branch coverage; that historical number does not describe the expanded purchasing and inventory packages.
+Stage 2 suite results and inventory coverage are recorded in [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md); current integrated results are in [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md). The initial order-service/serializer foundation had 100% line and branch coverage; that historical number does not describe the expanded purchasing and inventory packages.
 
 Run the backend suite:
 

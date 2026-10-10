@@ -16,12 +16,14 @@ class BatchRecipeIngredientRepository(BaseRepository):
         super().__init__(db, BatchRecipeIngredient, restaurant_id)
 
     async def get_by_batch_recipe_id(
-        self, batch_recipe_id: int
+        self, batch_recipe_id: int, *, for_update: bool = False
     ) -> List[BatchRecipeIngredient]:
         stmt = select(self.model).filter(
             self.model.batch_recipe_id == batch_recipe_id,
             self.model.restaurant_id == self.restaurant_id,
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
@@ -72,26 +74,27 @@ class BatchRecipeIngredientRepository(BaseRepository):
         return True
 
     async def get_all_for_batch_ingredient(
-        self, batch_recipe_id: int
+        self, batch_recipe_id: int, *, for_update: bool = False
     ) -> List[BatchRecipeIngredient]:
         stmt = select(BatchRecipeIngredient).where(
             BatchRecipeIngredient.batch_recipe_id == batch_recipe_id,
             BatchRecipeIngredient.restaurant_id == self.restaurant_id,
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
     async def get_all_by_reference_id_and_type(
-        self, ingredient_type: str, reference_id: int
+        self, ingredient_type: str, reference_id: int, *, for_update: bool = False
     ) -> List[BatchRecipeIngredient]:
-        result = await self.db.execute(
-            select(BatchRecipeIngredient).where(
-                BatchRecipeIngredient.restaurant_id == self.restaurant_id,
-                BatchRecipeIngredient.ingredient_type == ingredient_type,
-                BatchRecipeIngredient.reference_id == reference_id,
-            )
-        )
-        return result.scalars().all()
+        query = select(BatchRecipeIngredient).where(
+            BatchRecipeIngredient.restaurant_id == self.restaurant_id,
+            BatchRecipeIngredient.ingredient_type == ingredient_type,
+            BatchRecipeIngredient.reference_id == reference_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().all()
 
     async def delete_all_by_batch_recipe_id(self, batch_recipe_id: int) -> int:
         stmt = delete(BatchRecipeIngredient).where(

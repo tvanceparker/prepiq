@@ -2,7 +2,7 @@ from app.utils.business_date import sales_day
 from app.services.utils.demand_observations import DemandObservations
 from app.services.utils.forecast_snapshot import encode, restore
 from app.utils.job_lock import serialized_job
-from app.services.utils.recipe_usage import RecipeUsageExpander
+from app.services.catalog.recipe_usage import RecipeUsageExpander
 from typing import Any, Dict, List, Optional, Tuple
 
 import asyncio
@@ -1879,7 +1879,7 @@ class ForecastingEngine:
             stage_start = datetime.utcnow()
             flat_forecast_list = convert_forecast_dict_to_list(menu_item_forecast)
             direct_ingredients = await self.generate_ingredient_breakdown(flat_forecast_list, [])
-            from app.services.prep_planning_service import PrepPlanningService
+            from app.services.prep.planning_service import PrepPlanningService
             material_plan = await PrepPlanningService(self.db, self.restaurant_id).build(batch_data, direct_ingredients)
             self.latest_material_plan = material_plan
             ingredient_data = material_plan["ingredients"]

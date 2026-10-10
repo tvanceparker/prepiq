@@ -160,13 +160,12 @@ def get_auth_service(db: AsyncSession = Depends(get_db)):
     return AuthService(db=db)
 
 # Dependency injections for services
-from app.services.menu_service import MenuService
+from app.services.catalog.menu_service import MenuService
 from app.services.inventory_service import InventoryService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.dashboard_service import DashboardService
 from app.services.sales_forecast_service import SalesForecastService
 from app.services.profit_analytics_service import ProfitAnalyticsService
-from app.services.prep_service import PrepService
 from app.services.eod_service import EODService
 from app.services.admin_service import AdminService
 from app.services.settings_service import SettingsService
@@ -181,7 +180,6 @@ get_dashboard_service = build_service(DashboardService)
 get_inventory_service = build_service(InventoryService)
 get_purchase_order_service = build_service(PurchaseOrderService)
 get_profit_analytics_service = build_service(ProfitAnalyticsService)
-get_prep_service = build_service(PrepService)
 get_eod_service = build_service(EODService)
 get_admin_service = build_service(AdminService)
 get_settings_service = build_service(SettingsService)
@@ -205,3 +203,17 @@ get_inventory_adjustment_service = build_service(InventoryAdjustmentService)
 get_inventory_discrepancy_service = build_service(InventoryDiscrepancyService)
 get_inventory_receipt_service = build_service(InventoryReceiptService)
 get_inventory_waste_service = build_service(InventoryWasteService)
+
+from app.services.catalog.ingredient_service import IngredientService
+from app.services.catalog.recipe_service import RecipeService
+from app.services.catalog.batch_recipe_service import BatchRecipeService
+from app.services.catalog.menu_import_service import MenuImportService
+from app.services.prep.schedule_service import PrepScheduleService
+from app.services.prep.planning_service import PrepPlanningService
+
+get_ingredient_service = build_service(IngredientService)
+get_recipe_service = build_service(RecipeService)
+get_batch_recipe_service = build_service(BatchRecipeService)
+get_menu_import_service = build_service(MenuImportService)
+get_prep_schedule_service = build_service(PrepScheduleService)
+get_prep_planning_service = build_service(PrepPlanningService)

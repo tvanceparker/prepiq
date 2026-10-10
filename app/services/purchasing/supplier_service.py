@@ -293,3 +293,58 @@ class SupplierService:
             raise ValueError("Ingredient not found in this restaurant.")
         if "supplier_id" in data and await self.supplier_repo.get_by_id(data["supplier_id"]) is None:
             raise ValueError("Supplier not found in this restaurant.")
+
+    async def replace_ingredient_suppliers(self, ingredient_id: int, offers: list[dict]) -> None:
+        """Replace a catalog ingredient's offer set without allowing offer reparenting."""
+        async with self.db.begin_nested():
+            ingredient = await self.ingredient_repo.get_by_id(ingredient_id, for_update=True)
+            if not ingredient or not ingredient.is_active:
+                raise ValueError("Active ingredient not found in this restaurant.")
+            existing = {row.ingredient_supplier_id: row for row in
+                        await self.ingredient_supplier_repo.list_for_ingredient(ingredient_id, for_update=True)}
+            retained = set()
+            for offer in offers:
+                offer_id = offer.get("ingredient_supplier_id")
+                if offer_id is not None and (offer_id not in existing or offer_id in retained):
+                    raise ValueError("Supplier offer does not belong to this ingredient or is repeated.")
+                data = {key: value for key, value in offer.items()
+                        if key not in {"ingredient_supplier_id", "supplier_name"}}
+                if data.get("ingredient_id", ingredient_id) != ingredient_id:
+                    raise ValueError("Supplier offer does not belong to this ingredient.")
+                data = self._offer_payload(data)
+                data.update(ingredient_id=ingredient_id, is_active=True,
+                            unit=data.get("unit") or ingredient.unit)
+                await self._validate_offer_references(data)
+                data.update(normalize_supplier_cadence_settings(data))
+                if offer_id is None:
+                    row = await self.ingredient_supplier_repo.create(data)
+                    retained.add(row.ingredient_supplier_id)
+                else:
+                    await self.ingredient_supplier_repo.update(offer_id, data, for_update=True)
+                    retained.add(offer_id)
+            for offer_id, row in existing.items():
+                if offer_id not in retained and row.is_active:
+                    await self.ingredient_supplier_repo.soft_delete_by_id(offer_id)
+
+    async def deactivate_ingredient_suppliers(self, ingredient_id: int) -> None:
+        async with self.db.begin_nested():
+            await self.ingredient_repo.get_by_id(ingredient_id, for_update=True)
+            for row in await self.ingredient_supplier_repo.list_for_ingredient(ingredient_id, for_update=True):
+                if row.is_active:
+                    await self.ingredient_supplier_repo.soft_delete_by_id(row.ingredient_supplier_id)
+
+    async def get_catalog_offers(self, ingredient_ids: list[int]) -> dict[int, list[dict]]:
+        rows = await self.ingredient_supplier_repo.get_by_ingredient_ids(ingredient_ids)
+        suppliers = {row.supplier_id: row for row in
+                     await self.supplier_repo.get_by_ids(list({row.supplier_id for row in rows}))}
+        result = {}
+        fields = ("ingredient_supplier_id", "supplier_id", "cost_per_unit", "unit", "pack_size",
+                  "quantity_per_pack_item", "lead_time_days", "review_period_days",
+                  "order_schedule_anchor_date", "order_schedule_type", "allowed_order_days",
+                  "allowed_delivery_days", "cadence_source", "cadence_confidence_score", "preferred")
+        for row in rows:
+            supplier = suppliers.get(row.supplier_id)
+            result.setdefault(row.ingredient_id, []).append({
+                **{field: getattr(row, field) for field in fields},
+                "supplier_name": supplier.name if supplier else "Unknown"})
+        return result

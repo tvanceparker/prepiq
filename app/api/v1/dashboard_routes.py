@@ -1,25 +1,15 @@
+from app.services.catalog.menu_service import MenuService
+from app.services.catalog.menu_import_service import MenuImportService
+from app.api.dependencies import get_menu_service, get_menu_import_service
 from fastapi import APIRouter, Depends, Query, UploadFile, HTTPException, File, Form
 from fastapi.responses import StreamingResponse
-from app.schemas.dashboard_dto import (
-    MenuItemCreate,
-    MenuItemOut,
-    MenuItemUpdate,
-    EodSalesEntriesIn,
-    SalesConflictOut,
-    SalesUploadResponse,
-    DailyOverviewOut,
-    SaleOut,
-    LiveOperationsOut,
-    QuickAnalyticsOut,
-    ProDailyOverviewOut,
-)
+from app.schemas.dashboard_dto import MenuItemCreate, MenuItemOut, MenuItemUpdate, EodSalesEntriesIn, SalesConflictOut, SalesUploadResponse, DailyOverviewOut, LiveOperationsOut, QuickAnalyticsOut, ProDailyOverviewOut
 from app.services.dashboard_service import DashboardService
 from app.api.dependencies import get_dashboard_service, check_permissions
 from typing import List, Optional
 from fastapi import status
 from app.utils.logger_helpers import log_route
 from datetime import datetime
-from datetime import date as _date
 
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -37,10 +27,10 @@ async def get_daily_overview(
 @router.get("/list_menu_items", response_model=List[MenuItemOut])
 @log_route("List all menu items")
 async def list_menu_items(
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    menu_service: MenuService = Depends(get_menu_service),
 ):
     """Retrieve all active menu items."""
-    return await dashboard_service.list_menu_items()
+    return await menu_service.list_menu_items()
 
 
 @router.post("/create_menu_item", response_model=MenuItemOut, status_code=status.HTTP_201_CREATED,
@@ -48,9 +38,9 @@ async def list_menu_items(
 @log_route("Create a new menu item")
 async def create_menu_item(
     data: MenuItemCreate,
-    dashboard_service: DashboardService = Depends(get_dashboard_service)):
+    menu_service: MenuService = Depends(get_menu_service)):
     """Create a new menu item with provided details."""
-    return await dashboard_service.create_menu_item(data)
+    return await menu_service.create_menu_item(data)
 
 
 @router.put("/update/{menu_item_id}", response_model=MenuItemOut,
@@ -59,12 +49,12 @@ async def create_menu_item(
 async def update_menu_item(
     menu_item_id: int,
     data: MenuItemUpdate,
-    dashboard_service: DashboardService = Depends(get_dashboard_service)):
+    menu_service: MenuService = Depends(get_menu_service)):
     """
     Update a menu item by its ID.
     Raises 404 if item not found.
     """
-    item = await dashboard_service.update_menu_item(menu_item_id, data.dict(exclude_unset=True))
+    item = await menu_service.update_menu_item(menu_item_id, data.dict(exclude_unset=True))
     if not item:
         raise HTTPException(status_code=404, detail="Menu item not found")
     return item
@@ -75,13 +65,13 @@ async def update_menu_item(
 @log_route("Deactivate a menu item")
 async def deactivate_menu_item(
     menu_item_id: int,
-    dashboard_service: DashboardService = Depends(get_dashboard_service)
+    menu_service: MenuService = Depends(get_menu_service)
     ):
     """
     Deactivate a menu item by ID.
     Raises 404 if item not found.
     """
-    item = await dashboard_service.deactivate_menu_item(menu_item_id)
+    item = await menu_service.deactivate_menu_item(menu_item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Menu item not found")
     return {"detail": "Menu item deactivated"}
@@ -92,10 +82,10 @@ async def deactivate_menu_item(
 @log_route("Upload menu items CSV or XLSX")
 async def upload_menu_items_csv(
     file: UploadFile = File(...),
-    dashboard_service: DashboardService = Depends(get_dashboard_service)):
+    menu_import_service: MenuImportService = Depends(get_menu_import_service)):
     """Upload menu items data from CSV or XLSX file."""
     try:
-        created_items = await dashboard_service.upload_menu_items_csv(file)
+        created_items = await menu_import_service.upload_menu_items_csv(file)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:

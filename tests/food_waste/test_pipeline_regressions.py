@@ -20,8 +20,11 @@ from app.db.models.purchase_orders_orm import PurchaseOrder
 from app.db.models.purchase_order_items_orm import PurchaseOrderItem
 from app.services.inventory.consumption_service import InventoryConsumption
 from app.services.inventory.statistics_service import InventoryStatsService
-from app.services.prep_service import PrepService
-from app.services.prep_planning_service import PrepPlanningService
+from app.db.models.restaurants_orm import Restaurant
+from app.services.prep.schedule_service import PrepScheduleService
+from app.services.prep.production_service import PrepProductionService
+from app.services.inventory.waste_service import InventoryWasteService
+from app.services.prep.planning_service import PrepPlanningService
 from app.services.reorder_forecast_engine import ReorderForecastEngine
 from app.services.reorder.pack_contract import pack_order
 from app.services.utils.forecast_snapshot import encode, restore
@@ -100,6 +103,8 @@ async def test_daily_usage_sums_timestamps_converts_units_excludes_waste_and_pad
 
 @pytest.mark.asyncio
 async def test_batch_production_consumes_child_stock_atomically_and_only_once(db):
+    db.add(Restaurant(restaurant_id=1, name="Main"))
+    await db.commit()
     await stock(db, quantity=10)
     child = await stock(db, kind='batch', item_id=2, quantity=4)
     db.add_all([BatchRecipe(batch_recipe_id=2, restaurant_id=1, name='Chopped tomato',
@@ -113,7 +118,7 @@ async def test_batch_production_consumes_child_stock_atomically_and_only_once(db
                 PrepSchedule(prep_id=1, restaurant_id=1, batch_recipe_id=3, prep_date=DAY,
                              prep_batch_count=2, status='scheduled')])
     await db.commit()
-    service = PrepService(db, 1, 'full', 1)
+    service = PrepScheduleService(db, 1, 'full', 1)
     result = await service.update_prep_schedule(1, 'completed')
     assert result['quantity_prepped'] == D('10')
     await db.commit()
@@ -130,6 +135,8 @@ async def test_batch_production_consumes_child_stock_atomically_and_only_once(db
 
 @pytest.mark.asyncio
 async def test_failed_production_leaves_no_output_or_partial_inputs(db):
+    db.add(Restaurant(restaurant_id=1, name="Main"))
+    await db.commit()
     raw = await stock(db, quantity=1)
     db.add_all([BatchRecipe(batch_recipe_id=3, restaurant_id=1, name='Salsa', yield_quantity=5, yield_unit='kg'),
                 BatchRecipeIngredient(restaurant_id=1, batch_recipe_id=3, reference_id=1,
@@ -138,7 +145,7 @@ async def test_failed_production_leaves_no_output_or_partial_inputs(db):
                     prep_batch_count=1, status='scheduled')])
     await db.commit()
     with pytest.raises(ValueError, match='Insufficient usable'):
-        await PrepService(db, 1, 'full', 1).update_prep_schedule(1, 'completed')
+        await PrepScheduleService(db, 1, 'full', 1).update_prep_schedule(1, 'completed')
     assert await db.scalar(select(func.count()).select_from(InventoryLot).where(InventoryLot.prep_id == 1)) == 0
     assert float(raw.quantity_on_hand) == 1
 
@@ -220,7 +227,7 @@ def test_eod_delay_crossing_midnight_and_overnight_use_opening_business_date():
 @pytest.mark.asyncio
 async def test_manual_waste_uses_fefo_canonical_units_and_durable_retry(db):
     inventory = await stock(db, lots=[(6, DAY + timedelta(days=4)), (4, DAY)])
-    prep = PrepService(db, 1, 'full', 1)
+    prep = InventoryWasteService(db, 1, 'full', 1)
     first = await prep.create_waste_log(ingredient_id=1, quantity_wasted=D('1500'), unit='g',
         reason='damaged', request_key='delivery-damage-1')
     await db.commit()
@@ -333,7 +340,7 @@ async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db)
     db.add(PrepSchedule(prep_id=40, restaurant_id=1, batch_recipe_id=20, prep_date=DAY + timedelta(days=3),
                         prep_batch_count=D('0.8'), status='scheduled'))
     await db.commit()
-    await PrepService(db, 1, 'full', 1).finalize_batch_recipe_production(40)
+    await PrepProductionService(db, 1, 'full', 1).finalize_batch_recipe_production(40)
     await db.commit()
     assert raw.quantity_on_hand == received - 2
     assert prepared.quantity_on_hand == 8
@@ -498,11 +505,13 @@ async def test_basic_forecasting_uses_the_same_frozen_material_contract(db):
 
 @pytest.mark.asyncio
 async def test_planned_prep_derives_fractional_count_and_prepared_waste_is_readable(db):
+    db.add(Restaurant(restaurant_id=1, name="Main"))
+    await db.commit()
     db.add(BatchRecipe(batch_recipe_id=2, restaurant_id=1, name='Salsa', yield_quantity=4,
         yield_unit='kg', shelf_life_days=2))
     await db.commit()
-    service = PrepService(db, 1, 'full', None)
-    created = await service.create_prep_schedule({'batch_recipe_id': 2, 'prep_date': DAY.isoformat(), 'quantity_needed': '2'})
+    service = InventoryWasteService(db, 1, 'full', None)
+    created = await PrepScheduleService(db, 1, 'full', None).create_prep_schedule({'batch_recipe_id': 2, 'prep_date': DAY.isoformat(), 'quantity_needed': '2'})
     assert created['prep_batch_count'] == D('0.5')
     await stock(db, kind='batch', item_id=2, quantity=2)
     await db.commit()

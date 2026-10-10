@@ -1,5 +1,5 @@
 import pytest_asyncio
-from sqlalchemy import event
+from sqlalchemy import event, MetaData, BigInteger, Integer
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.db.models
@@ -24,7 +24,13 @@ async def db():
         connection.exec_driver_sql("BEGIN")
 
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        metadata = MetaData()
+        for table in Base.metadata.tables.values():
+            cloned = table.to_metadata(metadata)
+            for column in cloned.columns:
+                if column.primary_key and isinstance(column.type, BigInteger):
+                    column.type = Integer()
+        await connection.run_sync(metadata.create_all)
     async with async_sessionmaker(engine, expire_on_commit=False)() as session:
         session.add_all([
             Ingredient(ingredient_id=101, restaurant_id=1, name="Tomato", unit="kg"),

@@ -1,0 +1,260 @@
+{
+  "menu": [
+    {
+      "method": "GET",
+      "path": "/get_menu_items",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/categories",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/batch_recipes/get_all_batch_recipes",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/ingredients/get_all_ingredients",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/recipes/get_recipes",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/ingredients/with-suppliers",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/ingredients/upsert",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/ingredients/{ingredient_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/create",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/recipes_with_ingredients",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/recipes/{recipe_id}/usage",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/recipes/{recipe_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/recipes",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/menu_items/{menu_item_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/recipes/{recipe_id}",
+      "response_model": "RecipeArchiveResponseDTO",
+      "status_code": null
+    }
+  ],
+  "prep": [
+    {
+      "method": "GET",
+      "path": "/logs",
+      "response_model": "List[PrepLogResponse]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/waste-logs",
+      "response_model": "List[WasteLogResponse]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/waste-logs",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/recommendations",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/schedule",
+      "response_model": "List[Dict]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/schedule",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/schedule/{prep_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/batch_recipes/create",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/view_batch_recipes",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/get_ingredients",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/schedule/{prep_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/batch_recipes/{batch_recipe_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/batch_recipes/{batch_recipe_id}/usage",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/batch_recipes/{batch_recipe_id}",
+      "response_model": "BatchRecipeArchiveResponseDTO",
+      "status_code": null
+    }
+  ],
+  "dashboard": [
+    {
+      "method": "GET",
+      "path": "/daily_overview",
+      "response_model": "DailyOverviewOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/list_menu_items",
+      "response_model": "List[MenuItemOut]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/create_menu_item",
+      "response_model": "MenuItemOut",
+      "status_code": "status.HTTP_201_CREATED"
+    },
+    {
+      "method": "PUT",
+      "path": "/update/{menu_item_id}",
+      "response_model": "MenuItemOut",
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/delete/{menu_item_id}",
+      "response_model": null,
+      "status_code": "status.HTTP_200_OK"
+    },
+    {
+      "method": "POST",
+      "path": "/upload-csv",
+      "response_model": "List[MenuItemOut]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/upload-sales-data",
+      "response_model": "SalesUploadResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales-upload-template",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales-exist",
+      "response_model": "SalesConflictOut",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/upload-sales-manual",
+      "response_model": "SalesUploadResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/live-operations",
+      "response_model": "LiveOperationsOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/quick-analytics",
+      "response_model": "QuickAnalyticsOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/pro-overview",
+      "response_model": "ProDailyOverviewOut",
+      "status_code": null
+    }
+  ]
+}

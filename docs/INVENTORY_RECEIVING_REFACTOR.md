@@ -21,7 +21,7 @@ Classes coordinate cohesive workflows; pure quantity and note rules remain funct
 
 `InventoryService` shrank from the original 3,132 lines/72 methods to 910 lines/14 methods. It retains forecast/replenishment views, stock watch, suggestion generation, suggestion-to-draft handoff and their forecast-state helpers. Its constructor retains seven read repositories for planning and one purchasing collaborator; lot/movement/alert/statistics and receiving dependencies are gone. The remaining name/implementation migrates in stage 6.
 
-Inventory routes inject query, adjustment and discrepancy owners; purchasing routes inject order, supplier and receiving owners. `/prep/waste-logs` injects inventory waste directly. `PrepService` retains two explicit compatibility methods for supported service callers; remove them when those callers migrate in stage 3. All supported imports now use the canonical inventory/notes package paths; superseded modules and duplicate methods were removed.
+Inventory routes inject query, adjustment and discrepancy owners; purchasing routes inject order, supplier and receiving owners. `/prep/waste-logs` injects inventory waste directly. Stage 3 migrated the remaining service callers to inventory waste and removed the old `PrepService`. All supported imports now use the canonical inventory/notes package paths; superseded modules and duplicate methods were removed.
 
 ## Transactions, quantities and corrections
 
@@ -42,19 +42,21 @@ Manual waste owns its durable retry payload/result and calls canonical consumpti
 
 Purchasing/replenishment DTOs are separate modules with explicit compatibility exports from inventory DTOs. Existing URLs and JSON shapes remain stable; the intentional validation/physical-quantity corrections above need no web/mobile type migration.
 
-## Validation
+## Stage 2 validation
 
-The complete backend suite passed with **468 passed, 11 existing skips and 221 warnings**, including all **10** opt-in database locking/migration checks. The existing skips concern old Basic forecast/H2O tests and an order-service async-context mock; they are not new domain skips. Warnings remain in legacy Pydantic and mock usage and are not treated as proof of correctness.
+At completion of stage 2, the complete backend suite passed with **468 passed, 11 existing skips and 221 warnings**, including all **10** opt-in database locking/migration checks. The existing skips concern old Basic forecast/H2O tests and an order-service async-context mock; they are not new domain skips. Warnings remain in legacy Pydantic and mock usage and are not treated as proof of correctness.
 
-Coverage with branches enabled reports **85% combined** across `app.services.inventory` and `app.services.purchasing` (1,633 statements, 566 branches). Every public method in those packages was exercised. Order service, order serialization, physical receipt and signed-quantity helpers have 100% line/branch coverage; receiving is 97% and supplier management 95% combined. Remaining gaps include legacy discrepancy coercion/fallbacks, movement/prepared-stock view branches, waste history/filtering and consumption error/legacy-stock paths. Coverage is evidence of execution, not exhaustive correctness; no claim of full backend coverage is made.
+Stage 2 coverage with branches enabled reported **85% combined** across `app.services.inventory` and `app.services.purchasing` (1,633 statements, 566 branches). Every public method in those packages was exercised. Order service, order serialization, physical receipt and signed-quantity helpers have 100% line/branch coverage; receiving is 97% and supplier management 95% combined. Remaining gaps include legacy discrepancy coercion/fallbacks, movement/prepared-stock view branches, waste history/filtering and consumption error/legacy-stock paths. Coverage is evidence of execution, not exhaustive correctness; no claim of full backend coverage is made.
 
 The database checks include simultaneous first-stock receipts, simultaneous replay of one PO after older snapshots, count reconciliation after another session commits a movement, simultaneous draft edits/totals, submission ETA freshness, consumption identity, prep completion and planning locks. Local MariaDB uses the current-read configuration described in [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md); MySQL 8.0 CI was not run remotely.
 
 Real SQLite repository tests exercise caller rollback, whole-receipt rollback after a second-line failure, tenant boundaries, supplier-field restrictions, partial/resumed/conflicting replay, weight/count conversion, physical movement units, count additions/FIFO removal/six-decimal stock, reconciliation failure and waste identities. HTTP tests exercise actual owners and every previous inventory URL's registration. Existing EOD/forecast/reorder/prep regressions use the migrated owners/imports.
 
+Current integrated verification is recorded in [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md).
+
 ## Remaining work in the domain plan
 
-- Stage 3 moves catalog definitions, recipe graph rules, the mixed ingredient/supplier upsert and prep scheduling/production. Prep production and EOD spoilage still have their existing stock orchestration; neither is declared fully refactored here.
+- Stage 3 is complete; see [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md). Prep completion coordinates canonical input consumption and `InventoryProductionService` output receipts. EOD spoilage orchestration remains a later extraction.
 - Stage 5 decouples `InventoryStatsService` from constructing `ForecastingEngine` for historical demand. The move preserves its formulas, compatibility class name and existing constructor.
 - Stage 6 moves the remaining forecast/replenishment adapter out of `InventoryService` and consolidates EOD/on-demand recommendation assembly.
 - Canonical `InventoryConsumption` retains its existing direct, tenant-scoped ORM queries; move those named locking/persistence operations to a repository in a focused follow-up without changing FEFO/retry rules. The deduction owner retains its explicit alert collaborator. These moves do not establish a fully query-free backend service layer.

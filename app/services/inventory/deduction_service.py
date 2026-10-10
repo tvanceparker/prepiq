@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.utils.business_date import sales_day
 
-from app.services.utils.recipe_usage import RecipeUsageExpander
+from app.services.catalog.recipe_usage import RecipeUsageExpander
 from app.services.inventory.consumption_service import InventoryConsumption
 
 from datetime import date, datetime

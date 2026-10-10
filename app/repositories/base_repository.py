@@ -101,13 +101,14 @@ class BaseRepository(Generic[T]):
 
 
     async def update(
-        self, obj_id: int, update_data: Union[dict, BaseModel]
+        self, obj_id: int, update_data: Union[dict, BaseModel], *, for_update: bool = False
     ) -> Optional[T]:
-        result = await self.db.execute(
-            select(self.model).filter(
-                self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id
-            )
+        query = select(self.model).filter(
+            self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id
         )
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        result = await self.db.execute(query)
         obj = result.scalars().first()
         if not obj:
             return None
@@ -120,12 +121,13 @@ class BaseRepository(Generic[T]):
         await self.db.refresh(obj)
         return obj
 
-    async def delete(self, obj_id: int) -> bool:
-        result = await self.db.execute(
-            select(self.model).filter(
-                self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id
-            )
+    async def delete(self, obj_id: int, *, for_update: bool = False) -> bool:
+        query = select(self.model).filter(
+            self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id
         )
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        result = await self.db.execute(query)
         obj = result.scalars().first()
         if not obj:
             return False

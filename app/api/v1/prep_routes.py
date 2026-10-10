@@ -1,3 +1,8 @@
+from app.services.prep.schedule_service import PrepScheduleService
+from app.services.prep.planning_service import PrepPlanningService
+from app.services.catalog.batch_recipe_service import BatchRecipeService
+from app.services.catalog.ingredient_service import IngredientService
+from app.api.dependencies import get_prep_schedule_service, get_prep_planning_service, get_batch_recipe_service, get_ingredient_service
 from app.api.dependencies import get_inventory_waste_service
 from app.services.inventory.waste_service import InventoryWasteService
 # app/api/v1/prep_routes.py
@@ -13,8 +18,6 @@ from app.schemas.prep_dto import (
     WasteLogResponse,
     CreateWasteLogRequest,
 )
-from app.services.prep_service import PrepService
-from app.api.dependencies import get_prep_service
 from typing import Dict, List, Optional
 from datetime import date
 
@@ -31,10 +34,10 @@ async def get_prep_logs(
     end_date: Optional[date] = Query(None, description="Filter logs up to this date"),
     status: Optional[str] = Query(None, description="Filter by status (completed, in_progress, etc.)"),
     batch_recipe_id: Optional[int] = Query(None, description="Filter by batch recipe ID"),
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_schedule_service: PrepScheduleService = Depends(get_prep_schedule_service),
 ):
     """Get prep logs (historical prep schedule records) with optional filters."""
-    return await prep_service.get_prep_logs(
+    return await prep_schedule_service.get_prep_logs(
         start_date=start_date,
         end_date=end_date,
         status=status,
@@ -47,10 +50,10 @@ async def get_waste_logs(
     start_date: Optional[date] = Query(None, description="Filter from this date onwards"),
     end_date: Optional[date] = Query(None, description="Filter up to this date"),
     waste_type: Optional[str] = Query(None, description="Filter by waste or spoilage"),
-    prep_service: InventoryWasteService = Depends(get_inventory_waste_service),
+    waste_service: InventoryWasteService = Depends(get_inventory_waste_service),
 ):
     """Get waste and spoilage logs with optional filters."""
-    return await prep_service.get_waste_logs(
+    return await waste_service.get_waste_logs(
         start_date=start_date,
         end_date=end_date,
         waste_type=waste_type,
@@ -60,11 +63,11 @@ async def get_waste_logs(
 @router.post("/waste-logs")
 async def create_waste_log(
     data: CreateWasteLogRequest,
-    prep_service: InventoryWasteService = Depends(get_inventory_waste_service),
+    waste_service: InventoryWasteService = Depends(get_inventory_waste_service),
 ):
     """Manually log waste or spoilage."""
     try:
-        return await prep_service.create_waste_log(
+        return await waste_service.create_waste_log(
             ingredient_id=data.ingredient_id,
             batch_recipe_id=data.batch_recipe_id,
             quantity_wasted=data.quantity_wasted,
@@ -79,10 +82,10 @@ async def create_waste_log(
 
 
 @router.get("/recommendations")
-async def get_prep_recommendations(prep_service: PrepService = Depends(get_prep_service)):
+async def get_prep_recommendations(prep_planning_service: PrepPlanningService = Depends(get_prep_planning_service)):
     """Net prep needs from the same persisted material plan used for purchasing."""
     try:
-        return await prep_service.get_prep_recommendations()
+        return await prep_planning_service.get_prep_recommendations()
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error))
 
@@ -90,17 +93,17 @@ async def get_prep_recommendations(prep_service: PrepService = Depends(get_prep_
 @router.get("/schedule", response_model=List[Dict])
 async def get_prep_schedule(
     prep_date: Optional[date] = Query(None, description="Optional date to filter schedule"),
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_schedule_service: PrepScheduleService = Depends(get_prep_schedule_service),
 ):
-    return await prep_service.get_prep_schedule(prep_date=prep_date)
+    return await prep_schedule_service.get_prep_schedule(prep_date=prep_date)
 
 @router.post("/schedule")
 async def create_prep_schedule(
     prep_data: PrepScheduleCreate,
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_schedule_service: PrepScheduleService = Depends(get_prep_schedule_service),
 ):
     try:
-        created = await prep_service.create_prep_schedule(prep_data.model_dump(exclude_none=True))
+        created = await prep_schedule_service.create_prep_schedule(prep_data.model_dump(exclude_none=True))
         return created
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -108,10 +111,10 @@ async def create_prep_schedule(
 @router.delete("/schedule/{prep_id}")
 async def delete_prep_schedule(
     prep_id: int = Path(..., description="ID of the prep schedule to delete"),
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_schedule_service: PrepScheduleService = Depends(get_prep_schedule_service),
 ):
     try:
-        result = await prep_service.delete_prep_schedule(prep_id)
+        result = await prep_schedule_service.delete_prep_schedule(prep_id)
         return result
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -121,10 +124,10 @@ async def delete_prep_schedule(
 @router.post("/batch_recipes/create")
 async def create_batch_recipe(
     data: CreateBatchRecipeRequest,
-    prep_service: PrepService = Depends(get_prep_service),
+    batch_recipe_service: BatchRecipeService = Depends(get_batch_recipe_service),
 ):
     try:
-        return await prep_service.create_batch_recipe(
+        return await batch_recipe_service.create_batch_recipe(
             name=data.name,
             description=data.description,
             yield_quantity=data.yield_quantity,
@@ -143,24 +146,24 @@ async def create_batch_recipe(
 
 
 @router.get("/view_batch_recipes")
-async def view_batch_recipes(prep_service: PrepService = Depends(get_prep_service)):
-    return await prep_service.view_batch_recipes()
+async def view_batch_recipes(batch_recipe_service: BatchRecipeService = Depends(get_batch_recipe_service)):
+    return await batch_recipe_service.view_batch_recipes()
 
 
 @router.get("/get_ingredients")
-async def get_ingredients(prep_service: PrepService = Depends(get_prep_service)):
-    return await prep_service.get_ingredients()
+async def get_ingredients(ingredient_service: IngredientService = Depends(get_ingredient_service)):
+    return await ingredient_service.get_ingredients()
 
 
 @router.patch("/schedule/{prep_id}")
 async def update_prep_schedule(
     prep_id: int = Path(..., description="ID of the prep schedule to update"),
     update_data: PrepScheduleUpdate = ...,
-    prep_service: PrepService = Depends(get_prep_service),
+    prep_schedule_service: PrepScheduleService = Depends(get_prep_schedule_service),
 ):
     try:
         # Call service method
-        updated = await prep_service.update_prep_schedule(
+        updated = await prep_schedule_service.update_prep_schedule(
             prep_id=prep_id,
             status=update_data.status,
             prep_time_minutes_actual=update_data.prep_time_minutes_actual,
@@ -192,10 +195,10 @@ async def update_prep_schedule(
 async def update_batch_recipe(
     batch_recipe_id: int,
     payload: BatchRecipeUpdateRequest,
-    prep_service: PrepService = Depends(get_prep_service),
+    batch_recipe_service: BatchRecipeService = Depends(get_batch_recipe_service),
 ):
     try:
-        await prep_service.update_batch_recipe(
+        await batch_recipe_service.update_batch_recipe(
             batch_recipe_id=batch_recipe_id,
             name=payload.name,
             description=payload.description,
@@ -205,7 +208,7 @@ async def update_batch_recipe(
             shelf_life_days=payload.shelf_life_days,
             ingredients=(
                 [ing.model_dump() for ing in payload.ingredients]
-                if payload.ingredients
+                if payload.ingredients is not None
                 else None
             ),
         )
@@ -222,10 +225,10 @@ async def update_batch_recipe(
 @router.get("/batch_recipes/{batch_recipe_id}/usage")
 async def get_batch_recipe_usage(
     batch_recipe_id: int,
-    prep_service: PrepService = Depends(get_prep_service),
+    batch_recipe_service: BatchRecipeService = Depends(get_batch_recipe_service),
 ):
     try:
-        return await prep_service.get_batch_recipe_usage(batch_recipe_id)
+        return await batch_recipe_service.get_batch_recipe_usage(batch_recipe_id)
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
@@ -236,10 +239,10 @@ async def get_batch_recipe_usage(
 )
 async def delete_batch_recipe(
     batch_recipe_id: int,
-    prep_service: PrepService = Depends(get_prep_service),
+    batch_recipe_service: BatchRecipeService = Depends(get_batch_recipe_service),
 ):
     try:
-        return await prep_service.delete_batch_recipe(batch_recipe_id)
+        return await batch_recipe_service.delete_batch_recipe(batch_recipe_id)
     except ValueError as error:
         detail = str(error)
         raise HTTPException(status_code=_status_for_value_error(detail), detail=detail)

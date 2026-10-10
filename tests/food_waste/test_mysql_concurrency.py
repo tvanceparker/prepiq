@@ -13,6 +13,11 @@ from fastapi import HTTPException
 from sqlalchemy import MetaData, String, ForeignKeyConstraint, select, func
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.engine import make_url
+from app.db.models.restaurants_orm import Restaurant
+from app.db.models.recipes_orm import Recipe
+from app.db.models.recipe_ingredients_orm import RecipeIngredient
+from app.services.catalog.recipe_service import RecipeService
+from app.services.catalog.batch_recipe_service import BatchRecipeService
 from app.db.models.ingredients_orm import Ingredient
 from app.db.models.ingredient_supplier_orm import IngredientSupplier
 from app.db.models.purchase_orders_orm import PurchaseOrder
@@ -22,7 +27,7 @@ from app.db.models.batch_recipe_ingredients_orm import BatchRecipeIngredient
 from app.db.models.prep_schedule_orm import PrepSchedule
 from app.services.purchasing.receiving_service import PurchaseOrderReceivingService
 from app.services.purchasing.order_service import PurchaseOrderService
-from app.services.prep_service import PrepService
+from app.services.prep.schedule_service import PrepScheduleService
 from app.db.models.inventory_orm import Inventory
 from app.db.models.inventory_lot_orm import InventoryLot
 from app.db.models.inventory_usage_log_orm import InventoryUsageLog
@@ -187,7 +192,8 @@ async def mysql_engine():
     # Relationships stay on the production ORM. Test DDL omits unrelated FKs;
     # old ORM String-without-length declarations need an explicit MySQL length.
     for model in [Inventory, InventoryLot, InventoryUsageLog, Ingredient, IngredientSupplier,
-                  PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule]:
+                  PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule,
+                  Restaurant, Recipe, RecipeIngredient]:
         table = model.__table__.to_metadata(metadata)
         for constraint in list(table.constraints):
             if isinstance(constraint, ForeignKeyConstraint):
@@ -288,6 +294,7 @@ async def test_concurrent_prep_completion_consumes_inputs_and_creates_output_onc
         seed.add(Inventory(inventory_id=1, restaurant_id=1, ingredient_id=1, quantity_on_hand=4, unit='kg'))
         seed.add(InventoryLot(lot_id=1, restaurant_id=1, inventory_id=1, ingredient_id=1,
             quantity=4, total_received=4, unit='kg', delivery_date=day, status='available'))
+        seed.add(Restaurant(restaurant_id=1, name='Main'))
         seed.add(BatchRecipe(batch_recipe_id=1, restaurant_id=1, name='Salsa', yield_quantity=5, yield_unit='kg', shelf_life_days=3))
         seed.add(BatchRecipeIngredient(restaurant_id=1, batch_recipe_id=1, ingredient_type='ingredient',
             reference_id=1, quantity_used=2, unit='kg'))
@@ -296,7 +303,7 @@ async def test_concurrent_prep_completion_consumes_inputs_and_creates_output_onc
         await seed.commit()
     async def finish():
         async with sessions() as db:
-            result = await PrepService(db, 1, 'full', None).update_prep_schedule(1, 'completed')
+            result = await PrepScheduleService(db, 1, 'full', None).update_prep_schedule(1, 'completed')
             await db.commit()
             return result
     await asyncio.gather(finish(), finish())
@@ -304,3 +311,125 @@ async def test_concurrent_prep_completion_consumes_inputs_and_creates_output_onc
         assert await db.scalar(select(Inventory.quantity_on_hand).where(Inventory.inventory_id == 1)) == Decimal('2')
         assert await db.scalar(select(func.count()).select_from(InventoryLot).where(InventoryLot.prep_id == 1)) == 1
         assert await db.scalar(select(func.count()).select_from(InventoryUsageLog)) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("domain", ["recipe", "batch"])
+async def test_concurrent_graph_edits_reject_cycle_even_with_earlier_snapshots(mysql_engine, domain):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    model, component = (Recipe, RecipeIngredient) if domain == "recipe" else (BatchRecipe, BatchRecipeIngredient)
+    async with sessions() as seed:
+        seed.add(Restaurant(restaurant_id=1, name="Main"))
+        if domain == "recipe":
+            seed.add_all([Recipe(recipe_id=1, restaurant_id=1, name="A"), Recipe(recipe_id=2, restaurant_id=1, name="B")])
+        else:
+            seed.add_all([BatchRecipe(batch_recipe_id=1, restaurant_id=1, name="A", yield_quantity=1, yield_unit="kg"),
+                          BatchRecipe(batch_recipe_id=2, restaurant_id=1, name="B", yield_quantity=1, yield_unit="kg")])
+        await seed.commit()
+    ready = asyncio.Barrier(2)
+
+    async def edit(source, target):
+        async with sessions() as db:
+            await db.execute(select(component))
+            await ready.wait()
+            try:
+                if domain == "recipe":
+                    await RecipeService(db, 1, "full", None).update_recipe_with_ingredients({
+                        "recipe_id": source, "name": str(source), "description": None,
+                        "ingredients": [{"reference_id": target, "type": "recipe", "quantity": 1, "unit": "portion"}]})
+                else:
+                    await BatchRecipeService(db, 1, "full", None).update_batch_recipe(source, ingredients=[
+                        {"reference_id": target, "ingredient_type": "batch", "quantity_used": 1, "unit": "kg"}])
+                await db.commit()
+                return "committed"
+            except ValueError as error:
+                assert "cycle" in str(error)
+                await db.rollback()
+                return "rejected"
+    assert sorted(await asyncio.wait_for(asyncio.gather(edit(1, 2), edit(2, 1)), timeout=15)) == ["committed", "rejected"]
+    async with sessions() as db:
+        assert await db.scalar(select(func.count()).select_from(component)) == 1
+        assert await db.scalar(select(func.count()).select_from(model)) == 2
+
+
+@pytest.mark.asyncio
+async def test_batch_unit_guard_observes_references_committed_after_earlier_snapshot(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    async with sessions() as seed:
+        seed.add_all([Restaurant(restaurant_id=1, name="Main"),
+                      BatchRecipe(batch_recipe_id=1, restaurant_id=1, name="Base", yield_quantity=1, yield_unit="kg")])
+        await seed.commit()
+    async with sessions() as changing, sessions() as linking:
+        await changing.execute(select(RecipeIngredient))
+        await RecipeService(linking, 1, "full", None).update_recipe_with_ingredients({
+            "name": "Soup", "description": None,
+            "ingredients": [{"reference_id": 1, "type": "batch", "quantity": 1, "unit": "kg"}]})
+        await linking.commit()
+        with pytest.raises(ValueError, match="incompatible"):
+            await BatchRecipeService(changing, 1, "full", None).update_batch_recipe(1, yield_unit="liter")
+        await changing.rollback()
+    async with sessions() as db:
+        assert await db.scalar(select(BatchRecipe.yield_unit)) == "kg"
+        assert await db.scalar(select(func.count()).select_from(RecipeIngredient)) == 1
+
+
+@pytest.mark.asyncio
+async def test_production_waits_for_definition_commit_and_uses_current_yield(mysql_engine):
+    from app.services.prep.production_service import PrepProductionService
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    day = date(2026, 10, 5)
+    async with sessions() as seed:
+        seed.add_all([Restaurant(restaurant_id=1, name="Main"),
+            BatchRecipe(batch_recipe_id=1, restaurant_id=1, name="Base", yield_quantity=1, yield_unit="kg"),
+            PrepSchedule(prep_id=1, restaurant_id=1, batch_recipe_id=1, prep_date=day, prep_batch_count=2)])
+        await seed.commit()
+    async with sessions() as editing, sessions() as producing:
+        await producing.execute(select(BatchRecipe))  # Establish the earlier snapshot.
+        await BatchRecipeService(editing, 1, "full", None).update_batch_recipe(1, yield_quantity=3)
+        service = PrepProductionService(producing, 1, "full", None)
+        entering_lock = asyncio.Event()
+        lock = service.catalog_graph.lock_tenant
+
+        async def observed_lock():
+            entering_lock.set()
+            await lock()
+
+        service.catalog_graph.lock_tenant = observed_lock
+
+        async def complete():
+            result = await service.finalize_batch_recipe_production(1)
+            await producing.commit()
+            return result
+
+        task = asyncio.create_task(complete())
+        try:
+            await asyncio.wait_for(entering_lock.wait(), timeout=5)
+            assert not task.done()
+            await editing.commit()
+            result = await asyncio.wait_for(task, timeout=15)
+            assert result["added_to_inventory"]["quantity_added"] == 6
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+    async with sessions() as db:
+        assert await db.scalar(select(Inventory.quantity_on_hand)) == Decimal("6")
+        assert await db.scalar(select(PrepSchedule.quantity_prepped)) == Decimal("6")
+
+
+@pytest.mark.asyncio
+async def test_prep_delete_finds_record_created_after_earlier_snapshot(mysql_engine):
+    sessions = async_sessionmaker(mysql_engine.execution_options(isolation_level="REPEATABLE READ"), expire_on_commit=False)
+    async with sessions() as seed:
+        seed.add_all([Restaurant(restaurant_id=1, name="Main"),
+            BatchRecipe(batch_recipe_id=1, restaurant_id=1, name="Base", yield_quantity=1, yield_unit="kg")])
+        await seed.commit()
+    async with sessions() as deleting, sessions() as scheduling:
+        await deleting.execute(select(PrepSchedule))
+        created = await PrepScheduleService(scheduling, 1, "full", None).create_prep_schedule({
+            "batch_recipe_id": 1, "prep_date": date(2026, 10, 5), "quantity_needed": 1})
+        await scheduling.commit()
+        await PrepScheduleService(deleting, 1, "full", None).delete_prep_schedule(created["prep_id"])
+        await deleting.commit()
+    async with sessions() as db:
+        assert await db.scalar(select(func.count()).select_from(PrepSchedule)) == 0

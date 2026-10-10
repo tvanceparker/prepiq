@@ -44,3 +44,10 @@ class PrepScheduleRepository(BaseRepository):
             .order_by(PrepSchedule.prep_id.asc())
         )
         return result.scalars().all()
+
+    async def get_by_id(self, obj_id, *, for_update=False):
+        query = select(PrepSchedule).where(PrepSchedule.prep_id == obj_id,
+                                     PrepSchedule.restaurant_id == self.restaurant_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().first()

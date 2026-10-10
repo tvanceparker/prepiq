@@ -2,7 +2,7 @@
 
 Reviewed October 10, 2026 on `refactor/backend-services` at `f2c35d3`, before implementation changes. This is a proposal based on the current checkout, not a description of a completed refactor.
 
-Follow-up: purchasing and inventory/receiving have now been extracted; see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
+Follow-up: purchasing, inventory/receiving, and catalog/prep have now been extracted; see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
 
 ## Scope and evidence
 
@@ -425,11 +425,11 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/helpers/pos_menu_matcher.py](../app/services/helpers/pos_menu_matcher.py) | 232 | Move to POS services; retain matching behavior. |
 | [app/services/inventory_service.py](../app/services/inventory_service.py) | 3132 | Extract stock, purchasing, suppliers and replenishment; temporary explicit facade. |
 | [app/services/inventory_stats_service.py](../app/services/inventory/statistics_service.py) | 647 | Retain calculations; move to inventory and decouple from the forecasting engine. |
-| [app/services/menu_service.py](../app/services/menu_service.py) | 764 | Split catalog menu, ingredient and recipe owners; compose supplier operations. |
+| [app/services/menu_service.py](../app/services/catalog/menu_service.py) | 764 | Split catalog menu, ingredient and recipe owners; compose supplier operations. |
 | [app/services/order_service.py](../app/services/order_service.py) | 410 | Retain POS ingestion; separate dormant UI/status/socket responsibilities. |
 | [app/services/permission_service.py](../app/services/permission_service.py) | 125 | Bulk maintenance linked to dormant route; retire HTTP surface, assess script ownership. |
-| [app/services/prep_planning_service.py](../app/services/prep_planning_service.py) | 184 | Retain net material planner; name nested planning steps and extract persistence reads. |
-| [app/services/prep_service.py](../app/services/prep_service.py) | 899 | Split schedule, production and waste; move definition editing to catalog. |
+| [app/services/prep_planning_service.py](../app/services/prep/planning_service.py) | 184 | Retain net material planner; name nested planning steps and extract persistence reads. |
+| [app/services/prep_service.py](../app/services/prep/schedule_service.py) | 899 | Split schedule, production and waste; move definition editing to catalog. |
 | [app/services/profit_analytics_service.py](../app/services/profit_analytics_service.py) | 404 | Retain reporting; extract persistence queries; review valuation before sharing costs. |
 | [app/services/reorder/__init__.py](../app/services/reorder/__init__.py) | 11 | Retain minimal package boundary; review exports when modules move. |
 | [app/services/reorder/benchmark.py](../app/services/reorder/benchmark.py) | 273 | Move offline experiment implementation to tooling; migrate script/test imports. |
@@ -446,14 +446,14 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/utils/demand_observations.py](../app/services/utils/demand_observations.py) | 48 | Move to sales observation owner used by forecasts and statistics. |
 | [app/services/utils/forecast_contract.py](../app/services/utils/forecast_contract.py) | 89 | Move to forecasting contract owner; retain public state fields. |
 | [app/services/utils/forecast_snapshot.py](../app/services/utils/forecast_snapshot.py) | 37 | Move to forecasting snapshots; preserve versioned quantities/dates. |
-| [app/services/utils/graph_validation.py](../app/services/utils/graph_validation.py) | 46 | Move to catalog definition validation; preserve supported graph rules. |
+| [app/services/utils/graph_validation.py](../app/services/catalog/graph_validation.py) | 46 | Move to catalog definition validation; preserve supported graph rules. |
 | [app/services/utils/inventory_consumption.py](../app/services/inventory/consumption_service.py) | 123 | Move canonical allocation to inventory; preserve caller-owned commits and locking. |
 | [app/services/utils/inventory_deduction_helper.py](../app/services/inventory/deduction_service.py) | 378 | Move to inventory consumption workflow; decouple alert recording and share coercion selectively. |
 | [app/services/utils/metrics.py](../app/services/utils/metrics.py) | 15 | Move to forecasting metrics; verify usages before removing legacy metrics. |
 | [app/services/utils/model_path.py](../app/services/utils/model_path.py) | 171 | Move to forecasting model storage; retain path/load behavior. |
 | [app/services/utils/permissions.py](../app/services/utils/permissions.py) | 82 | Retain supported admin defaults; prune legacy tier names only with callers migrated. |
 | [app/services/utils/purchase_order_note_helper.py](../app/services/purchasing/notes.py) | 88 | Move to purchasing; preserve note envelope/review context. |
-| [app/services/utils/recipe_usage.py](../app/services/utils/recipe_usage.py) | 66 | Move shared quantity expansion to catalog; preserve units and typed references. |
+| [app/services/utils/recipe_usage.py](../app/services/catalog/recipe_usage.py) | 66 | Move shared quantity expansion to catalog; preserve units and typed references. |
 | [app/services/utils/subscription_tiers.py](../app/services/utils/subscription_tiers.py) | 17 | Retain one shared Basic/Full normalization rule. |
 | [app/services/utils/unit_conversion.py](../app/services/utils/unit_conversion.py) | 114 | Retain shared physical unit primitive; modernize imports only as touched. |
 | [app/services/waste_analytics_service.py](../app/services/waste_analytics_service.py) | 216 | Retain reporting; narrow date queries; review units and valuation separately. |

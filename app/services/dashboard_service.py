@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, date, time
 from collections import defaultdict
-import json
 from fastapi import UploadFile,HTTPException
 from typing import Optional, Any, Dict, List
 import openpyxl
@@ -30,6 +29,7 @@ from app.repositories.purchase_order_items_repo import PurchaseOrderItemReposito
 from app.repositories.clock_events_repo import ClockEventRepository
 from app.repositories.orders_repo import OrdersRepository
 from app.utils.logger_helpers import log_method
+from app.utils.activity_logging import record_activity
 from app.core.logging import logger 
 from app.schemas.dashboard_dto import (
     EodSalesEntriesIn, DailyOverviewOut, SaleOut, 
@@ -60,30 +60,8 @@ class DashboardService:
         self.orders_repo = OrdersRepository(db, restaurant_id)
 
     async def log_activity(self, action: str, details: Any = None):
-        """
-        Create an activity log entry safely.
-        Converts details to JSON string if possible, else uses str().
-        Adds timestamp to the log.
-        """
-        try:
-            if details is None:
-                details_str = ""
-            else:
-                try:
-                    details_str = json.dumps(details, default=lambda o: o.__dict__, indent=2)
-                except (TypeError, ValueError):
-                    details_str = str(details)
+        await record_activity(self.activity_log_repo, action, details)
 
-            log_entry = {
-                "action": action,
-                "details": details_str,
-                "created_at": datetime.utcnow().isoformat() + "Z"
-            }
-
-            await self.activity_log_repo.create(log_entry)
-            logger.info(f"Activity logged: {action}")
-        except Exception as e:
-            logger.error(f"Failed to log activity '{action}': {e}", exc_info=True)
 
     @log_method()
     async def get_live_operations(self):
@@ -412,91 +390,6 @@ class DashboardService:
             "accuracy_percent": accuracy_percent,
             "note": note
         }
-
-    @log_method("Create Menu Item")
-    async def create_menu_item(self, data: dict):
-        logger.info(f"Creating menu item: {data}")
-        item = await self.menu_repo.create(data)
-        await self.log_activity("create_menu_item", data)
-        return item
-    
-    @log_method("Update Menu Item")
-    async def update_menu_item(self, menu_item_id: int, data: dict):
-        logger.info(f"Updating Menu Item: {menu_item_id}, {data}" )
-        updated = await self.menu_repo.update(menu_item_id, data)
-        details = {"menu_item_id": menu_item_id, **data}
-        await self.log_activity("update_menu_item", details)
-        return updated
-
-    @log_method("Deactivate Menu Item")
-    async def deactivate_menu_item(self, menu_item_id: int):
-        logger.info("Deactivating menu item ID %d", menu_item_id)
-        updated = await self.menu_repo.update(menu_item_id, {"is_active": False})
-        await self.log_activity("deactivate_menu_item", updated)
-        return updated
-    
-    @log_method("List Menu Items")
-    async def list_menu_items(self):
-        print('inside service')
-        return await self.menu_repo.get_all()
-
-    @log_method("Upload Bulk Menu Items")
-    async def upload_menu_items_csv(self, file: UploadFile):
-        contents = await file.read()
-        created = []
-
-        def normalize_headers(headers):
-            return [header.strip().lower() if isinstance(header, str) else header for header in headers]
-
-        if file.filename.endswith('.csv'):
-            decoded = contents.decode('utf-8')
-            raw_lines = decoded.splitlines()
-            reader = csv.DictReader(raw_lines)
-            reader.fieldnames = normalize_headers(reader.fieldnames)
-
-            for row in reader:
-                normalized_row = {k.strip().lower(): v for k, v in row.items()}
-                try:
-                    item_data = {
-                        "name": normalized_row['name'],
-                        "category": normalized_row.get('category'),
-                        "price": float(normalized_row['price']),
-                        "is_active": normalized_row.get('is_active', '1').lower() in ['1', 'true', 'yes']
-                    }
-                    item = await self.menu_repo.create(item_data)
-                    created.append(item)
-                    await self.log_activity("upload_menu_item", item_data)
-                except Exception as e:
-                    logger.error(f"Failed to process menu item row {row}: {e}", exc_info=True)
-                    continue
-
-        elif file.filename.endswith('.xlsx'):
-            workbook = openpyxl.load_workbook(filename=BytesIO(contents), read_only=True)
-            sheet = workbook.active
-
-            raw_headers = [cell.value for cell in next(sheet.iter_rows(min_row=1, max_row=1))]
-            headers = normalize_headers(raw_headers)
-
-            for row in sheet.iter_rows(min_row=2, values_only=True):
-                row_dict = dict(zip(headers, row))
-                try:
-                    item_data = {
-                        "name": row_dict['name'],
-                        "category": row_dict.get('category'),
-                        "price": float(row_dict['price']),
-                        "is_active": str(row_dict.get('is_active', '1')).lower() in ['1', 'true', 'yes']
-                    }
-                    item = await self.menu_repo.create(item_data)
-                    created.append(item)
-                    await self.log_activity("upload_menu_item",item_data)
-                except Exception as e:
-                    logger.error(f"Failed to process menu item row {row_dict}: {e}", exc_info=True)
-                    continue
-
-        else:
-            raise ValueError("Unsupported file format. Please upload CSV or XLSX.")
-
-        return created
 
     def _normalize_headers(self, headers):
         return [header.strip().lower() if isinstance(header, str) else header for header in (headers or [])]
@@ -924,7 +817,7 @@ class DashboardService:
     
     @log_method("Generating Sales Upload Template")
     async def generate_sales_upload_template_xlsx(self, default_date: Optional[str] = None) -> BytesIO:
-        menu_items = await self.list_menu_items()
+        menu_items = await self.menu_repo.get_all()
         active_menu_items = [item for item in menu_items if item.is_active]
         restaurant_settings = await self.restaurant_repo.get_settings()
         sales_channels = restaurant_settings['sales_channels']

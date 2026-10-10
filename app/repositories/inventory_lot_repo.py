@@ -126,3 +126,10 @@ class InventoryLotRepository(BaseRepository):
             .order_by(InventoryLot.spoilage_expected_date.asc(), InventoryLot.lot_id.asc())
         )
         return result.scalars().all()
+
+    async def get_by_prep_id(self, prep_id, *, for_update=False):
+        query = select(InventoryLot).where(InventoryLot.restaurant_id == self.restaurant_id,
+                                          InventoryLot.prep_id == prep_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().first()

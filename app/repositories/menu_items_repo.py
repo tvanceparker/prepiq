@@ -56,3 +56,10 @@ class MenuItemRepository(BaseRepository):
         )
         result = await self.db.execute(stmt)
         return result.scalars().all()
+
+    async def get_by_id(self, obj_id, *, for_update=False):
+        query = select(MenuItem).where(MenuItem.menu_item_id == obj_id,
+                                     MenuItem.restaurant_id == self.restaurant_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().first()

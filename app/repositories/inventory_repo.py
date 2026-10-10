@@ -102,3 +102,12 @@ class InventoryRepository(BaseRepository):
             select(Inventory).where(Inventory.inventory_id.in_(inventory_ids), Inventory.restaurant_id == self.restaurant_id)
         )
         return result.scalars().all()
+
+    async def list_batch_inventories(self, batch_recipe_id):
+        from app.db.models.inventory_lot_orm import InventoryLot
+        query = select(Inventory).where(
+            Inventory.restaurant_id == self.restaurant_id,
+            Inventory.inventory_id.in_(select(InventoryLot.inventory_id).where(
+                InventoryLot.restaurant_id == self.restaurant_id,
+                InventoryLot.batch_recipe_id == batch_recipe_id)))
+        return (await self.db.execute(query)).scalars().all()

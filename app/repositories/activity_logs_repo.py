@@ -10,8 +10,7 @@ from typing import List, Optional
 class ActivityLogRepository(BaseRepository):
     def __init__(self, db: AsyncSession, restaurant_id: int, employee_id: int = None):
         super().__init__(db, ActivityLog, restaurant_id, pk_field="activity_id")
-        if employee_id:
-            self.employee_id = employee_id
+        self.employee_id = employee_id
 
     async def create(self, obj_data: dict):
         obj_dict = self._to_dict(obj_data)

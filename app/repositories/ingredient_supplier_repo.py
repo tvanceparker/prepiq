@@ -117,7 +117,7 @@ class IngredientSupplierRepository(BaseRepository):
     async def soft_delete_by_id(self, ingredient_supplier_id: int) -> None:
         await self.update(
             ingredient_supplier_id,
-            {"is_active": False},
+            {"is_active": False}, for_update=True,
         )
 
     async def soft_delete_by_ingredient_id(self, ingredient_id: int) -> None:
@@ -133,3 +133,11 @@ class IngredientSupplierRepository(BaseRepository):
             await self.update(row.ingredient_supplier_id, {"is_active": False})
 
 
+
+    async def list_for_ingredient(self, ingredient_id, *, for_update=False):
+        query = select(IngredientSupplier).where(
+            IngredientSupplier.restaurant_id == self.restaurant_id,
+            IngredientSupplier.ingredient_id == ingredient_id).order_by(IngredientSupplier.ingredient_supplier_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(query)).scalars().all()

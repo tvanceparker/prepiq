@@ -1,11 +1,9 @@
 """Date-aware net prep demand, including committed production and FEFO output."""
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
-from app.db.models.inventory_orm import Inventory
-from app.db.models.inventory_lot_orm import InventoryLot
+from app.repositories.inventory_repo import InventoryRepository
 from app.repositories.batch_recipes_repo import BatchRecipeRepository
 from app.repositories.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
 from app.repositories.inventory_lot_repo import InventoryLotRepository
@@ -16,7 +14,10 @@ from app.services.utils.unit_conversion import convert_unit
 
 
 class PrepPlanningService:
-    def __init__(self, db, restaurant_id):
+    def __init__(self, db, restaurant_id, subscription_tier=None, employee_id=None):
+        self.db = db
+        self.restaurant_id = restaurant_id
+        self.inventory = InventoryRepository(db, restaurant_id)
         self.batches = BatchRecipeRepository(db, restaurant_id)
         self.components = BatchRecipeIngredientRepository(db, restaurant_id)
         self.lots = InventoryLotRepository(db, restaurant_id)
@@ -67,11 +68,7 @@ class PrepPlanningService:
                 stock.append({'identity': (0, lot.lot_id), 'delivery': lot.delivery_date,
                     'expiry': lot.spoilage_expected_date, 'scheduled': False,
                     'quantity': convert_unit(await self.stats.get_lot_remaining(lot), lot.unit, batch.yield_unit)})
-            inventories = (await self.stats.db.execute(select(Inventory).where(
-                Inventory.restaurant_id == self.stats.restaurant_id,
-                Inventory.inventory_id.in_(select(InventoryLot.inventory_id).where(
-                    InventoryLot.restaurant_id == self.stats.restaurant_id,
-                    InventoryLot.batch_recipe_id == batch_id))))).scalars().all()
+            inventories = await self.inventory.list_batch_inventories(batch_id)
             summary = sum((convert_unit(Decimal(str(inv.quantity_on_hand or 0)), inv.unit, batch.yield_unit)
                            for inv in inventories), Decimal('0'))
             if sum((row['quantity'] for row in stock), Decimal('0')) != summary:
@@ -182,3 +179,31 @@ class PrepPlanningService:
                 'production_order': production_order, 'batch_count_policy': 'fractional_actual_yield',
                 'incomplete_preps': incomplete,
                 'review_required': bool(incomplete) or any(row['review_required'] for row in recommendations)}
+
+    async def get_prep_recommendations(self):
+        from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
+        from app.services.utils.forecast_snapshot import restore
+        ledger = await ForecastRunLedgerRepository(self.db, self.restaurant_id).get_latest_finalized()
+        snapshot = getattr(ledger, "result_snapshot", None)
+        if not isinstance(snapshot, dict):
+            return {"run_date": None, "batches": [], "status": "missing"}
+        stored = restore(snapshot)
+        from app.repositories.restaurants_repo import RestaurantRepository
+        from app.utils.business_date import trading_date
+        restaurant = await RestaurantRepository(self.db, self.restaurant_id).get_by_id(self.restaurant_id)
+        today = trading_date(datetime.utcnow(), restaurant)
+        gross = [row for row in stored.get('batches', []) if row['forecast_date'] >= today]
+        direct = [row for row in stored.get('ingredients', [])
+                  if row.get('source_type') != 'net_prep' and row['forecast_date'] >= today]
+        plan = await self.build(gross, direct)
+        # Historical purchasing demand stays frozen. Present fresh prep guidance
+        # against current stock/tasks, with an explicit recipe-change review gate.
+        frozen = stored.get('material_plan', {}).get('recipe_graph', {})
+        recipe_changed = any(frozen.get(key) != value for key, value in plan['recipe_graph'].items())
+        warnings = ['Recipes changed since this forecast; generate a new forecast before scheduling.'] if recipe_changed else []
+        review = bool(plan['review_required'] or recipe_changed or stored.get('history_quality', {}).get('review_required'))
+        return {'run_date': ledger.run_date, 'as_of_date': today,
+                'batches': plan['batches'], 'production_order': plan['production_order'],
+                'status': 'review' if review else 'ready', 'review_required': review,
+                'warnings': warnings, 'incomplete_preps': plan['incomplete_preps'],
+                'input_requirements': plan['ingredients'], 'history_quality': stored.get('history_quality', {})}
