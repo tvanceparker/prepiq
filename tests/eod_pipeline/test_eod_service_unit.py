@@ -296,7 +296,6 @@ class TestEODServiceUnit:
             reorder_horizon_days=30,
         )
         
-        mock_forecasting_engine.initialize.assert_called_once()
         mock_forecasting_engine.run_forecasting_pipeline.assert_called_once_with(
             forecast_date=date(2025, 11, 20),
             horizon_days=30,
@@ -893,7 +892,7 @@ class TestEODServiceStages:
 
     @pytest.mark.asyncio
     async def test_recovery_reuses_exact_units_dates_and_fractional_quantities(self, mock_db_session, restaurant_id):
-        from app.services.utils.forecast_snapshot import encode
+        from app.services.forecasting.snapshot import encode
         service = EODService(mock_db_session, restaurant_id, "full")
         expected = {1001: {"unit": "kg", "daily_breakdown": [(date(2025, 11, 21), Decimal("0.123"))]}}
         service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=MagicMock(

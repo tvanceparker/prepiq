@@ -39,11 +39,11 @@ Purpose:
 - quick analytics and live operations summaries
 - top-level dashboard aggregation across domains
 
-### SalesForecastService
+### ForecastQueryService
 
 Purpose:
 
-- operator-facing sales and forecast endpoints
+- operator-facing persisted forecast endpoints; actual sales uses `sales/` and analytics uses `reporting/`
 - forecast table, totals, top items, and accuracy views
 - explicit forecast-state output including status, source, freshness, and confidence
 
@@ -173,11 +173,11 @@ Purpose:
 - confidence scoring and breakdown generation
 - forecast run ledger integration
 
-### ForecastingEngineBasic
+### BasicForecastService
 
 Purpose:
 
-- lighter forecasting path and fallback behavior
+- Basic entry point into the canonical pipeline; no independent training/feature implementation
 
 ### ReorderForecastEngine
 
@@ -191,7 +191,7 @@ Purpose:
 
 Important helper/service-adjacent areas include:
 
-- POS integration helpers under `app/services/helpers/`
+- POS connection/mapping/sync/webhook owners under `app/services/integrations/`
 - purchase order note rules in `app/services/purchasing/notes.py`
 - canonical consumption/deduction in `app/services/inventory/`
 - permission utilities for role-aware checks
@@ -200,7 +200,7 @@ Important helper/service-adjacent areas include:
 
 If a future assistant needs live operational answers, the first retrieval targets should be:
 
-- `SalesForecastService`
+- `ForecastQueryService`
 - `InventoryQueryService` and focused stock/purchasing owners
 - `MenuService`
 - `PrepService`

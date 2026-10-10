@@ -87,7 +87,7 @@ The current service layer includes:
 
 - `AuthService`
 - `DashboardService`
-- `SalesForecastService`
+- `ForecastQueryService`
 - `MenuService`
 - `InventoryService`
 - `PurchaseOrderService` (`app/services/purchasing/order_service.py`)
@@ -104,7 +104,7 @@ The current service layer includes:
 - `KitchenService`
 - `EODService`
 - `ForecastingEngine`
-- `ForecastingEngineBasic`
+- `BasicForecastService`
 - `ReorderForecastEngine`
 
 ## Runtime Composition

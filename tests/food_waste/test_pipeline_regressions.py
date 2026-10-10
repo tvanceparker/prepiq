@@ -27,7 +27,7 @@ from app.services.inventory.waste_service import InventoryWasteService
 from app.services.prep.planning_service import PrepPlanningService
 from app.services.reorder_forecast_engine import ReorderForecastEngine
 from app.services.reorder.pack_contract import pack_order
-from app.services.utils.forecast_snapshot import encode, restore
+from app.services.forecasting.snapshot import encode, restore
 from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
 from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.utils.eod_runner import due_business_dates
@@ -307,7 +307,6 @@ async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db)
     other = await stock(db, quantity=100, tenant=2)
     await db.commit()
     eod = EODService(db, 1, 'full')
-    eod.forecasting_engine.initialize = AsyncMock()
     eod.forecasting_engine.should_retrain_model = AsyncMock(return_value=True)
     eod.forecasting_engine.train_menu_item_model = AsyncMock(return_value=(None, {}))
     eod.forecasting_engine.select_forecast_strategy = AsyncMock(return_value={'model_type_used': 'weekday_baseline', 'model_source': 'golden'})
@@ -408,7 +407,7 @@ async def test_eod_reconciliation_subtracts_real_time_movements_for_same_busines
 
 @pytest.mark.asyncio
 async def test_accuracy_excludes_future_outcomes_missing_imports_and_late_issued_forecasts(db):
-    from app.services.forecasting_engine import ForecastingEngine
+    from app.services.forecasting.pipeline import ForecastingEngine
     from app.db.models.forecasts_orm import Forecast
     from app.db.models.forecast_breakdown_orm import ForecastBreakdown
     from app.db.models.sales_orm import Sales
@@ -425,15 +424,15 @@ async def test_accuracy_excludes_future_outcomes_missing_imports_and_late_issued
     await db.commit()
     engine = ForecastingEngine(db, 1, 'full')
     engine.forecast_origin = DAY
-    metrics = await engine._compute_forecast_accuracy_metrics(1)
+    metrics = await engine.accuracy.compute_metrics(1, as_of_date=engine.forecast_origin)
     assert metrics['mae'] == .5 and metrics['bias'] == .5 and metrics['mape'] == .25
     restaurant.settings = {**restaurant.settings, 'sales_observations': {DAY.isoformat(): 'missing'}}
     await db.commit()
-    assert await engine._compute_forecast_accuracy_metrics(1) == {}
+    assert await engine.accuracy.compute_metrics(1, as_of_date=engine.forecast_origin) == {}
     restaurant.settings = {'sales_history_coverage': {'start_date': DAY.isoformat(), 'end_date': DAY.isoformat()}}
     forecast.created_at = datetime.combine(DAY, datetime.min.time())
     await db.commit()
-    assert await engine._compute_forecast_accuracy_metrics(1) == {}
+    assert await engine.accuracy.compute_metrics(1, as_of_date=engine.forecast_origin) == {}
 
 
 def test_observation_contract_distinguishes_missing_closed_and_censored_days():
@@ -491,14 +490,14 @@ async def test_late_confirmed_inbound_requires_review_when_aggregate_position_hi
 @pytest.mark.asyncio
 async def test_basic_forecasting_uses_the_same_frozen_material_contract(db):
     from app.db.models.forecast_run_ledger_orm import ForecastRunLedger
-    from app.services.forecasting_engine_basic import ForecastingEngineBasic
+    from app.services.forecasting.basic_service import BasicForecastService
     aggregated = {1: {'unit': 'kg', 'daily_breakdown': [(DAY + timedelta(days=1), D('0.125001'))]}}
     db.add(ForecastRunLedger(restaurant_id=1, run_date=DAY, finalized=True,
         result_snapshot=encode({'version': 1, 'horizon_days': 4, 'reorder_horizon_days': 4,
             'menus': {}, 'batches': [], 'ingredients': [], 'aggregated': aggregated,
             'material_plan': {}, 'history_quality': {'review_required': False}})))
     await db.commit()
-    result = await ForecastingEngineBasic(db, 1).run(DAY, horizon_days=4)
+    result = await BasicForecastService(db, 1).run(DAY, horizon_days=4)
     assert result == aggregated
     assert await db.scalar(select(func.count()).select_from(ForecastRunLedger)) == 1
 

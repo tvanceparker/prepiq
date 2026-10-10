@@ -164,7 +164,6 @@ from app.services.catalog.menu_service import MenuService
 from app.services.inventory_service import InventoryService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.dashboard_service import DashboardService
-from app.services.sales_forecast_service import SalesForecastService
 from app.services.profit_analytics_service import ProfitAnalyticsService
 from app.services.eod_service import EODService
 from app.services.admin_service import AdminService
@@ -175,7 +174,6 @@ from app.services.order_service import OrderService
 
 
 get_menu_service = build_service(MenuService)
-get_sales_forecast_service = build_service(SalesForecastService)
 get_dashboard_service = build_service(DashboardService)
 get_inventory_service = build_service(InventoryService)
 get_purchase_order_service = build_service(PurchaseOrderService)
@@ -234,3 +232,10 @@ from app.services.integrations.mapping_service import POSMappingService
 get_pos_mapping_service = build_service(POSMappingService)
 from app.services.integrations.sync_service import POSSyncService
 get_pos_sync_service = build_service(POSSyncService)
+
+from app.services.forecasting.query_service import ForecastQueryService
+from app.services.forecasting.accuracy_query_service import ForecastAccuracyQueryService
+from app.services.reporting.sales_analytics_service import SalesAnalyticsService
+get_forecast_query_service = build_service(ForecastQueryService)
+get_forecast_accuracy_query_service = build_service(ForecastAccuracyQueryService)
+get_sales_analytics_service = build_service(SalesAnalyticsService)

@@ -15,9 +15,11 @@ See also:
 
 The forecasting domain currently spans:
 
-- `SalesForecastService`
+- `ForecastQueryService` and `ForecastAccuracyQueryService`
+- `ForecastAccuracyService`, `ForecastPersistenceService`, calendar features, strategies and model support
+- `SalesAnalyticsService` for sales reports
 - `ForecastingEngine`
-- `ForecastingEngineBasic`
+- `BasicForecastService`
 - `ForecastRunLedgerRepository`
 - forecast ORM tables such as forecasts, breakdowns, and accuracy records
 
@@ -36,7 +38,7 @@ The `forecast_state` response is important because it tells the UI whether forec
 
 ## Current Forecast State Contract
 
-`SalesForecastService` builds forecast state around these fields:
+`ForecastQueryService` builds forecast state around these fields:
 
 - `forecast_source`
 - `forecast_source_type`
@@ -68,9 +70,9 @@ Current logic checks:
 2. the forecast run ledger for that run date
 3. whether the forecast ledger finalized
 4. whether the ledger contains errors
-5. whether the forecast is from a prior day and should be marked stale
+5. whether the effective finalized run date is behind the restaurant's preferred last EOD run date
 
-In current code, `forecast_stale` is set when the effective finalized run date is older than today's cycle.
+A prior-day forecast is ready when it matches the restaurant's latest EOD cycle; an older finalized fallback is stale when the preferred cycle still needs to finalize.
 
 That means the present stale rule is date-based, not an hour-window threshold.
 
@@ -121,11 +123,11 @@ Role:
 - breakdown generation
 - ledger-aware pipeline behavior
 
-### ForecastingEngineBasic
+### BasicForecastService
 
 Role:
 
-- simpler forecasting path and fallback behavior
+- Basic entry point into the canonical pipeline; no independent training/feature implementation
 
 ## Forecast Ledger
 
@@ -187,3 +189,5 @@ It should retrieve and include:
 - whether the result was reused from a prior finalized EOD run
 
 It should also treat forecast answers, EOD answers, and purchasing answers as part of the same trust model rather than as unrelated surfaces.
+
+Implementation and removal evidence: [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md).

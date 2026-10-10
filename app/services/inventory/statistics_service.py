@@ -12,7 +12,7 @@ from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepositor
 from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
 from app.repositories.ingredients_repo import IngredientRepository
 from app.services.reorder.lot_projection import ReorderLotProjectionHelper
-from app.services.forecasting_engine import ForecastingEngine
+from app.services.sales.material_usage_service import SalesMaterialUsageService
 from app.services.utils.unit_conversion import convert_unit
 from app.services.inventory.consumption_service import remaining_quantity
 from app.core.logging import logger
@@ -27,7 +27,7 @@ class InventoryStatsService:
 
     def __init__(self, db: AsyncSession, restaurant_id: int, subscription_tier: str = None):
         """
-        Initialize the InventoryStatsService with repositories and forecasting engine.
+        Initialize the InventoryStatsService with repositories and actual-sales material usage.
 
         Args:
             db (AsyncSession): The async database session.
@@ -41,7 +41,7 @@ class InventoryStatsService:
         self.inventory_usage_log_repo = InventoryUsageLogRepository(db, restaurant_id)
         self.ingredient_repo = IngredientRepository(db, restaurant_id)
         self.ingredient_supplier_repo = IngredientSupplierRepository(db, restaurant_id)
-        self.forecasting_engine = ForecastingEngine(db, restaurant_id)
+        self.sales_usage = SalesMaterialUsageService(db, restaurant_id)
         self.reorder_lot_projection = ReorderLotProjectionHelper()
         self._sales_derived_usage_cache: Dict[int, Dict[int, Dict[date, Decimal]]] = {}
 
@@ -147,9 +147,8 @@ class InventoryStatsService:
             )
             return cached_usage
 
-        self.forecasting_engine.forecast_origin = getattr(self, "as_of_date", None) or date.today()
-        usage_by_ingredient = await self.forecasting_engine.derive_ingredient_usage_from_sales(
-            days
+        usage_by_ingredient = await self.sales_usage.derive_ingredient_usage_from_sales(
+            days, as_of_date=cache_key[1]
         )
         self._sales_derived_usage_cache[cache_key] = usage_by_ingredient
         logger.debug(

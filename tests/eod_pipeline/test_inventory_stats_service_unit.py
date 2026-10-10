@@ -45,7 +45,7 @@ class TestInventoryStatsServiceUnit:
         service.inventory_usage_log_repo.get_daily_usage = AsyncMock(return_value=[])
         
         # Mock forecasting engine fallback
-        service.forecasting_engine.derive_ingredient_usage_from_sales = AsyncMock(
+        service.sales_usage.derive_ingredient_usage_from_sales = AsyncMock(
             return_value={
                 1001: {
                     date.today() - timedelta(days=i): Decimal("3.00")
@@ -57,7 +57,7 @@ class TestInventoryStatsServiceUnit:
         result = await service.get_average_daily_usage(ingredient_id=1001, days=30)
         
         assert result == Decimal("3.00")
-        service.forecasting_engine.derive_ingredient_usage_from_sales.assert_called_once_with(30)
+        service.sales_usage.derive_ingredient_usage_from_sales.assert_called_once_with(30, as_of_date=date.today())
 
     @pytest.mark.asyncio
     async def test_get_average_daily_usage_no_data(
@@ -67,7 +67,7 @@ class TestInventoryStatsServiceUnit:
         service = InventoryStatsService(mock_db_session, restaurant_id, "master")
         
         service.inventory_usage_log_repo.get_daily_usage = AsyncMock(return_value=[])
-        service.forecasting_engine.derive_ingredient_usage_from_sales = AsyncMock(
+        service.sales_usage.derive_ingredient_usage_from_sales = AsyncMock(
             return_value={}
         )
         
@@ -118,7 +118,7 @@ class TestInventoryStatsServiceUnit:
         service.inventory_usage_log_repo.get_daily_usage = AsyncMock(
             return_value=[(date.today(), Decimal("2.00"))]
         )
-        service.forecasting_engine.derive_ingredient_usage_from_sales = AsyncMock(
+        service.sales_usage.derive_ingredient_usage_from_sales = AsyncMock(
             return_value={}
         )
         

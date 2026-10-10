@@ -1,3 +1,7 @@
+from app.services.forecasting.persistence_service import ForecastPersistenceService
+from app.services.forecasting.metrics import derive_confidence_score
+from app.services.catalog.material_demand_service import MaterialDemandService
+from app.services.sales.material_usage_service import SalesMaterialUsageService
 """
 Unit tests for ForecastingEngine.
 
@@ -8,21 +12,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.services.forecasting_engine import ForecastingEngine, convert_forecast_dict_to_list
+from app.services.forecasting.pipeline import ForecastingEngine, convert_forecast_dict_to_list
 
 
 class TestForecastingEngineUnit:
     """Unit tests for individual ForecastingEngine methods."""
 
-    @pytest.mark.asyncio
-    async def test_initialize_noop(
-        self, mock_db_session, restaurant_id
-    ):
-        """Test initialize is a no-op for advanced pipeline."""
-        engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
-        
-        # Should not raise
-        await engine.initialize()
 
     @pytest.mark.asyncio
     async def test_raise_alert(
@@ -58,7 +53,7 @@ class TestForecastingEngineUnit:
             "r2": 0.80,    # R2 0.80 -> confidence 0.80
         }
         
-        result = engine._derive_confidence_score(metrics)
+        result = derive_confidence_score(metrics)
         
         # Average of (1 - 0.15/100) and 0.80 ≈ 0.90
         assert result is not None
@@ -71,7 +66,7 @@ class TestForecastingEngineUnit:
         """Test confidence score returns None when no metrics available."""
         engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
         
-        result = engine._derive_confidence_score(None)
+        result = derive_confidence_score(None)
         
         assert result is None
 
@@ -82,7 +77,7 @@ class TestForecastingEngineUnit:
         """Test confidence score returns None for empty metrics."""
         engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
         
-        result = engine._derive_confidence_score({})
+        result = derive_confidence_score({})
         
         assert result is None
 
@@ -93,7 +88,7 @@ class TestForecastingEngineUnit:
         """Test retrain decision when no model exists."""
         engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
         
-        with patch('app.services.forecasting_engine.load_model', return_value=None):
+        with patch('app.services.forecasting.pipeline.load_model', return_value=None):
             with patch('h2o.init'):
                 with patch('h2o.connection', return_value=True):
                     result = await engine.should_retrain_model(
@@ -110,12 +105,12 @@ class TestForecastingEngineUnit:
     ):
         """Test retrain decision when accuracy is poor."""
         engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
-        engine._compute_forecast_accuracy_metrics = AsyncMock(return_value={
+        engine.accuracy.compute_metrics = AsyncMock(return_value={
             "mape": 0.30,  # Above threshold of 0.20
             "r2": 0.50,    # Below threshold of 0.70
         })
         
-        with patch('app.services.forecasting_engine.load_model', return_value=MagicMock()):
+        with patch('app.services.forecasting.pipeline.load_model', return_value=MagicMock()):
             with patch('h2o.init'):
                 with patch('h2o.connection', return_value=True):
                     result = await engine.should_retrain_model(
@@ -132,12 +127,12 @@ class TestForecastingEngineUnit:
     ):
         """Test no retrain when accuracy is acceptable."""
         engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
-        engine._compute_forecast_accuracy_metrics = AsyncMock(return_value={
+        engine.accuracy.compute_metrics = AsyncMock(return_value={
             "mape": 0.10,  # Below threshold
             "r2": 0.85,    # Above threshold
         })
         
-        with patch('app.services.forecasting_engine.load_model', return_value=MagicMock()):
+        with patch('app.services.forecasting.pipeline.load_model', return_value=MagicMock()):
             with patch('h2o.init'):
                 with patch('h2o.connection', return_value=True):
                     result = await engine.should_retrain_model(
@@ -153,7 +148,7 @@ class TestForecastingEngineUnit:
         self, mock_db_session, restaurant_id
     ):
         """Test batch recipe breakdown from menu item forecasts."""
-        engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
+        engine = MaterialDemandService(mock_db_session, restaurant_id, "master")
         
         # Mock recipe data
         engine.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
@@ -186,7 +181,7 @@ class TestForecastingEngineUnit:
         self, mock_db_session, restaurant_id
     ):
         """Test ingredient breakdown from menu item and batch forecasts."""
-        engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
+        engine = MaterialDemandService(mock_db_session, restaurant_id, "master")
         
         # Mock menu item recipe ingredients
         engine.menu_item_recipe_repo.get_recipe_ids_for_menu_item = AsyncMock(return_value=[301])
@@ -252,84 +247,27 @@ class TestForecastingEngineUnit:
         self, mock_db_session, restaurant_id, sample_sales_data
     ):
         """Test ingredient usage derivation from sales data."""
-        engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
+        engine = SalesMaterialUsageService(mock_db_session, restaurant_id, "master")
         
         engine.sales_repo.get_sales_between_dates = AsyncMock(return_value=sample_sales_data)
-        engine.menu_item_recipe_repo.get_recipe_ids_for_menu_item = AsyncMock(return_value=[301])
-        engine.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
+        engine.material_demand.menu_item_recipe_repo.get_recipe_ids_for_menu_item = AsyncMock(return_value=[301])
+        engine.material_demand.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
             MagicMock(ingredient_type="ingredient", reference_id=1001, quantity_used=Decimal("0.25"))
         ])
-        engine.batch_recipe_repo.get_by_id = AsyncMock(return_value=MagicMock(
+        engine.material_demand.batch_recipe_repo.get_by_id = AsyncMock(return_value=MagicMock(
             yield_quantity=Decimal("1.00"),
             yield_unit="count"
         ))
-        engine.batch_recipe_ingredients_repo.get_by_batch_recipe_id = AsyncMock(return_value=[])
-        engine.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(unit="lb"))
-        engine.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[MagicMock(recipe_id=301)])
+        engine.material_demand.batch_recipe_ingredients_repo.get_by_batch_recipe_id = AsyncMock(return_value=[])
+        engine.material_demand.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(unit="lb"))
+        engine.material_demand.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[MagicMock(recipe_id=301)])
         
         result = await engine.derive_ingredient_usage_from_sales(days=30)
         
         assert isinstance(result, dict)
         assert 1001 in result
 
-    @pytest.mark.asyncio
-    async def test_generate_batch_prep_suggestions(
-        self, mock_db_session, restaurant_id
-    ):
-        """Test batch prep suggestions generation."""
-        engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
-        
-        # Setup latest forecasts
-        engine.latest_menu_item_forecasts = {
-            101: {
-                "daily_breakdown": [
-                    (date.today() + timedelta(days=i), 10.0)
-                    for i in range(7)
-                ]
-            }
-        }
-        
-        engine.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
-            MagicMock(recipe_id=301)
-        ])
-        engine.batch_recipe_repo.get_by_id = AsyncMock(
-            return_value=MagicMock(yield_unit="count")
-        )
-        engine.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
-            MagicMock(ingredient_type="batch", reference_id=5001, quantity_used=Decimal("2.00"))
-        ])
-        
-        result = await engine.generate_batch_prep_suggestions(horizon_days=7)
-        
-        assert len(result) == 7
-        assert all(item["batch_recipe_id"] == 5001 for item in result)
 
-    @pytest.mark.asyncio
-    async def test_generate_batch_prep_suggestions_no_batches(
-        self, mock_db_session, restaurant_id
-    ):
-        """Test batch prep suggestions when no batches needed."""
-        engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
-        
-        engine.latest_menu_item_forecasts = {
-            101: {
-                "daily_breakdown": [
-                    (date.today() + timedelta(days=i), 10.0)
-                    for i in range(7)
-                ]
-            }
-        }
-        
-        engine.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
-            MagicMock(recipe_id=301)
-        ])
-        engine.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
-            MagicMock(ingredient_type="ingredient", reference_id=1001, quantity_used=Decimal("0.25"))
-        ])
-        
-        result = await engine.generate_batch_prep_suggestions(horizon_days=7)
-        
-        assert len(result) == 0
 
 
 class TestConvertForecastDictToList:

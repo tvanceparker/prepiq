@@ -1,4 +1,4 @@
-from app.services.utils.forecast_snapshot import restore
+from app.services.forecasting.snapshot import restore
 from app.services.reorder.pack_contract import pack_order
 
 from typing import Any, Dict, List, Optional, Union
@@ -17,7 +17,7 @@ from app.services.purchasing.notes import (
     build_purchase_order_explanation_item,
     build_purchase_order_review_context,
 )
-from app.services.utils.forecast_contract import build_forecast_contract
+from app.services.forecasting.contract import build_forecast_contract
 
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.purchasing.serialization import UNSPECIFIED_SUPPLIER_NAME
@@ -50,7 +50,7 @@ class InventoryService:
         from decimal import Decimal
         from app.repositories.restaurants_repo import RestaurantRepository
         from app.services.reorder_forecast_engine import ReorderForecastEngine
-        from app.services.forecasting_engine import ForecastingEngine
+        from app.services.forecasting.pipeline import ForecastingEngine
         from app.core.logging import logger
 
         restaurant_repo = RestaurantRepository(self.db, self.restaurant_id)
@@ -130,7 +130,6 @@ class InventoryService:
                 self.db, self.restaurant_id, self.subscription_tier
             )
             try:
-                await forecasting_engine.initialize()
                 ingredient_forecast = await forecasting_engine.run_forecasting_pipeline(
                     horizon_days=horizon_days,
                     reorder_horizon_days=horizon_days,

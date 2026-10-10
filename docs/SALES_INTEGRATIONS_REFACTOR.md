@@ -22,7 +22,7 @@ Stage 4 of [the domain plan](BACKEND_DOMAIN_PLAN.md). Existing dashboard, sales/
 
 Actual-sales DTOs live in `sales_dto.py`. The old dashboard and sales/forecast DTO modules explicitly export supported aliases; there is one implementation of each model. JSON field names and response models remain stable. Sales PATCH fields now permit omissions, preserving stored values.
 
-The root `DashboardService` now reports; remaining SQL/read cleanup belongs to stage 8. The root `SalesForecastService` retains forecasts/accuracy and analytics awaiting stages 5 and 8. `SettingsService` retains account/restaurant operations. `AdminService` retains administration and EOD checks. `OrderService` retains dormant native order operations and realtime adapters; its shared order creation and sales recording call the sales owners. Their remaining consumers are explicit reasons to keep these files until the relevant extraction, not duplicate implementations.
+The root `DashboardService` now reports; remaining SQL/read cleanup belongs to stage 8. At stage 4, the root `SalesForecastService` retained forecasts/accuracy and analytics. Stage 5 subsequently removed that root file; forecasting and reporting owners now provide those reads. `SettingsService` retains account/restaurant operations. `AdminService` retains administration and EOD checks. `OrderService` retains dormant native order operations and realtime adapters; its shared order creation and sales recording call the sales owners. Their remaining consumers are explicit reasons to keep these files until the relevant extraction, not duplicate implementations.
 
 ## Transactions and invariants
 
@@ -52,4 +52,4 @@ Behavior tests use real SQLite repositories for import conflicts/rollback, tenan
 
 The full database-enabled backend suite passed: **567 passed, 10 skipped**. The sales and integrations packages reached **94% branch-inclusive coverage**. All 18 disposable-database concurrency/migration checks passed, including three new concurrent-sales/mapping cases. Local database validation uses MariaDB 12.2.2 with snapshot isolation disabled; CI's MySQL 8 job remains the production-dialect check. Historical skipped suites are not evidence of correctness and remain tracked work.
 
-The next stage is forecasting: extract query/scoring, feature/model/snapshot responsibilities around the canonical pipeline; remove redundant Basic implementations and decouple inventory statistics from training.
+Stage 5 subsequently implemented forecasting (see [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md)): query/scoring, feature/model/snapshot responsibilities are extracted around the canonical pipeline; redundant Basic implementations are removed and inventory statistics is decoupled from training.

@@ -305,7 +305,6 @@ def sample_eod_ledger(test_date):
 def mock_forecasting_engine():
     """Mock forecasting engine with common methods."""
     engine = AsyncMock()
-    engine.initialize = AsyncMock()
     engine.run_forecasting_pipeline = AsyncMock(return_value={
         1001: {
             "total_quantity": Decimal("30.00"),

@@ -1,6 +1,5 @@
 from typing import Any, Dict, Literal, Optional
 
-
 ForecastSource = Literal["cached", "fresh"]
 ForecastSourceType = Literal["eod", "on_demand"]
 ForecastStatus = Literal["ready", "stale", "degraded", "failed"]

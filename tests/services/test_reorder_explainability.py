@@ -735,7 +735,7 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
     service.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.forecasting_engine.ForecastingEngine"
+        "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.reorder_forecast_engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
@@ -746,7 +746,6 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
         forecasting_engine = MagicMock()
         forecasting_engine.latest_material_plan = {}
         forecasting_engine.latest_menu_item_forecasts = {}
-        forecasting_engine.initialize = AsyncMock()
         forecasting_engine.run_forecasting_pipeline = AsyncMock(
             return_value={
                 1001: {
@@ -864,7 +863,7 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
     service.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.forecasting_engine.ForecastingEngine"
+        "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.reorder_forecast_engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
@@ -875,7 +874,6 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
         forecasting_engine = MagicMock()
         forecasting_engine.latest_material_plan = {}
         forecasting_engine.latest_menu_item_forecasts = {}
-        forecasting_engine.initialize = AsyncMock()
         forecasting_engine.run_forecasting_pipeline = AsyncMock(
             return_value={
                 1001: {
@@ -948,7 +946,7 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
     }
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.forecasting_engine.ForecastingEngine"
+        "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.reorder_forecast_engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
@@ -959,7 +957,6 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
         forecasting_engine = MagicMock()
         forecasting_engine.latest_material_plan = {}
         forecasting_engine.latest_menu_item_forecasts = {}
-        forecasting_engine.initialize = AsyncMock()
         forecasting_engine.run_forecasting_pipeline = AsyncMock(
             return_value={
                 1001: {
@@ -1074,7 +1071,7 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
     )
 
     with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
-        "app.services.forecasting_engine.ForecastingEngine"
+        "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.reorder_forecast_engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
@@ -1085,7 +1082,6 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
         forecasting_engine = MagicMock()
         forecasting_engine.latest_material_plan = {}
         forecasting_engine.latest_menu_item_forecasts = {}
-        forecasting_engine.initialize = AsyncMock()
         forecasting_engine.run_forecasting_pipeline = AsyncMock(side_effect=RuntimeError("boom"))
         forecasting_engine_cls.return_value = forecasting_engine
 

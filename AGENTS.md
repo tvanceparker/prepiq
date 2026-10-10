@@ -99,7 +99,7 @@ prepiq/
 
 - External integrations (e.g., weather) live under `app/integrations/`.
 - Shared utilities (security helpers, conversions, metrics) live in `app/utils/`.
-- Machine learning/forecast logic is inside `app/services/forecasting_engine.py` and related repositories/services. `ForecastingEngine` uses the calendar_v1 feature schema, observable-outcome scoring and frozen forecast snapshots. Basic delegates to that canonical pipeline. Shared recipe expansion and `PrepPlanningService` produce date-aware net material demand; reorder projections use FEFO lots and confirmed inbound. See `notes/reorder-engine-guide.md` for quantity contracts and policy formulas.
+- Machine learning/forecast logic is inside `app/services/forecasting/pipeline.py` and related repositories/services. `ForecastingEngine` uses the calendar_v1 feature schema, observable-outcome scoring and frozen forecast snapshots. BasicForecastService delegates to that canonical pipeline. Feature/strategy calculations, training, scoring, persistence, snapshots and query operations have focused forecasting owners. Inventory statistics uses SalesMaterialUsageService and shared catalog material expansion without importing predictor setup. Shared recipe expansion and `PrepPlanningService` produce date-aware net material demand; reorder projections use FEFO lots and confirmed inbound. See `notes/reorder-engine-guide.md` for quantity contracts and policy formulas.
 
 ### 2.8 Testing & Scripts
 
@@ -278,7 +278,7 @@ mobile/src/
 | FastAPI entry      | `main.py`                                     | Registers middleware, routers, scheduler                          |
 | Auth middleware    | `app/core/middleware.py`                      | Extracts JWT, populates `request.state`                           |
 | Services & repos   | `app/services/`, `app/repositories/`          | Always inject via `build_service`; enforce `restaurant_id` scope  |
-| Forecasting engine | `app/services/forecasting_engine.py`          | Calendar features, frozen run snapshots, observable-outcome accuracy                     |
+| Forecasting engine | `app/services/forecasting/pipeline.py`          | Calendar features, frozen run snapshots, observable-outcome accuracy                     |
 | EOD automation     | `app/utils/eod_runner.py`                     | Runs hourly via APScheduler                                       |
 | Web layout         | `frontend/src/components/Layout.jsx`          | Header/sidebar shell (planned TS refactor)                        |
 | Tier navigation    | `frontend/src/components/data/sidebarData.js` | Still contains older tier and surface assumptions; cleanup target |

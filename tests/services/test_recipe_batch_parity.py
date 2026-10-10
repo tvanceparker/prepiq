@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.forecasting_engine import ForecastingEngine
+from app.services.catalog.material_demand_service import MaterialDemandService
 from app.services.inventory.deduction_service import InventoryDeductionHelper
 
 
@@ -18,7 +18,7 @@ def _aggregate_quantities(rows, key_field):
 
 @pytest.mark.asyncio
 async def test_forecast_and_deduction_match_nested_recipe_graph(mock_db):
-    engine = ForecastingEngine(mock_db, 1, "full")
+    engine = MaterialDemandService(mock_db, 1, "full")
     helper = InventoryDeductionHelper(mock_db, 1, "full", employee_id=7)
 
     async def get_recipe_components(recipe_id):
@@ -119,7 +119,7 @@ async def test_forecast_and_deduction_match_nested_recipe_graph(mock_db):
 
 @pytest.mark.asyncio
 async def test_generate_ingredient_breakdown_expands_nested_batch_components(mock_db):
-    engine = ForecastingEngine(mock_db, 1, "full")
+    engine = MaterialDemandService(mock_db, 1, "full")
 
     async def get_recipe_components(recipe_id):
         if recipe_id == 10:

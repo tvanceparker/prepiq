@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.services.eod_service import EODService
-from app.services.forecasting_engine import ForecastingEngine
+from app.services.forecasting.pipeline import ForecastingEngine
 from app.services.reorder_forecast_engine import ReorderForecastEngine
 from app.services.inventory.statistics_service import InventoryStatsService
 
@@ -149,7 +149,6 @@ class TestEODPipelineIntegration:
         service.inventory_helper.is_real_time_enabled = AsyncMock(return_value=False)
         
         # Mock forecast engine
-        service.forecasting_engine.initialize = AsyncMock()
         service.forecasting_engine.run_forecasting_pipeline = AsyncMock(return_value={
             1001: {
                 "total_quantity": Decimal("30.00"),
@@ -168,7 +167,6 @@ class TestEODPipelineIntegration:
         )
         
         # Verify forecast engine was called correctly
-        service.forecasting_engine.initialize.assert_called_once()
         service.forecasting_engine.run_forecasting_pipeline.assert_called_once()
         assert 1001 in result
         assert result[1001]["unit"] == "lb"
@@ -504,7 +502,6 @@ class TestEODPipelineDataFlow:
         service.reorder_engine.stats_service = mock_inventory_stats
         
         # Step 1: Generate forecast
-        service.forecasting_engine.initialize = AsyncMock()
         service.forecasting_engine.run_forecasting_pipeline = AsyncMock(return_value={
             1001: {
                 "total_quantity": Decimal("30.00"),

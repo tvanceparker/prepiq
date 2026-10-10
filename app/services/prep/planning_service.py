@@ -182,7 +182,7 @@ class PrepPlanningService:
 
     async def get_prep_recommendations(self):
         from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-        from app.services.utils.forecast_snapshot import restore
+        from app.services.forecasting.snapshot import restore
         ledger = await ForecastRunLedgerRepository(self.db, self.restaurant_id).get_latest_finalized()
         snapshot = getattr(ledger, "result_snapshot", None)
         if not isinstance(snapshot, dict):

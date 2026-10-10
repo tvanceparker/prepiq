@@ -1,4 +1,4 @@
-from app.services.utils.forecast_snapshot import restore, decode
+from app.services.forecasting.snapshot import restore, decode
 from app.services.reorder.pack_contract import pack_order
 from app.utils.job_lock import serialized_job
 # app/services/eod_service.py
@@ -27,10 +27,10 @@ from app.repositories.eod_purchase_order_suggestion_repo import (
 from app.repositories.ingredients_repo import IngredientRepository
 from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
 from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-from app.services.forecasting_engine import ForecastingEngine, convert_forecast_dict_to_list
+from app.services.forecasting.pipeline import ForecastingEngine, convert_forecast_dict_to_list
 from app.services.inventory.statistics_service import InventoryStatsService
 from app.services.reorder_forecast_engine import ReorderForecastEngine
-from app.services.forecasting_engine_basic import ForecastingEngineBasic
+from app.services.forecasting.basic_service import BasicForecastService
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.utils.unit_conversion import convert_unit, normalize_unit
 from app.services.inventory.deduction_service import InventoryDeductionHelper
@@ -38,7 +38,7 @@ from app.services.purchasing.notes import (
     build_purchase_order_explanation_item,
     build_purchase_order_review_context,
 )
-from app.services.utils.forecast_contract import build_forecast_contract
+from app.services.forecasting.contract import build_forecast_contract
 from app.services.utils.subscription_tiers import (
     is_full_service_tier,
     normalize_subscription_tier,
@@ -617,8 +617,8 @@ class EODService:
         self.reorder_engine.stats_service.observations = self.forecasting_engine.observations
         # Record accuracy (daily + rolling) using forecasting engine advanced methods
         try:
-            await self.forecasting_engine.evaluate_and_record_daily_forecast_accuracy(run_date)
-            await self.forecasting_engine.evaluate_and_record_accuracy(run_date)
+            await self.forecasting_engine.accuracy.evaluate_and_record_daily_forecast_accuracy(run_date)
+            await self.forecasting_engine.accuracy.evaluate_and_record_accuracy(run_date)
         except Exception as e:
             logger.warning('[EOD] Forecast accuracy evaluation failed date=%s error=%s', run_date, e)
         await self.ledger_repo.mark_stage_complete(ledger, 'forecast_completed', int((datetime.utcnow()-t0).total_seconds()*1000))
@@ -880,7 +880,6 @@ class EODService:
 
         # We want to get the restaurant settings from the database which will have their preferred forecasting length needs to be implemented in settings and database too
 
-        await self.forecasting_engine.initialize()
         ingredient_forecast = await self.forecasting_engine.run_forecasting_pipeline(
             forecast_date=forecast_date,
             horizon_days=forecast_horizon_days,
@@ -1202,7 +1201,7 @@ class EODService:
             if normalized_tier == 'basic':
                 logger.info('[EOD] Basic tier run - minimal processing')
                 try:
-                    self.basic_forecasting_engine = ForecastingEngineBasic(self.db, self.restaurant_id)
+                    self.basic_forecasting_engine = BasicForecastService(self.db, self.restaurant_id)
                     basic_forecast = await self.basic_forecasting_engine.run(date)
                     forecast_count = len(basic_forecast or {})
                     await self.ledger_repo.mark_stage_complete(ledger, "forecast_completed", 0)

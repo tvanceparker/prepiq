@@ -4,13 +4,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.forecasting_engine import ForecastingEngine
+from app.services.catalog.material_demand_service import MaterialDemandService
 from app.services.inventory.deduction_service import InventoryDeductionHelper
 
 
 @pytest.mark.asyncio
 async def test_forecasting_engine_expands_nested_recipe_batch_requirements(mock_db):
-    engine = ForecastingEngine(mock_db, 1, "full")
+    engine = MaterialDemandService(mock_db, 1, "full")
     engine.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[MagicMock(recipe_id=10)])
     engine.batch_recipe_repo.get_by_id = AsyncMock(
         return_value=MagicMock(yield_unit="count")

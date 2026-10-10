@@ -1,4 +1,4 @@
-from app.services.utils.forecast_snapshot import encode
+from app.services.forecasting.snapshot import encode
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, List

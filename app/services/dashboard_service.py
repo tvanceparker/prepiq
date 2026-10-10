@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy import and_
-from app.services.utils.metrics import mape
+from app.services.forecasting.metrics import mape
 from decimal import Decimal
 from app.repositories.sales_repo import SalesRepository
 from app.repositories.menu_items_repo import MenuItemRepository

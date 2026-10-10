@@ -94,7 +94,6 @@ class TestEODPipelineE2E:
         service.inventory_helper.deduct_usage_summary = AsyncMock(side_effect=fake_deduct)
         
         # ===== Stage 3: Forecasting =====
-        service.forecasting_engine.initialize = AsyncMock()
         service.forecasting_engine.run_forecasting_pipeline = AsyncMock(return_value={
             1001: {
                 "total_quantity": Decimal("45.00"),
@@ -115,8 +114,8 @@ class TestEODPipelineE2E:
         })
         
         # Mock accuracy evaluation (called by _stage_forecast)
-        service.forecasting_engine.evaluate_and_record_daily_forecast_accuracy = AsyncMock()
-        service.forecasting_engine.evaluate_and_record_accuracy = AsyncMock()
+        service.forecasting_engine.accuracy.evaluate_and_record_daily_forecast_accuracy = AsyncMock()
+        service.forecasting_engine.accuracy.evaluate_and_record_accuracy = AsyncMock()
         
         # ===== Stage 4: ABC Classification =====
         service.reorder_engine.classify_all_ingredients = AsyncMock()
@@ -243,10 +242,9 @@ class TestEODPipelineE2E:
         service.sales_repo.get_by_date = AsyncMock(return_value=[])
         
         # Mock forecasting to return empty
-        service.forecasting_engine.initialize = AsyncMock()
         service.forecasting_engine.run_forecasting_pipeline = AsyncMock(return_value={})
-        service.forecasting_engine.evaluate_and_record_daily_forecast_accuracy = AsyncMock()
-        service.forecasting_engine.evaluate_and_record_accuracy = AsyncMock()
+        service.forecasting_engine.accuracy.evaluate_and_record_daily_forecast_accuracy = AsyncMock()
+        service.forecasting_engine.accuracy.evaluate_and_record_accuracy = AsyncMock()
         
         service.reorder_engine.classify_all_ingredients = AsyncMock()
         
@@ -429,10 +427,9 @@ class TestEODPipelineE2E:
         service.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[])
         service.deduct_ingredients_from_inventory = AsyncMock()
         
-        service.forecasting_engine.initialize = AsyncMock()
         service.forecasting_engine.run_forecasting_pipeline = AsyncMock(return_value={})
-        service.forecasting_engine.evaluate_and_record_daily_forecast_accuracy = AsyncMock()
-        service.forecasting_engine.evaluate_and_record_accuracy = AsyncMock()
+        service.forecasting_engine.accuracy.evaluate_and_record_daily_forecast_accuracy = AsyncMock()
+        service.forecasting_engine.accuracy.evaluate_and_record_accuracy = AsyncMock()
         
         service.reorder_engine.classify_all_ingredients = AsyncMock()
         
@@ -474,7 +471,7 @@ class TestEODPipelineBasicTier:
         service.ledger_repo.finalize = AsyncMock()
         
         # Mock basic forecasting engine
-        with patch('app.services.eod_service.ForecastingEngineBasic') as MockBasicEngine:
+        with patch('app.services.eod_service.BasicForecastService') as MockBasicEngine:
             mock_basic = AsyncMock()
             MockBasicEngine.return_value = mock_basic
             

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, date
 from decimal import Decimal
 from collections import namedtuple
 
-from app.services.sales_forecast_service import SalesForecastService
+from app.services.reporting.sales_analytics_service import SalesAnalyticsService
 
 MenuItem = namedtuple("MenuItem", ["menu_item_id", "name", "price", "category", "is_active"])
 
@@ -20,7 +20,7 @@ class TestSalesPatternsService:
     @pytest.fixture
     def service(self, mock_repos):
         sale_repo, menu_repo = mock_repos
-        service = SalesForecastService(db=None, restaurant_id=1, subscription_tier="pro", employee_id=1)
+        service = SalesAnalyticsService(db=None, restaurant_id=1, subscription_tier="pro", employee_id=1)
         service.sale_repo = sale_repo
         service.menu_repo = menu_repo
         return service

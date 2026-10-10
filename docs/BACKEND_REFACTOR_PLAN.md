@@ -418,8 +418,8 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/auth_service.py](../app/services/auth_service.py) | 156 | Retain supported authentication/device operations; narrow shared context/logging. |
 | [app/services/dashboard_service.py](../app/services/dashboard_service.py) | 1192 | Retain overview aggregation; move imports to sales and menu writes to catalog. |
 | [app/services/eod_service.py](../app/services/eod_service.py) | 1320 | Extract summaries/stages; retain orchestration, durable progress and retry boundaries. |
-| [app/services/forecasting_engine.py](../app/services/forecasting_engine.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
-| [app/services/forecasting_engine_basic.py](../app/services/forecasting_engine_basic.py) | 839 | Reduce to supported adapter after migrating direct method callers/tests. |
+| [app/services/forecasting_engine.py](../app/services/forecasting/pipeline.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
+| [app/services/forecasting_engine_basic.py](../app/services/forecasting/basic_service.py) | 839 | Reduce to supported adapter after migrating direct method callers/tests. |
 | [app/services/helpers/__init__.py](../app/services/helpers/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
 | [app/services/helpers/pos_integration_service.py](../app/services/integrations/sync_service.py) | 714 | Move to POS services; separate connection, mapping and sync orchestration. |
 | [app/services/helpers/pos_menu_matcher.py](../app/services/integrations/menu_matcher.py) | 232 | Move to POS services; retain matching behavior. |
@@ -439,18 +439,18 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/reorder/policy_bootstrap.py](../app/services/reorder/policy_bootstrap.py) | 323 | Move to replenishment; retain inference/manual override semantics. |
 | [app/services/reorder/policy_math.py](../app/services/reorder/policy_math.py) | 512 | Move to replenishment; retain formulas, use explicit typed context. |
 | [app/services/reorder_forecast_engine.py](../app/services/reorder_forecast_engine.py) | 1443 | Retain rules; move to replenishment and narrow collaborator dependencies. |
-| [app/services/sales_forecast_service.py](../app/services/sales_forecast_service.py) | 1077 | Split sales queries/mutations, forecast views and costing responsibility. |
+| [app/services/sales_forecast_service.py](../app/services/forecasting/query_service.py) | 1077 | Split sales queries/mutations, forecast views and costing responsibility. |
 | [app/services/settings_service.py](../app/services/settings_service.py) | 239 | Retain focused settings/account operations; share activity recording. |
 | [app/services/team_service.py](../app/services/team_service.py) | 413 | Dormant HTTP consumer; remove dependency wiring, then assess shared employee operations. |
 | [app/services/utils/convert.py](../app/services/utils/convert.py) | 5 | Retain/review ORM serialization usages; prefer explicit response contracts as touched. |
 | [app/services/utils/demand_observations.py](../app/services/sales/observations.py) | 48 | Move to sales observation owner used by forecasts and statistics. |
-| [app/services/utils/forecast_contract.py](../app/services/utils/forecast_contract.py) | 89 | Move to forecasting contract owner; retain public state fields. |
-| [app/services/utils/forecast_snapshot.py](../app/services/utils/forecast_snapshot.py) | 37 | Move to forecasting snapshots; preserve versioned quantities/dates. |
+| [app/services/utils/forecast_contract.py](../app/services/forecasting/contract.py) | 89 | Move to forecasting contract owner; retain public state fields. |
+| [app/services/utils/forecast_snapshot.py](../app/services/forecasting/snapshot.py) | 37 | Move to forecasting snapshots; preserve versioned quantities/dates. |
 | [app/services/utils/graph_validation.py](../app/services/catalog/graph_validation.py) | 46 | Move to catalog definition validation; preserve supported graph rules. |
 | [app/services/utils/inventory_consumption.py](../app/services/inventory/consumption_service.py) | 123 | Move canonical allocation to inventory; preserve caller-owned commits and locking. |
 | [app/services/utils/inventory_deduction_helper.py](../app/services/inventory/deduction_service.py) | 378 | Move to inventory consumption workflow; decouple alert recording and share coercion selectively. |
-| [app/services/utils/metrics.py](../app/services/utils/metrics.py) | 15 | Move to forecasting metrics; verify usages before removing legacy metrics. |
-| [app/services/utils/model_path.py](../app/services/utils/model_path.py) | 171 | Move to forecasting model storage; retain path/load behavior. |
+| [app/services/utils/metrics.py](../app/services/forecasting/metrics.py) | 15 | Move to forecasting metrics; verify usages before removing legacy metrics. |
+| [app/services/utils/model_path.py](../app/services/forecasting/model_store.py) | 171 | Move to forecasting model storage; retain path/load behavior. |
 | [app/services/utils/permissions.py](../app/services/utils/permissions.py) | 82 | Retain supported admin defaults; prune legacy tier names only with callers migrated. |
 | [app/services/utils/purchase_order_note_helper.py](../app/services/purchasing/notes.py) | 88 | Move to purchasing; preserve note envelope/review context. |
 | [app/services/utils/recipe_usage.py](../app/services/catalog/recipe_usage.py) | 66 | Move shared quantity expansion to catalog; preserve units and typed references. |

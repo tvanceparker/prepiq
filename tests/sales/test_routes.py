@@ -61,12 +61,13 @@ def test_existing_route_contracts_and_removed_writers():
     for module in [pos_mappings_routes]:
         assert "app.repositories" not in Path(module.__file__).read_text()
     from app.services.dashboard_service import DashboardService
-    from app.services.sales_forecast_service import SalesForecastService
+    from app.services.forecasting.query_service import ForecastQueryService
     from app.services.settings_service import SettingsService
     from app.services.admin_service import AdminService
 
     assert not hasattr(DashboardService, "upload_sales_data")
-    assert not hasattr(SalesForecastService, "create_sale")
+    assert not hasattr(ForecastQueryService, "create_sale")
+    assert not Path("app/services/sales_forecast_service.py").exists()
     assert not hasattr(SettingsService, "update_pos_mode_settings")
     assert not hasattr(AdminService, "check_sales_data_quality")
     for package in ["sales", "integrations"]:

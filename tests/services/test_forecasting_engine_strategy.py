@@ -1,13 +1,16 @@
+from app.services.forecasting.persistence_service import ForecastPersistenceService
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.forecasting_engine import ForecastingEngine
+from app.services.forecasting.pipeline import ForecastingEngine
 
 
-def build_sale(day_offset: int, quantity: float, menu_item_id: int = 101) -> SimpleNamespace:
+def build_sale(
+    day_offset: int, quantity: float, menu_item_id: int = 101
+) -> SimpleNamespace:
     return SimpleNamespace(
         menu_item_id=menu_item_id,
         sale_timestamp=datetime.combine(
@@ -72,18 +75,7 @@ async def test_select_forecast_strategy_uses_fallback_when_no_history_exists():
 async def test_generate_forecast_with_metadata_falls_back_from_gbm_to_baseline():
     service = ForecastingEngine(MagicMock(), restaurant_id=1)
     service._generate_primary_gbm_forecast = AsyncMock(return_value=[])
-    service._select_non_gbm_strategy = MagicMock(
-        return_value={
-            "model_type_used": "baseline",
-            "model_source": "gbm_error_fallback",
-            "selection_reason": "Primary GBM forecast failed.",
-        }
-    )
-    service._generate_baseline_forecast = AsyncMock(
-        return_value=[
-            {"forecast_date": date(2026, 4, 15), "predicted_quantity": 3.0}
-        ]
-    )
+    service.forecast_origin = date(2026, 4, 14)
 
     forecast_rows, strategy = await service.generate_forecast_with_metadata(
         menu_item_id=101,
@@ -104,16 +96,15 @@ async def test_generate_forecast_with_metadata_falls_back_from_gbm_to_baseline()
     )
 
     assert forecast_rows == [
-        {"forecast_date": date(2026, 4, 15), "predicted_quantity": 3.0}
+        {"forecast_date": date(2026, 4, 15), "predicted_quantity": 5.0}
     ]
     assert strategy["model_type_used"] == "baseline"
     assert strategy["model_source"] == "gbm_error_fallback"
-    service._generate_baseline_forecast.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_write_forecast_results_persists_strategy_metadata():
-    service = ForecastingEngine(MagicMock(), restaurant_id=1)
+    service = ForecastPersistenceService(MagicMock(), restaurant_id=1)
     service.forecast_repo = AsyncMock()
     service.forecast_breakdown_repo = AsyncMock()
     service.forecast_repo.get_by_period_and_menu_item = AsyncMock(return_value=None)

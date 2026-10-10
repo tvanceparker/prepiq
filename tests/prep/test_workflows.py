@@ -17,7 +17,7 @@ from app.services.prep.schedule_service import PrepScheduleService
 from app.services.prep.production_service import PrepProductionService
 from app.services.prep.planning_service import PrepPlanningService
 from app.services.inventory.production_service import InventoryProductionService
-from app.services.utils.forecast_snapshot import encode
+from app.services.forecasting.snapshot import encode
 
 pytestmark = pytest.mark.asyncio
 DAY = date(2026, 10, 5)

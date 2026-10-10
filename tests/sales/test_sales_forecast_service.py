@@ -4,16 +4,16 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock
 
-from app.services.sales_forecast_service import SalesForecastService
+from app.services.forecasting.query_service import ForecastQueryService
 
 @pytest.mark.asyncio
-class TestSalesForecastService:
+class TestForecastQueryService:
     @pytest.fixture
     def service(self):
         db = AsyncMock()
         restaurant_id = 123
         tier = "basic"
-        svc = SalesForecastService(db, restaurant_id, tier, employee_id=1)
+        svc = ForecastQueryService(db, restaurant_id, tier, employee_id=1)
 
         # Mock repositories as AsyncMock objects on the service instance
         svc.forecast_breakdown_repo = AsyncMock()

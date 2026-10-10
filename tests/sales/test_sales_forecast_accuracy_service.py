@@ -3,7 +3,7 @@ import asyncio
 from datetime import date
 from unittest.mock import AsyncMock, patch
 from collections import namedtuple
-from app.services.sales_forecast_service import SalesForecastService
+from app.services.forecasting.accuracy_query_service import ForecastAccuracyQueryService
 
 # Helper: Simple mock objects for repo rows
 ForecastRow = namedtuple("ForecastRow", "forecast_date menu_item_id forecasted_quantity")
@@ -18,7 +18,7 @@ AccuracyRow = namedtuple(
 async def test_get_daily_accuracy_chart_data():
     # Setup
     db = AsyncMock()
-    service = SalesForecastService(db, restaurant_id=1, subscription_tier="basic", employee_id=1)
+    service = ForecastAccuracyQueryService(db, restaurant_id=1, subscription_tier="basic", employee_id=1)
 
     # Mock repo return values
     mock_rows = [
@@ -44,7 +44,7 @@ async def test_get_daily_accuracy_chart_data():
 @pytest.mark.asyncio
 async def test_get_forecast_accuracy_table():
     db = AsyncMock()
-    service = SalesForecastService(db, restaurant_id=1, subscription_tier="basic", employee_id=1)
+    service = ForecastAccuracyQueryService(db, restaurant_id=1, subscription_tier="basic", employee_id=1)
 
     # Mock summary rows
     summary_rows = [
@@ -87,7 +87,7 @@ async def test_get_forecast_accuracy_table():
 @pytest.mark.asyncio
 async def test_compute_accuracy_from_raw_data():
     db = AsyncMock()
-    service = SalesForecastService(db, restaurant_id=1, subscription_tier="basic", employee_id=1)
+    service = ForecastAccuracyQueryService(db, restaurant_id=1, subscription_tier="basic", employee_id=1)
 
     # Mock forecasts (forecast_date, menu_item_id, forecasted_quantity)
     forecasts = [
@@ -130,4 +130,3 @@ async def test_compute_accuracy_from_raw_data():
     item_203 = next(r for r in results if r["menu_item_id"] == 203)
     assert item_203["forecasted"] == 0
     assert item_203["actual"] == 5
-

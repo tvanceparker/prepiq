@@ -28,9 +28,9 @@ async def service():
     service.inventory_repo = AsyncMock()
     service.ingredient_supplier_repo = AsyncMock()
     service.ingredient_repo = AsyncMock()
-    service.forecasting_engine = AsyncMock()
+    service.sales_usage = AsyncMock()
     service.as_of_date = date(2026, 10, 5)
-    service.forecasting_engine.derive_ingredient_usage_from_sales.return_value = {}
+    service.sales_usage.derive_ingredient_usage_from_sales.return_value = {}
 
     return service
 
@@ -50,7 +50,7 @@ async def test_get_average_daily_usage_with_sufficient_logs(service):
         sum(usage for _, usage in usage_data) / len(usage_data)
     ).quantize(Decimal("0.000001"))
     assert avg_usage == expected_avg
-    service.forecasting_engine.derive_ingredient_usage_from_sales.assert_not_called()
+    service.sales_usage.derive_ingredient_usage_from_sales.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -60,7 +60,7 @@ async def test_get_average_daily_usage_with_fallback(service):
     service.inventory_usage_log_repo.get_daily_usage.return_value = [(1, 10), (2, 20)]
 
     fallback_usage = {1: {service.as_of_date - timedelta(days=i): value for i, value in enumerate([5, 15, 25])}}
-    service.forecasting_engine.derive_ingredient_usage_from_sales.return_value = (
+    service.sales_usage.derive_ingredient_usage_from_sales.return_value = (
         fallback_usage
     )
 
@@ -77,7 +77,7 @@ async def test_get_average_daily_usage_no_data_returns_zero(service):
     ingredient_id = 1
     service.inventory_usage_log_repo.get_daily_usage.return_value = []
 
-    service.forecasting_engine.derive_ingredient_usage_from_sales.return_value = {}
+    service.sales_usage.derive_ingredient_usage_from_sales.return_value = {}
 
     avg_usage = await service.get_average_daily_usage(ingredient_id)
     assert avg_usage == Decimal("0")
@@ -97,7 +97,7 @@ async def test_get_std_dev_usage_with_sufficient_logs(service):
         Decimal("0.000001")
     )
     assert std_dev == expected_std_dev
-    service.forecasting_engine.derive_ingredient_usage_from_sales.assert_not_called()
+    service.sales_usage.derive_ingredient_usage_from_sales.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -108,7 +108,7 @@ async def test_get_std_dev_usage_with_fallback(service):
     ] * 10  # Less than 14 unique days
 
     fallback_usage = {1: {service.as_of_date - timedelta(days=i): value for i, value in enumerate([10, 20, 15, 25])}}
-    service.forecasting_engine.derive_ingredient_usage_from_sales.return_value = (
+    service.sales_usage.derive_ingredient_usage_from_sales.return_value = (
         fallback_usage
     )
 
@@ -128,7 +128,7 @@ async def test_get_std_dev_usage_less_than_two_points_returns_zero(service):
     # Return only one data point
     service.inventory_usage_log_repo.get_daily_usage.return_value = [(1, 10)]
 
-    service.forecasting_engine.derive_ingredient_usage_from_sales.return_value = {
+    service.sales_usage.derive_ingredient_usage_from_sales.return_value = {
         ingredient_id: {1: 10}
     }
 

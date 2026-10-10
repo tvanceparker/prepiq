@@ -1,3 +1,7 @@
+from app.services.forecasting.query_service import ForecastQueryService
+from app.services.forecasting.accuracy_query_service import ForecastAccuracyQueryService
+from app.services.reporting.sales_analytics_service import SalesAnalyticsService
+from app.api.dependencies import get_forecast_query_service, get_forecast_accuracy_query_service, get_sales_analytics_service
 from app.services.sales.query_service import SalesQueryService
 from app.services.sales.mutation_service import SalesMutationService
 from app.api.dependencies import get_sales_query_service, get_sales_mutation_service
@@ -31,8 +35,6 @@ from app.schemas.sales_forecast_dto import (
     TopBottomProItem,
     SalesDateRange,
 )
-from app.services.sales_forecast_service import SalesForecastService
-from app.api.dependencies import get_sales_forecast_service
 from app.services.utils.subscription_tiers import is_full_service_tier
 from app.utils.logger_helpers import log_route
 
@@ -45,7 +47,7 @@ router = APIRouter(prefix="/sales_forecast", tags=["Sales & Forecast"])
 async def get_forecast_table(
     start_date: date = Query(...),
     end_date: date = Query(...),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastQueryService = Depends(get_forecast_query_service),
 ):
     return await service.get_upcoming_forecast_table_basic(start_date, end_date)
 
@@ -56,7 +58,7 @@ async def get_forecast_totals(
     start_date: date = Query(...),
     end_date: date = Query(...),
     mode: str = Query("per_day", enum=["per_day", "total"]),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastQueryService = Depends(get_forecast_query_service),
 ):
     return await service.get_upcoming_forecast_totals_basic(start_date, end_date, mode)
 
@@ -67,7 +69,7 @@ async def get_top_items(
     start_date: date = Query(...),
     end_date: date = Query(...),
     limit: int = Query(5, ge=1),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastQueryService = Depends(get_forecast_query_service),
 ):
     return await service.get_top_forecasted_items_basic(start_date, end_date, limit)
 
@@ -75,7 +77,7 @@ async def get_top_items(
 @router.get("/forecast_state", response_model=ForecastStateDTO)
 @log_route("Get Forecast State")
 async def get_forecast_state(
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastQueryService = Depends(get_forecast_query_service),
 ):
     return await service.get_forecast_state()
 
@@ -86,7 +88,7 @@ async def sales_breakdown(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_sales_breakdown(start_date, end_date, by_revenue)
 
@@ -97,7 +99,7 @@ async def sales_over_time(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_sales_over_time(start_date, end_date, by_revenue)
 
@@ -110,7 +112,7 @@ async def top_bottom_items(
     by_revenue: bool = Query(False),
     top: bool = Query(True),
     count: int = Query(3, ge=1, le=10),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_top_bottom_items(start_date, end_date, by_revenue, top, count)
 
@@ -122,7 +124,7 @@ async def top_bottom_items(
 async def get_forecast_accuracy_chart(
     start_date: date = Query(...),
     end_date: date = Query(...),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastAccuracyQueryService = Depends(get_forecast_accuracy_query_service),
 ):
     return await service.get_daily_accuracy_chart_data(start_date, end_date)
 
@@ -132,7 +134,7 @@ async def get_forecast_accuracy_chart(
 async def get_forecast_accuracy_table(
     start_date: date = Query(...),
     end_date: date = Query(...),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastAccuracyQueryService = Depends(get_forecast_accuracy_query_service),
 ):
     return await service.get_forecast_accuracy_table(start_date, end_date)
 
@@ -141,7 +143,7 @@ async def get_forecast_accuracy_table(
 async def get_computed_forecast_accuracy(
     start_date: date = Query(...),
     end_date: date = Query(...),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: ForecastAccuracyQueryService = Depends(get_forecast_accuracy_query_service),
 ):
     return await service.compute_accuracy_from_raw_data(start_date, end_date)
 
@@ -152,7 +154,7 @@ async def sales_over_time_by_item(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_sales_over_time_by_item(start_date, end_date, by_revenue)
 
@@ -163,7 +165,7 @@ async def sales_heatmap_data(
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
     normalize: bool = Query(False),  # NEW
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_sales_heatmap_data(start_date, end_date, by_revenue, normalize)
 
@@ -175,7 +177,7 @@ async def weekday_avg(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_weekday_sales_avg(start_date, end_date,by_revenue)
 
@@ -185,7 +187,7 @@ async def channel_breakdown(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     return await service.get_sales_channel_breakdown(start_date, end_date,by_revenue)
 
@@ -275,7 +277,7 @@ async def sales_breakdown_pro(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     """
     Full tier sales breakdown including recipe costs, margins, and profitability metrics.
@@ -293,7 +295,7 @@ async def sales_over_time_pro(
     start_date: date = Query(...),
     end_date: date = Query(...),
     by_revenue: bool = Query(False),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     """
     Full tier sales over time with cost and profitability analysis.
@@ -313,7 +315,7 @@ async def top_bottom_items_pro(
     by_revenue: bool = Query(False),
     top: bool = Query(True),
     count: int = Query(10, ge=1, le=20),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesAnalyticsService = Depends(get_sales_analytics_service),
 ):
     """
     Full tier top/bottom performers with profitability analysis.
