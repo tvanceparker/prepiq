@@ -42,29 +42,24 @@ class SalesRepository(BaseRepository):
             )
         )
         return result.scalars().all()
-    
-    async def get_sales_between_dates(self, start_date: date, end_date: date) -> List[Sales]:
+
+    async def get_sales_between_dates(self, start_date: Optional[date], end_date: Optional[date]) -> List[Sales]:
         result = await self.db.execute(
             select(Sales).filter(
                 Sales.restaurant_id == self.restaurant_id,
-                func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp)) >= start_date,
-                func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp)) <= end_date,
+                (func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp)) >= start_date) if start_date else True,
+                (func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp)) <= end_date) if end_date else True,
             )
         )
         return result.scalars().all()
 
     async def get_sales_date_bounds(self) -> Tuple[Optional[date], Optional[date]]:
-        result = await self.db.execute(
-            select(
-                func.min(Sales.sale_timestamp),
-                func.max(Sales.sale_timestamp)
-            ).filter(Sales.restaurant_id == self.restaurant_id)
-        )
-        min_ts, max_ts = result.one()
-        min_date = min_ts.date() if min_ts else None
-        max_date = max_ts.date() if max_ts else None
-        return min_date, max_date
-    
+        business_day = func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp))
+        result = await self.db.execute(select(func.min(business_day), func.max(business_day))
+            .where(Sales.restaurant_id == self.restaurant_id))
+        bounds = result.one()
+        return tuple(date.fromisoformat(value) if isinstance(value, str) else value for value in bounds)
+
     async def get_sales_grouped_by_day(self, start_date: date, end_date: date):
         print('inside get sales grouped in sales repo')
 
@@ -88,17 +83,6 @@ class SalesRepository(BaseRepository):
         print(f'result: {result}')
         return result.all()
 
-    async def delete_sales_for_dates(self, dates: List[date]):
-        if not dates:
-            return
-
-        stmt = delete(Sales).where(
-            Sales.restaurant_id == self.restaurant_id,
-            func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp)).in_(dates)
-        )
-        await self.db.execute(stmt)
-        await self.db.commit()
-
     def _build_channel_conditions(self, channels: Sequence[Optional[str]]):
         conditions = []
         for ch in channels:
@@ -121,7 +105,7 @@ class SalesRepository(BaseRepository):
         self.db.add_all(sales)
         await self.db.flush()
         return sales
-        
+
     # In sales_repo.py
     async def sales_exist_for_dates(self, dates: List[date]) -> bool:
         if not dates:
@@ -179,7 +163,6 @@ class SalesRepository(BaseRepository):
         self,
         d: date,
         channels: Sequence[Optional[str]],
-        auto_commit: bool = True,
     ) -> int:
         if not channels:
             return 0
@@ -191,15 +174,13 @@ class SalesRepository(BaseRepository):
             or_(*conditions),
         )
         result = await self.db.execute(stmt)
-        if auto_commit:
-            await self.db.commit()
         return int(result.rowcount or 0)
 
     async def get_sales_by_date_range(self, start_date: date, end_date: date) -> List[Sales]:
         """Get all sales within a date range."""
         start_dt = datetime.combine(start_date, time.min)
         end_dt = datetime.combine(end_date, time.max)
-        
+
         result = await self.db.execute(
             select(Sales).filter(
                 Sales.restaurant_id == self.restaurant_id,
@@ -208,4 +189,20 @@ class SalesRepository(BaseRepository):
             )
             .order_by(asc(Sales.sale_timestamp))
         )
+        return result.scalars().all()
+
+    async def get_by_id_for_update(self, obj_id):
+        result = await self.db.execute(select(self.model).where(
+            self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id)
+            .with_for_update().execution_options(populate_existing=True))
+        return result.scalar_one_or_none()
+
+    async def get_sales_for_date_and_channels_for_update(self, day, channels):
+        if not channels:
+            return []
+        result = await self.db.execute(select(Sales).where(
+            Sales.restaurant_id == self.restaurant_id,
+            func.coalesce(Sales.business_date, func.date(Sales.sale_timestamp)) == day,
+            or_(*self._build_channel_conditions(channels)))
+            .with_for_update().execution_options(populate_existing=True))
         return result.scalars().all()

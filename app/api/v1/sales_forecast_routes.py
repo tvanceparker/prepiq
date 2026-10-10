@@ -1,3 +1,6 @@
+from app.services.sales.query_service import SalesQueryService
+from app.services.sales.mutation_service import SalesMutationService
+from app.api.dependencies import get_sales_query_service, get_sales_mutation_service
 from fastapi import APIRouter, Depends, Query, HTTPException
 from typing import List, Union, Optional
 from datetime import date
@@ -198,7 +201,7 @@ async def get_sales_explorer_table(
     end_date: date = Query(...),
     menu_item_ids: Optional[List[int]] = Query(None),
     sales_channels: Optional[List[str]] = Query(None),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesQueryService = Depends(get_sales_query_service),
 ):
     return await service.get_sales_data(
         start_date=start_date,
@@ -218,7 +221,7 @@ async def download_sales_explorer_excel(
     end_date: date = Query(...),
     menu_item_ids: Optional[List[int]] = Query(None),
     sales_channels: Optional[List[str]] = Query(None),
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesQueryService = Depends(get_sales_query_service),
 ):
     return await service.export_sales_excel(
         start_date=start_date,
@@ -230,7 +233,7 @@ async def download_sales_explorer_excel(
 @router.get("/date_range", response_model=SalesDateRange)
 @log_route("Get Sales Date Range")
 async def get_sales_date_range(
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesQueryService = Depends(get_sales_query_service),
 ):
     min_date, max_date = await service.get_sales_date_bounds()
     return {"min_date": min_date, "max_date": max_date}
@@ -239,7 +242,7 @@ async def get_sales_date_range(
 async def update_sale(
     sale_id: int,
     dto: SaleUpdateDTO,
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesMutationService = Depends(get_sales_mutation_service),
 ):
     updated_sale_orm = await service.update_sale(sale_id, dto)
     if not updated_sale_orm:
@@ -252,7 +255,7 @@ async def update_sale(
 @router.post("/sales", response_model=StandardResponse)
 async def create_sale(
     dto: SaleCreateDTO,
-    service: SalesForecastService = Depends(get_sales_forecast_service),
+    service: SalesMutationService = Depends(get_sales_mutation_service),
 ):
     try:
         sale_orm = await service.create_sale(dto)
@@ -280,7 +283,7 @@ async def sales_breakdown_pro(
     """
     if not is_full_service_tier(service.subscription_tier):
         raise HTTPException(status_code=403, detail="Full tier required")
-    
+
     return await service.get_sales_breakdown_pro(start_date, end_date, by_revenue)
 
 
@@ -298,7 +301,7 @@ async def sales_over_time_pro(
     """
     if not is_full_service_tier(service.subscription_tier):
         raise HTTPException(status_code=403, detail="Full tier required")
-    
+
     return await service.get_sales_over_time_pro(start_date, end_date, by_revenue)
 
 
@@ -318,5 +321,5 @@ async def top_bottom_items_pro(
     """
     if not is_full_service_tier(service.subscription_tier):
         raise HTTPException(status_code=403, detail="Full tier required")
-    
+
     return await service.get_top_bottom_items_pro(start_date, end_date, by_revenue, top, count)

@@ -1,3 +1,6 @@
+from app.services.sales.import_service import SalesImportService
+from app.services.sales.query_service import SalesQueryService
+from app.api.dependencies import get_sales_import_service, get_sales_query_service
 from app.services.catalog.menu_service import MenuService
 from app.services.catalog.menu_import_service import MenuImportService
 from app.api.dependencies import get_menu_service, get_menu_import_service
@@ -99,7 +102,7 @@ async def upload_menu_items_csv(
 async def upload_sales_data(
     file: UploadFile = File(...),
     overwrite: bool = Form(False),
-    dashboard_service: DashboardService = Depends(get_dashboard_service)):
+    dashboard_service: SalesImportService = Depends(get_sales_import_service)):
     """
     Upload sales data file (CSV or XLSX).
     If sales data exists for the dates and overwrite is False, raises 409 conflict.
@@ -117,7 +120,7 @@ async def upload_sales_data(
 @router.get("/sales-upload-template", summary="Download sales upload template XLSX")
 @log_route("Download sales upload template XLSX")
 async def download_sales_upload_template(
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: SalesImportService = Depends(get_sales_import_service),
     default_date: Optional[str] = Query(
         None, description="Default sale timestamp in ISO format (e.g. 2025-06-11T00:00:00)"
     ),
@@ -151,7 +154,7 @@ async def download_sales_upload_template(
 async def sales_exist(
     sale_date: str = Query(..., description="YYYY-MM-DD"),
     channels: Optional[List[str]] = Query(None, description="Filter by sales channels; include 'null' to check unspecified channel"),
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: SalesQueryService = Depends(get_sales_query_service),
 ):
     return await dashboard_service.check_sales_conflicts(sale_date, channels)
 
@@ -165,7 +168,7 @@ async def sales_exist(
 @log_route("Upload sales manual JSON")
 async def upload_sales_manual(
     payload: EodSalesEntriesIn,
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: SalesImportService = Depends(get_sales_import_service),
 ):
     """Accept manual EOD sales entries for a single sale_date (YYYY-MM-DD).
     When overwrite=true, existing records on that date are deleted only for channels present in the submitted entries.

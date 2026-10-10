@@ -34,6 +34,13 @@ from app.db.models.inventory_usage_log_orm import InventoryUsageLog
 from app.services.inventory.consumption_service import InventoryConsumption
 from app.services.inventory.adjustment_service import InventoryAdjustmentService
 from app.utils.job_lock import job_lock
+from app.db.models.menu_items_orm import MenuItem
+from app.db.models.orders_orm import Order
+from app.db.models.order_items_orm import OrderItem
+from app.db.models.order_item_modifiers_orm import OrderItemModifier
+from app.db.models.sales_orm import Sales
+from app.db.models.pos_item_mappings_orm import POSItemMapping
+from app.db.models.pos_merchant_mappings_orm import POSMerchantMapping
 
 pytestmark = pytest.mark.mysql
 
@@ -193,7 +200,8 @@ async def mysql_engine():
     # old ORM String-without-length declarations need an explicit MySQL length.
     for model in [Inventory, InventoryLot, InventoryUsageLog, Ingredient, IngredientSupplier,
                   PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule,
-                  Restaurant, Recipe, RecipeIngredient]:
+                  Restaurant, Recipe, RecipeIngredient, MenuItem, Order, OrderItem,
+                  OrderItemModifier, Sales, POSItemMapping, POSMerchantMapping]:
         table = model.__table__.to_metadata(metadata)
         for constraint in list(table.constraints):
             if isinstance(constraint, ForeignKeyConstraint):

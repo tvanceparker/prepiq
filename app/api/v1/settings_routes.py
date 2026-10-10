@@ -1,9 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from app.services.settings_service import SettingsService
-from app.services.helpers.pos_integration_service import POSIntegrationService
+from app.services.integrations.connection_service import POSConnectionService
+from app.services.integrations.sync_service import POSSyncService
+from app.api.dependencies import get_pos_connection_service, get_pos_sync_service
 from app.api.dependencies import get_settings_service, check_permissions, build_service
 from app.schemas.pos_dto import POSSyncSummaryOut
-from app.schemas.settings_dto import (RestaurantSettingsDTO, UpdateRestaurantSettingsDTO, 
+from app.schemas.settings_dto import (RestaurantSettingsDTO, UpdateRestaurantSettingsDTO,
                                       ChangePasswordDTO, ChangeEmailDTO, ChangePhoneDTO,
                                         PreferencesDTO, UpdatePreferencesDTO, AccountInfoDTO,
                                          )
@@ -95,7 +97,7 @@ async def get_pos_oauth_url(
     provider: str = Query(..., description="POS provider: square, toast, clover"),
     redirect_uri: str = Query(..., description="OAuth callback URL"),
     state: str = Query(..., description="CSRF state token"),
-    pos_service: POSIntegrationService = Depends(build_service(POSIntegrationService))
+    pos_service: POSConnectionService = Depends(get_pos_connection_service)
 ):
     """
     Generate OAuth authorization URL for POS provider connection.
@@ -114,7 +116,7 @@ async def pos_oauth_callback(
     provider: str = Query(..., description="POS provider"),
     code: str = Query(..., description="Authorization code from OAuth"),
     redirect_uri: str = Query(..., description="OAuth redirect URI"),
-    pos_service: POSIntegrationService = Depends(build_service(POSIntegrationService))
+    pos_service: POSConnectionService = Depends(get_pos_connection_service)
 ):
     """
     Complete OAuth flow after user grants access.
@@ -133,7 +135,7 @@ async def pos_oauth_callback(
 @router.post("/pos/disconnect")
 @log_route("Disconnect POS")
 async def disconnect_pos(
-    pos_service: POSIntegrationService = Depends(build_service(POSIntegrationService))
+    pos_service: POSConnectionService = Depends(get_pos_connection_service)
 ):
     """Disconnect current POS provider and revoke tokens."""
     result = await pos_service.disconnect_provider()
@@ -143,7 +145,7 @@ async def disconnect_pos(
 @router.get("/pos/sync-status")
 @log_route("Get POS Sync Status")
 async def get_pos_sync_status(
-    pos_service: POSIntegrationService = Depends(build_service(POSIntegrationService))
+    pos_service: POSConnectionService = Depends(get_pos_connection_service)
 ):
     """Get current POS integration status and last sync info."""
     status_info = await pos_service.get_sync_status()
@@ -154,14 +156,14 @@ async def get_pos_sync_status(
 @log_route("Trigger POS Sync")
 async def trigger_pos_sync(
     days_back: int = Query(7, description="Number of days to sync backwards"),
-    pos_service: POSIntegrationService = Depends(build_service(POSIntegrationService))
+    pos_service: POSSyncService = Depends(get_pos_sync_service)
 ):
     """Manually trigger order sync from POS provider."""
     from datetime import datetime, timedelta
-    
+
     end_date = datetime.utcnow()
     start_date = end_date - timedelta(days=days_back)
-    
+
     result = await pos_service.sync_orders(start_date, end_date)
     return result
 
@@ -169,7 +171,7 @@ async def trigger_pos_sync(
 @router.get("/pos/mode")
 @log_route("Get POS Mode Settings")
 async def get_pos_mode_settings(
-    settings_service: SettingsService = Depends(get_settings_service)
+    settings_service: POSConnectionService = Depends(get_pos_connection_service)
 ):
     """Get the current POS mode configuration for the restaurant."""
     return await settings_service.get_pos_mode_settings()
@@ -180,7 +182,7 @@ async def get_pos_mode_settings(
 async def update_pos_mode_settings(
     pos_mode: str = Query(..., description="POS mode: none or external"),
     pos_provider: str = Query(None, description="Provider for external mode: square, toast, clover"),
-    settings_service: SettingsService = Depends(get_settings_service)
+    settings_service: POSConnectionService = Depends(get_pos_connection_service)
 ):
     """
     Update restaurant POS mode configuration.

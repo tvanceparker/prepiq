@@ -83,6 +83,8 @@ prepiq/
 - **DTO Modules**: Pydantic models live in `app/schemas/<domain>_dto.py`. Keep the DTO module name aligned to the service (`inventory_service` ↔ `inventory_dto`), and export request/response classes that mirror the service methods (for example, `InventoryRequest`, `InventoryResponse`).
 - **Validation & Errors**: Services raise `HTTPException` for user-facing errors; repositories raise domain exceptions where appropriate.
 
+- **Sales and integrations**: `app/services/sales/` owns actual-sales imports, queries, edits, quality diagnostics, observations and canonical order ingestion. `app/services/integrations/` owns POS connection/mapping/sync/webhook workflows; transport remains in `app/integrations/`. Root dashboard/settings/admin/sales-forecast services have no extracted write implementations. Request boundaries commit; individual imports/orders use savepoints. See `docs/SALES_INTEGRATIONS_REFACTOR.md`.
+
 ### 2.5 Background Processing & Realtime
 
 - **End-of-Day Runner**: `app/utils/eod_runner.py` walks active restaurants, evaluates time zone & operating hours, and retries `EODService.finalize_end_of_day_summary()` by business date. A tenant planning lock serializes runs and committed movement identities prevent duplicate deductions; this is retry-safe orchestration, not an exactly-once delivery promise. Keeps `last_eod_run_date` in sync.

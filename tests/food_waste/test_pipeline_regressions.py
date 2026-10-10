@@ -437,7 +437,7 @@ async def test_accuracy_excludes_future_outcomes_missing_imports_and_late_issued
 
 
 def test_observation_contract_distinguishes_missing_closed_and_censored_days():
-    from app.services.utils.demand_observations import DemandObservations
+    from app.services.sales.observations import DemandObservations
     observations = DemandObservations({'sales_history_coverage': {'start_date': DAY.isoformat(), 'end_date': (DAY + timedelta(days=4)).isoformat()},
         'sales_observations': {(DAY + timedelta(days=1)).isoformat(): 'closed',
                                (DAY + timedelta(days=2)).isoformat(): 'missing',

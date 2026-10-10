@@ -22,7 +22,7 @@ class MenuItemRepository(BaseRepository):
             )
         )
         return result.scalars().all()
-    
+
     async def get_prices_by_ids(self, menu_item_ids: List[int]) -> Dict[int, float]:
         """
         Return a dict mapping menu_item_id to price for given ids.
@@ -45,8 +45,8 @@ class MenuItemRepository(BaseRepository):
                 MenuItem.restaurant_id == self.restaurant_id
             )
         )
-    
-    async def get_active_menu_items(self) -> List[MenuItem]:
+
+    async def get_active_menu_items(self, *, for_update=False) -> List[MenuItem]:
         """
         Return all active menu items for the restaurant.
         """
@@ -54,6 +54,8 @@ class MenuItemRepository(BaseRepository):
             MenuItem.restaurant_id == self.restaurant_id,
             MenuItem.is_active == 1
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().all()
 

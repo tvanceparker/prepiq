@@ -20,7 +20,7 @@ class RestaurantRepository(BaseRepository):
         result = await self.db.execute(stmt)
         tier = result.scalar_one_or_none()
         return normalize_subscription_tier(tier) or "basic"
-    
+
 
     async def get_settings(self):
         stmt = select(
@@ -39,13 +39,13 @@ class RestaurantRepository(BaseRepository):
 
         result = await self.db.execute(stmt)
         return result.mappings().first()
-    
+
     async def get_sales_channels(self):
         stmt = select(Restaurant.sales_channels).where(Restaurant.restaurant_id == self.restaurant_id)
         result = await self.db.execute(stmt)
         channels = result.scalar_one_or_none()
         return channels or ["in-house", "take-out"]
-    
+
     #---------For permission------------------
     async def update_permissions(self, restaurant_id: int, permissions: list):
         """Update permissions for the restaurant"""
@@ -65,3 +65,13 @@ class RestaurantRepository(BaseRepository):
         """Get all restaurants"""
         result = await self.db.execute(select(Restaurant))
         return result.scalars().all()
+
+    async def lock_tenant(self):
+        """Serialize tenant workflows until the caller commits or rolls back."""
+        result = await self.db.execute(select(self.model).where(
+            self.model.restaurant_id == self.restaurant_id).with_for_update()
+            .execution_options(populate_existing=True))
+        restaurant = result.scalar_one_or_none()
+        if restaurant is None:
+            raise ValueError("Restaurant not found")
+        return restaurant

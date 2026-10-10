@@ -8,25 +8,17 @@ from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
 from app.repositories.daily_forecast_accuracy_repo import (
     DailyForecastAccuracyRepository,
 )
-from app.repositories.activity_logs_repo import ActivityLogRepository
 from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
 from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.ingredients_repo import IngredientRepository
 from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.repositories.restaurants_repo import RestaurantRepository
 from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-from app.schemas.sales_forecast_dto import SaleUpdateDTO, SaleCreateDTO
 from typing import List, Dict, Optional, Literal, Any
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from decimal import Decimal
 from collections import defaultdict
-import asyncio
 from app.utils.logger_helpers import log_method
-from app.core.logging import logger 
 from app.services.utils.forecast_contract import build_forecast_contract
-import json
 
 
 class SalesForecastService:
@@ -43,15 +35,11 @@ class SalesForecastService:
         self.daily_forecast_accuracy_repo = DailyForecastAccuracyRepository(
             db, restaurant_id
         )
-        self.activity_log_repo = ActivityLogRepository(db,restaurant_id,employee_id)
-        
+
         # Full tier repositories
         self.menu_item_recipes_repo = MenuItemRecipeRepository(db, restaurant_id)
         self.recipe_ingredients_repo = RecipeIngredientRepository(db, restaurant_id)
-        self.ingredients_repo = IngredientRepository(db, restaurant_id)
         self.ingredient_supplier_repo = IngredientSupplierRepository(db, restaurant_id)
-        self.purchase_orders_repo = PurchaseOrderRepository(db, restaurant_id)
-        self.purchase_order_items_repo = PurchaseOrderItemRepository(db, restaurant_id)
         self.restaurant_repo = RestaurantRepository(db, restaurant_id)
         self.forecast_run_ledger_repo = ForecastRunLedgerRepository(db, restaurant_id)
 
@@ -207,31 +195,6 @@ class SalesForecastService:
             **metadata,
         )
 
-    async def log_activity(self, action: str, details: Any = None):
-        """
-        Create an activity log entry safely.
-        Converts details to JSON string if possible, else uses str().
-        Adds timestamp to the log.
-        """
-        try:
-            if details is None:
-                details_str = ""
-            else:
-                try:
-                    details_str = json.dumps(details, default=lambda o: o.__dict__, indent=2)
-                except (TypeError, ValueError):
-                    details_str = str(details)
-
-            log_entry = {
-                "action": action,
-                "details": details_str,
-                "created_at": datetime.utcnow().isoformat() + "Z"
-            }
-
-            await self.activity_log_repo.create(log_entry)
-            logger.info(f"Activity logged: {action}")
-        except Exception as e:
-            logger.error(f"Failed to log activity '{action}': {e}", exc_info=True)
 
 
     #BASIC UPCOMING FORECAST
@@ -317,13 +280,13 @@ class SalesForecastService:
                 })
 
         return results
-    
-    
+
+
     #BASIC MENU MIX
     @log_method("Get Sales Breakdown(Basic)")
     async def get_sales_breakdown(self, start_date: date, end_date: date, by_revenue=False):
         sales = await self.sale_repo.get_sales_between_dates(start_date, end_date)
-        
+
         menu_item_ids = list({s.menu_item_id for s in sales})
         menu_items = await self.menu_repo.get_by_ids(menu_item_ids)
         menu_lookup = {item.menu_item_id: item for item in menu_items if getattr(item, "is_active", True)}
@@ -414,7 +377,7 @@ class SalesForecastService:
                 "metric": metric,
             })
         return results
-    
+
     #BASIC FORECAST ACCURACY
     @log_method("Get Daily Accuracy Chart")
     async def get_daily_accuracy_chart_data(self, start_date: date, end_date: date):
@@ -432,7 +395,7 @@ class SalesForecastService:
             }
             for r in rows
         ]
-    
+
     @log_method("Get Forecast Accuracy Table")
     async def get_forecast_accuracy_table(self, start_date: date, end_date: date) -> List[dict]:
         # Fetch overlapping forecast_accuracy records (summary) TODO Get some other kind of thing here for summaries
@@ -481,7 +444,7 @@ class SalesForecastService:
         return result
 
 
-    #TODO TODO Fix or get rid of this function, shows the wrong thing if data is repeated. plus dont need it anyways just for me 
+    #TODO TODO Fix or get rid of this function, shows the wrong thing if data is repeated. plus dont need it anyways just for me
 
     async def compute_accuracy_from_raw_data(self, start_date: date, end_date: date):
         forecasts = await self.forecast_breakdown_repo.get_latest_by_date_range(start_date, end_date)
@@ -713,106 +676,9 @@ class SalesForecastService:
             })
 
         return results
-    @log_method("Get sales data")
-    async def get_sales_data(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        menu_item_ids: Optional[List[int]] = None,
-        sales_channels: Optional[List[str]] = None,
-    ) -> List[dict]:
-        sales = await self.sale_repo.get_sales_between_dates(start_date, end_date)
 
-        # Filter sales by menu_item_ids if given
-        if menu_item_ids is not None:
-            sales = [s for s in sales if s.menu_item_id in menu_item_ids]
 
-        # Filter sales by sales_channels if given
-        if sales_channels is not None:
-            sales = [s for s in sales if s.sales_channel in sales_channels]
 
-        menu_item_ids_in_sales = {s.menu_item_id for s in sales}
-        menu_items = await self.menu_repo.get_by_ids(list(menu_item_ids_in_sales))
-        menu_lookup = {m.menu_item_id: m for m in menu_items if getattr(m, "is_active", True)}
-
-        results = []
-        for sale in sales:
-            item = menu_lookup.get(sale.menu_item_id)
-            if not item:
-                continue
-            revenue = float(sale.quantity_sold) * float(item.price)
-            results.append({
-                "sale_id": sale.sale_id,
-                "sale_timestamp": sale.sale_timestamp.isoformat(),
-                "menu_item_id": item.menu_item_id,
-                "menu_item_name": item.name,
-                "quantity_sold": sale.quantity_sold,
-                "sales_channel": sale.sales_channel,
-                "revenue": revenue,
-            })
-
-        return results
-    @log_method("Get Sales Excel")
-    async def export_sales_excel(
-        self,
-        start_date: Optional[date] = None,
-        end_date: Optional[date] = None,
-        menu_item_ids: Optional[List[int]] = None,
-        sales_channels: Optional[List[str]] = None,
-    ):
-        import io
-        from openpyxl import Workbook
-        from fastapi.responses import StreamingResponse
-
-        sales_data = await self.get_sales_data(
-            start_date=start_date,
-            end_date=end_date,
-            menu_item_ids=menu_item_ids,
-            sales_channels=sales_channels,
-        )
-
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Sales Explorer Data"
-        ws.append(["Date", "Menu Item", "Quantity Sold", "Channel", "Revenue"])
-
-        for row in sales_data:
-            ws.append([
-                row["sale_timestamp"],
-                row["menu_item_name"],
-                row["quantity_sold"],
-                row["sales_channel"],
-                row["revenue"],
-            ])
-
-        stream = io.BytesIO()
-        wb.save(stream)
-        stream.seek(0)
-
-        headers = {
-            "Content-Disposition": 'attachment; filename="sales_explorer_data.xlsx"'
-        }
-
-        return StreamingResponse(
-            stream,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers=headers,
-        )
-
-    @log_method("Update Sales Data")
-    async def update_sale(self, sale_id: int, dto: SaleUpdateDTO):
-        dto.restaurant_id = self.restaurant_id
-        update_data = dto.model_dump(exclude_unset=True)
-        return await self.sale_repo.update(sale_id, update_data)
-
-    @log_method("Create Sale")
-    async def create_sale(self, dto: SaleCreateDTO):
-        dto.restaurant_id = self.restaurant_id
-        return await self.sale_repo.create(dto)
-
-    @log_method("Get Sales Date Range")
-    async def get_sales_date_bounds(self):
-        return await self.sale_repo.get_sales_date_bounds()
 
     # ============================================================================
     # FULL TIER: MENU MIX INSIGHTS WITH COST ANALYSIS
@@ -826,38 +692,38 @@ class SalesForecastService:
         """
         # Get all recipes linked to this menu item
         recipe_ids = await self.menu_item_recipes_repo.get_recipe_ids_for_menu_item(menu_item_id)
-        
+
         if not recipe_ids:
             return Decimal("0.00")
-        
+
         total_cost = Decimal("0.00")
-        
+
         for recipe_id in recipe_ids:
             # Get all ingredients in this recipe
             recipe_ingredients = await self.recipe_ingredients_repo.get_by_recipe_id(recipe_id)
-            
+
             for ri in recipe_ingredients:
                 if ri.ingredient_type != "ingredient":
                     continue  # Skip batch recipes for now (Full tier)
-                
+
                 ingredient_id = ri.reference_id
                 quantity_used = Decimal(str(ri.quantity_used))
-                
+
                 # Get most recent cost from ingredient_supplier (preferred supplier)
                 ingredient_suppliers = await self.ingredient_supplier_repo.get_by_ingredient_id(ingredient_id)
-                
+
                 # Prefer the preferred supplier, else use first
                 ingredient_cost_per_unit = Decimal("0.00")
                 for ing_supp in ingredient_suppliers:
                     if ing_supp.preferred:
                         ingredient_cost_per_unit = Decimal(str(ing_supp.cost_per_unit))
                         break
-                
+
                 if ingredient_cost_per_unit == Decimal("0.00") and ingredient_suppliers:
                     ingredient_cost_per_unit = Decimal(str(ingredient_suppliers[0].cost_per_unit))
-                
+
                 total_cost += quantity_used * ingredient_cost_per_unit
-        
+
         return total_cost
 
     @log_method("Get Sales Breakdown with Cost Analysis (Full)")
@@ -872,59 +738,59 @@ class SalesForecastService:
         - Food cost %
         """
         sales = await self.sale_repo.get_sales_between_dates(start_date, end_date)
-        
+
         menu_item_ids = list({s.menu_item_id for s in sales})
         menu_items = await self.menu_repo.get_by_ids(menu_item_ids)
         menu_lookup = {item.menu_item_id: item for item in menu_items if getattr(item, "is_active", True)}
-        
+
         # Calculate costs for all menu items (cache them)
         cost_cache = {}
         for menu_item_id in menu_item_ids:
             cost_cache[menu_item_id] = await self.calculate_recipe_cost(menu_item_id)
-        
+
         # Group by item+channel
         grouped = defaultdict(lambda: defaultdict(lambda: {
             "quantity": 0,
             "revenue": Decimal("0.00"),
             "cost": Decimal("0.00")
         }))
-        
+
         for sale in sales:
             item = menu_lookup.get(sale.menu_item_id)
             if not item:
                 continue
-            
+
             price = Decimal(str(item.price))
             recipe_cost = cost_cache.get(sale.menu_item_id, Decimal("0.00"))
             quantity = sale.quantity_sold
-            
+
             grouped[sale.menu_item_id][sale.sales_channel]["quantity"] += quantity
             grouped[sale.menu_item_id][sale.sales_channel]["revenue"] += quantity * price
             grouped[sale.menu_item_id][sale.sales_channel]["cost"] += quantity * recipe_cost
-        
+
         # Calculate total for percentage
         total_metric = sum(
             sum(channels[ch]["revenue" if by_revenue else "quantity"] for ch in channels)
             for channels in grouped.values()
         ) or (Decimal("1.00") if by_revenue else 1)
         total_metric = float(total_metric)
-        
+
         results = []
         for menu_item_id, channels in grouped.items():
             item = menu_lookup[menu_item_id]
             item_price = Decimal(str(item.price))
             recipe_cost = cost_cache.get(menu_item_id, Decimal("0.00"))
-            
+
             for channel, data in channels.items():
                 quantity = data["quantity"]
                 revenue = float(data["revenue"])
                 total_cost = float(data["cost"])
-                
+
                 metric = float(revenue) if by_revenue else float(quantity)
                 contribution_margin = revenue - total_cost
                 gross_margin_pct = ((item_price - recipe_cost) / item_price * 100) if item_price > 0 else 0
                 food_cost_pct = (recipe_cost / item_price * 100) if item_price > 0 else 0
-                
+
                 results.append({
                     "menu_item_id": menu_item_id,
                     "menu_item_name": item.name,
@@ -940,7 +806,7 @@ class SalesForecastService:
                     "metric": round(metric, 2),
                     "percent_of_total": round(metric / total_metric * 100, 2),
                 })
-        
+
         return results
 
     @log_method("Get Sales Over Time with Profitability (Full)")
@@ -951,36 +817,36 @@ class SalesForecastService:
         Sales over time with cost and profitability metrics for Full tier.
         """
         sales = await self.sale_repo.get_sales_between_dates(start_date, end_date)
-        
+
         menu_item_ids = list({s.menu_item_id for s in sales})
         menu_items = await self.menu_repo.get_by_ids(menu_item_ids)
         menu_lookup = {item.menu_item_id: item for item in menu_items if getattr(item, "is_active", True)}
-        
+
         # Calculate costs
         cost_cache = {}
         for menu_item_id in menu_item_ids:
             cost_cache[menu_item_id] = await self.calculate_recipe_cost(menu_item_id)
-        
+
         grouped = defaultdict(lambda: defaultdict(lambda: {
             "quantity": 0,
             "revenue": Decimal("0.00"),
             "cost": Decimal("0.00")
         }))
-        
+
         for sale in sales:
             item = menu_lookup.get(sale.menu_item_id)
             if not item:
                 continue
-            
+
             price = Decimal(str(item.price))
             recipe_cost = cost_cache.get(sale.menu_item_id, Decimal("0.00"))
             quantity = sale.quantity_sold
             date_key = sales_day(sale)
-            
+
             grouped[date_key][sale.menu_item_id]["quantity"] += quantity
             grouped[date_key][sale.menu_item_id]["revenue"] += quantity * price
             grouped[date_key][sale.menu_item_id]["cost"] += quantity * recipe_cost
-        
+
         results = []
         for sale_date, items in grouped.items():
             for menu_item_id, data in items.items():
@@ -989,7 +855,7 @@ class SalesForecastService:
                 revenue = float(data["revenue"])
                 total_cost = float(data["cost"])
                 contribution_margin = revenue - total_cost
-                
+
                 results.append({
                     "sale_date": sale_date,
                     "menu_item_id": menu_item_id,
@@ -1000,7 +866,7 @@ class SalesForecastService:
                     "contribution_margin": round(contribution_margin, 2),
                     "metric": round(revenue if by_revenue else quantity, 2),
                 })
-        
+
         return results
 
     @log_method("Get Top/Bottom Items with Profitability (Full)")
@@ -1011,56 +877,56 @@ class SalesForecastService:
         Top/bottom performers with profitability analysis for Full tier.
         """
         sales = await self.sale_repo.get_sales_between_dates(start_date, end_date)
-        
+
         menu_item_ids = list({s.menu_item_id for s in sales})
         menu_items = await self.menu_repo.get_by_ids(menu_item_ids)
         menu_lookup = {item.menu_item_id: item for item in menu_items if getattr(item, "is_active", True)}
-        
+
         # Calculate costs
         cost_cache = {}
         for menu_item_id in menu_item_ids:
             cost_cache[menu_item_id] = await self.calculate_recipe_cost(menu_item_id)
-        
+
         metrics = defaultdict(lambda: {
             "quantity": 0,
             "revenue": Decimal("0.00"),
             "cost": Decimal("0.00")
         })
-        
+
         for sale in sales:
             item = menu_lookup.get(sale.menu_item_id)
             if not item:
                 continue
-            
+
             price = Decimal(str(item.price))
             recipe_cost = cost_cache.get(sale.menu_item_id, Decimal("0.00"))
             quantity = sale.quantity_sold
-            
+
             metrics[sale.menu_item_id]["quantity"] += quantity
             metrics[sale.menu_item_id]["revenue"] += quantity * price
             metrics[sale.menu_item_id]["cost"] += quantity * recipe_cost
-        
+
         # Sort by chosen metric
         sorted_items = sorted(
             metrics.items(),
             key=lambda x: float(x[1]["revenue" if by_revenue else "quantity"]),
             reverse=top
         )[:count]
-        
+
         results = []
         for menu_item_id, data in sorted_items:
             item = menu_lookup[menu_item_id]
             recipe_cost = cost_cache.get(menu_item_id, Decimal("0.00"))
             item_price = Decimal(str(item.price))
-            
+
             quantity = data["quantity"]
             revenue = float(data["revenue"])
             total_cost = float(data["cost"])
             contribution_margin = revenue - total_cost
-            
+
             gross_margin_pct = ((item_price - recipe_cost) / item_price * 100) if item_price > 0 else 0
             food_cost_pct = (recipe_cost / item_price * 100) if item_price > 0 else 0
-            
+
             results.append({
                 "menu_item_id": menu_item_id,
                 "menu_item_name": item.name,
@@ -1073,5 +939,5 @@ class SalesForecastService:
                 "food_cost_pct": round(float(food_cost_pct), 2),
                 "metric": round(revenue if by_revenue else quantity, 2),
             })
-        
+
         return results

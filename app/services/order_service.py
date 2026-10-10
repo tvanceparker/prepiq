@@ -6,7 +6,8 @@ from app.repositories.orders_repo import OrdersRepository
 from app.repositories.order_items_repo import OrderItemsRepository
 from app.repositories.order_item_modifiers_repo import OrderItemModifiersRepository
 from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.sales_repo import SalesRepository
+from app.services.sales.order_ingestion_service import OrderIngestionService
+from app.services.sales.mutation_service import SalesMutationService
 from app.repositories.restaurants_repo import RestaurantRepository
 from app.schemas.order_dto import OrderCreate, OrderUpdate
 from app.utils.logger_helpers import log_method
@@ -29,7 +30,8 @@ class OrderService:
         self.order_item_repo = OrderItemsRepository(db, restaurant_id)
         self.mod_repo = OrderItemModifiersRepository(db, restaurant_id)
         self.menu_repo = MenuItemRepository(db, restaurant_id)
-        self.sales_repo = SalesRepository(db, restaurant_id)
+        self.ingestion = OrderIngestionService(db, restaurant_id, subscription_tier, employee_id)
+        self.sales = SalesMutationService(db, restaurant_id, subscription_tier, employee_id)
         self.restaurant_repo = RestaurantRepository(db, restaurant_id)
         self.inventory_helper = InventoryDeductionHelper(
             db=db,
@@ -97,44 +99,8 @@ class OrderService:
         Transactionally create order, order_items, and modifiers, snapshotting minimal item data.
         Returns the created order primary key.
         """
-        async with self.db.begin():
-            order_data = {
-                "external_id": order.external_id,
-                "restaurant_id": self.restaurant_id,
-                "employee_id": self.employee_id,
-                "order_status": "open",
-                "sales_channel": order.sales_channel,
-                "subtotal": order.subtotal,
-                "tax": order.tax,
-                "discount": order.discount,
-                "total": order.total,
-            }
-            created = await self.order_repo.create(order_data)
-            order_id = getattr(created, self.order_repo.pk_field)
-
-            # create items and modifiers
-            for it in order.items:
-                item_snapshot = {
-                    "menu_item_id": it.menu_item_id,
-                    "quantity": it.quantity,
-                    "unit_price": it.unit_price,
-                    "line_total": it.unit_price * it.quantity,
-                    "instructions": it.instructions,
-                    # simple recipe snapshot placeholder
-                    "recipe_snapshot": {"menu_item_id": it.menu_item_id},
-                }
-                created_item = await self.order_item_repo.create({**item_snapshot, "order_id": order_id})
-                item_id = getattr(created_item, self.order_item_repo.pk_field)
-
-                for mod in it.modifiers or []:
-                    mod_data = {
-                        "order_item_id": item_id,
-                        "mod_type": mod.mod_type,
-                        "reference_id": mod.reference_id,
-                        "quantity": mod.quantity,
-                        "note": mod.note,
-                    }
-                    await self.mod_repo.create(mod_data)
+        result = await self.ingestion.create_order(order)
+        order_id = result["order_id"]
 
         # broadcast to kitchen room
         room = f"kitchen_{self.restaurant_id}"
@@ -276,47 +242,44 @@ class OrderService:
         """
         Mark order as completed and insert sales records.
         """
-        # Get the order
-        order = await self.order_repo.get_by_id(order_id)
-        if not order:
-            raise ValueError(f"Order {order_id} not found")
+        async with self.db.begin_nested():
+            await self.restaurant_repo.lock_tenant()
+            # Get the order
+            order = await self.order_repo.get_by_id_for_update(order_id)
+            if not order:
+                raise ValueError(f"Order {order_id} not found")
 
-        # Get order items
-        items = await self.order_item_repo.get_by_order_id(order_id)
+            if order.order_status == "completed":
+                return {"order_id": order_id, "status": "completed", "message": f"Order {order_id} completed"}
+            # Get order items
+            items = await self.order_item_repo.get_by_order_id(order_id)
 
-        # Insert sales for each item
-        for item in items:
-            sale_data = {
-                "restaurant_id": self.restaurant_id,
-                "sale_timestamp": datetime.utcnow(),
-                "menu_item_id": item.menu_item_id,
-                "quantity_sold": item.quantity,
-                "sales_channel": order.sales_channel,
-            }
-            await self.sales_repo.create(sale_data)
+            already_recorded = bool((order.order_metadata or {}).get("sales_recorded"))
+            await self.sales.record_order_sales(order_id, items, datetime.utcnow())
 
-        if await self._should_use_real_time_deduction():
-            menu_items_payload = [
-                {"menu_item_id": item.menu_item_id, "quantity": float(item.quantity)}
-                for item in items
-            ]
-            helper_result: Optional[Dict[str, Any]] = None
-            try:
-                helper_result = await self.inventory_helper.deduct_for_menu_items(
-                    menu_items=menu_items_payload,
-                    reference_id=order_id,
-                    reference_type="order",
-                )
-            except Exception as exc:  # pragma: no cover - defensive logging
-                logger.error("[Order] Real-time deduction failed order=%s error=%s", order_id, exc, exc_info=True)
-                helper_result = {"failures": [{"error": str(exc)}]}
-            await self.record_inventory_deduction_state(order_id, helper_result, fallback_state="failed")
-        else:
-            await self.record_inventory_deduction_state(order_id, None, fallback_state="pending")
+            if not already_recorded:
+                if await self._should_use_real_time_deduction():
+                    menu_items_payload = [
+                        {"menu_item_id": item.menu_item_id, "quantity": float(item.quantity)}
+                        for item in items
+                    ]
+                    helper_result: Optional[Dict[str, Any]] = None
+                    try:
+                        helper_result = await self.inventory_helper.deduct_for_menu_items(
+                            menu_items=menu_items_payload,
+                            reference_id=order_id,
+                            reference_type="order",
+                        )
+                    except Exception as exc:  # pragma: no cover - defensive logging
+                        logger.error("[Order] Real-time deduction failed order=%s error=%s", order_id, exc, exc_info=True)
+                        helper_result = {"failures": [{"error": str(exc)}]}
+                    await self.record_inventory_deduction_state(order_id, helper_result, fallback_state="failed")
+                else:
+                    await self.record_inventory_deduction_state(order_id, None, fallback_state="pending")
 
-        # Update order status
-        await self.update_order_status(order_id, 'completed')
-        return {"order_id": order_id, "status": "completed", "message": f"Order {order_id} completed"}
+            # Update order status
+            await self.update_order_status(order_id, 'completed')
+            return {"order_id": order_id, "status": "completed", "message": f"Order {order_id} completed"}
     @log_method("Cancel Order")
     async def cancel_order(self, order_id: int):
         """

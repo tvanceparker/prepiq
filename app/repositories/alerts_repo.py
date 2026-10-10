@@ -23,7 +23,7 @@ class AlertRepository(BaseRepository):
             statuses = [status]
         else:
             statuses = status
-        
+
         stmt = (
             select(Alert)
             .where(
@@ -57,12 +57,12 @@ class AlertRepository(BaseRepository):
                 Alert.restaurant_id == self.restaurant_id,
                 Alert.alert_type == alert_type,
                 Alert.status.in_(["Active", "Resolved","Acknowledged"]),
-                Alert.meta["sale_id"].as_string() == str(meta_sale_id)
-            )
+                Alert.meta["sale_id"].as_integer() == meta_sale_id
+            ).limit(1).with_for_update()
         )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none() is not None
-    
+
     async def resolve(self, alert_id: int) -> bool:
         alert = await self.get_by_id(alert_id)
         if not alert:
@@ -110,4 +110,3 @@ class AlertRepository(BaseRepository):
             alert.date_resolved = datetime.utcnow()
         await self.db.flush()
         return len(alerts)
-

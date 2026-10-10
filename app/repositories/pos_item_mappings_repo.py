@@ -16,7 +16,8 @@ class POSItemMappingsRepository(BaseRepository):
     async def get_mapping(
         self,
         external_item_id: str,
-        pos_provider: str
+        pos_provider: str,
+        *, for_update: bool = False
     ) -> Optional[POSItemMapping]:
         """Get mapping for a specific external item ID"""
         stmt = select(POSItemMapping).where(
@@ -26,6 +27,8 @@ class POSItemMappingsRepository(BaseRepository):
                 POSItemMapping.external_item_id == external_item_id
             )
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -76,36 +79,6 @@ class POSItemMappingsRepository(BaseRepository):
         await self.db.refresh(mapping)
         return mapping
 
-    async def update_mapping(
-        self,
-        mapping_id: int,
-        menu_item_id: Optional[int] = None,
-        mapping_status: Optional[str] = None,
-        confidence_score: Optional[float] = None
-    ) -> Optional[POSItemMapping]:
-        """Update an existing mapping"""
-        stmt = select(POSItemMapping).where(
-            and_(
-                POSItemMapping.mapping_id == mapping_id,
-                POSItemMapping.restaurant_id == self.restaurant_id
-            )
-        )
-        result = await self.db.execute(stmt)
-        mapping = result.scalar_one_or_none()
-
-        if mapping:
-            if menu_item_id is not None:
-                mapping.menu_item_id = menu_item_id
-            if mapping_status is not None:
-                mapping.mapping_status = mapping_status
-            if confidence_score is not None:
-                mapping.confidence_score = confidence_score
-
-            await self.db.flush()
-            await self.db.refresh(mapping)
-
-        return mapping
-
     async def delete_mapping(self, mapping_id: int) -> bool:
         """Delete a mapping"""
         stmt = select(POSItemMapping).where(
@@ -123,39 +96,9 @@ class POSItemMappingsRepository(BaseRepository):
             return True
         return False
 
-    async def upsert_mapping(
-        self,
-        external_item_id: str,
-        pos_provider: str,
-        external_item_name: Optional[str] = None,
-        menu_item_id: Optional[int] = None,
-        confidence_score: float = 0.00,
-        mapping_status: str = 'unmapped'
-    ) -> POSItemMapping:
-        """Create or update a mapping (upsert)"""
-        existing = await self.get_mapping(external_item_id, pos_provider)
-
-        if existing:
-            # Update existing mapping
-            if menu_item_id is not None:
-                existing.menu_item_id = menu_item_id
-            if external_item_name is not None:
-                existing.external_item_name = external_item_name
-            if confidence_score is not None:
-                existing.confidence_score = confidence_score
-            if mapping_status is not None:
-                existing.mapping_status = mapping_status
-
-            await self.db.flush()
-            await self.db.refresh(existing)
-            return existing
-        else:
-            # Create new mapping
-            return await self.create_mapping(
-                external_item_id=external_item_id,
-                pos_provider=pos_provider,
-                external_item_name=external_item_name,
-                menu_item_id=menu_item_id,
-                confidence_score=confidence_score,
-                mapping_status=mapping_status
-            )
+    async def get_by_id_for_update(self, mapping_id):
+        result = await self.db.execute(select(POSItemMapping).where(
+            POSItemMapping.restaurant_id == self.restaurant_id,
+            POSItemMapping.mapping_id == mapping_id).with_for_update()
+            .execution_options(populate_existing=True))
+        return result.scalar_one_or_none()

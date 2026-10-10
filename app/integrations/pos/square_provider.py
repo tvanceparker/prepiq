@@ -10,6 +10,7 @@ import os
 import asyncio
 import hmac
 import hashlib
+import base64
 import httpx
 from typing import Dict, Any, List, Optional
 from datetime import datetime
@@ -42,6 +43,7 @@ class SquareProvider(BasePOSProvider):
         self.client_id = os.getenv("SQUARE_CLIENT_ID")
         self.client_secret = os.getenv("SQUARE_CLIENT_SECRET")
         self.webhook_signature_key = os.getenv("SQUARE_WEBHOOK_SIGNATURE_KEY")
+        self.webhook_notification_url = os.getenv("SQUARE_WEBHOOK_NOTIFICATION_URL")
         
         # Set API URLs based on environment
         if environment == "sandbox":
@@ -290,29 +292,38 @@ class SquareProvider(BasePOSProvider):
         signature: str,
         timestamp: Optional[str] = None
     ) -> bool:
+        """Verify Square's base64 HMAC of configured notification URL + raw body.
+
+        https://developer.squareup.com/docs/webhooks/step3validate
         """
-        Verify Square webhook signature using HMAC-SHA256.
-        
-        Square sends signature in 'X-Square-Signature' header.
-        """
-        if not self.webhook_signature_key:
-            logger.warning("[Square] Webhook signature key not configured")
+        if not self.webhook_signature_key or not self.webhook_notification_url or not signature:
             return False
-        
-        try:
-            # Square uses: signature_key + notification_url + request_body
-            # For simplicity, we'll use just the payload
-            expected_signature = hmac.new(
-                self.webhook_signature_key.encode(),
-                payload,
-                hashlib.sha256
-            ).hexdigest()
-            
-            return hmac.compare_digest(expected_signature, signature)
-        except Exception as e:
-            logger.error(f"[Square] Signature verification failed: {e}")
-            return False
-    
+        signed = self.webhook_notification_url.encode("utf-8") + payload
+        expected = base64.b64encode(hmac.new(self.webhook_signature_key.encode("utf-8"),
+            signed, hashlib.sha256).digest()).decode("ascii")
+        return hmac.compare_digest(expected, signature)
+
+    async def get_webhook_order(self, event):
+        """Order events contain identities; retrieve line items before ingestion."""
+        obj = event.get("object") or {}
+        if "line_items" in obj:
+            return obj
+        if isinstance(obj.get("order"), dict) and "line_items" in obj["order"]:
+            return obj["order"]
+        details = obj.get("order_created") or obj.get("order_updated") or obj.get("order_fulfillment_updated") or {}
+        order_id = details.get("order_id") or event.get("data_id")
+        if not order_id:
+            raise ValueError("Order webhook is missing an order ID")
+        from urllib.parse import quote
+        async with httpx.AsyncClient() as client:
+            response = await client.get(f"{self.api_url}/v2/orders/{quote(str(order_id), safe='')}",
+                headers={"Authorization": f"Bearer {self.access_token}"})
+            response.raise_for_status()
+            order = response.json().get("order")
+            if not order:
+                raise ValueError("Provider response did not contain the order")
+            return order
+
     def transform_order(self, external_order: Dict[str, Any]) -> Dict[str, Any]:
         """
         Transform Square order to PrepIQ OrderCreate format.

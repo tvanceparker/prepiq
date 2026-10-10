@@ -37,8 +37,10 @@ class POSMerchantMappingsRepository(BaseRepository):
         pos_provider: Optional[str] = None
     ) -> Optional[POSMerchantMapping]:
         """Get mapping for a restaurant (optionally filtered by provider)"""
+        if self.restaurant_id is None or restaurant_id != self.restaurant_id:
+            raise ValueError("Restaurant query requires tenant context")
         stmt = select(POSMerchantMapping).where(
-            POSMerchantMapping.restaurant_id == restaurant_id
+            POSMerchantMapping.restaurant_id == self.restaurant_id
         )
         if pos_provider:
             stmt = stmt.where(POSMerchantMapping.pos_provider == pos_provider)
@@ -54,6 +56,8 @@ class POSMerchantMappingsRepository(BaseRepository):
         location_id: Optional[str] = None
     ) -> POSMerchantMapping:
         """Create a new merchant mapping"""
+        if self.restaurant_id is None or restaurant_id != self.restaurant_id:
+            raise ValueError("Merchant writes require the current restaurant")
         mapping = POSMerchantMapping(
             merchant_id=merchant_id,
             pos_provider=pos_provider,
@@ -75,9 +79,11 @@ class POSMerchantMappingsRepository(BaseRepository):
         """Create or update a merchant mapping (upsert)"""
         existing = await self.get_by_merchant_id(merchant_id, pos_provider)
 
+        if self.restaurant_id is None or restaurant_id != self.restaurant_id:
+            raise ValueError("Merchant writes require the current restaurant")
         if existing:
-            # Update existing mapping
-            existing.restaurant_id = restaurant_id
+            if existing.restaurant_id != restaurant_id:
+                raise ValueError("Merchant is already connected to another restaurant")
             if location_id is not None:
                 existing.location_id = location_id
 
@@ -95,6 +101,8 @@ class POSMerchantMappingsRepository(BaseRepository):
 
     async def delete_by_restaurant(self, restaurant_id: int, pos_provider: str) -> bool:
         """Delete merchant mapping for a restaurant"""
+        if self.restaurant_id is None or restaurant_id != self.restaurant_id:
+            raise ValueError("Merchant writes require the current restaurant")
         stmt = select(POSMerchantMapping).where(
             and_(
                 POSMerchantMapping.restaurant_id == restaurant_id,

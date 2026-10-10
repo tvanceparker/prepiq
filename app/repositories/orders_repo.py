@@ -27,7 +27,7 @@ class OrdersRepository(BaseRepository):
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
-    async def get_by_external_id(self, external_id: str) -> Optional[Order]:
+    async def get_by_external_id(self, external_id: str, *, for_update: bool = False) -> Optional[Order]:
         if not external_id:
             return None
 
@@ -35,6 +35,8 @@ class OrdersRepository(BaseRepository):
             Order.restaurant_id == self.restaurant_id,
             Order.external_id == external_id,
         )
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
@@ -54,3 +56,9 @@ class OrdersRepository(BaseRepository):
             .values(inventory_deduction_state='succeeded')
         )
         await self.db.execute(stmt)
+
+    async def get_by_id_for_update(self, obj_id):
+        result = await self.db.execute(select(self.model).where(
+            self._pk_filter(obj_id), self.model.restaurant_id == self.restaurant_id)
+            .with_for_update().execution_options(populate_existing=True))
+        return result.scalar_one_or_none()

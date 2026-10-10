@@ -160,12 +160,13 @@ app/schemas/prep_dto.py,prep;catalog;inventory,contract-preserving-split,Prep an
 app/schemas/profit_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/purchasing_dto.py,purchasing,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/schemas/replenishment_dto.py,replenishment,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/schemas/sales_dto.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/schemas/sales_forecast_dto.py,sales;forecasting;reporting,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/settings_dto.py,restaurant;identity;integrations,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/team_dto.py,identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/waste_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/services/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/services/admin_service.py,identity;restaurant;sales;eod;platform,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/admin_service.py,identity;restaurant;sales;eod;platform,split,Administration/EOD checks remain after sales-quality extraction; stages 7/8.
 app/services/alerts_service.py,alerts,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/auth_service.py,identity,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/catalog/__init__.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
@@ -176,13 +177,19 @@ app/services/catalog/menu_import_service.py,catalog,implemented,"Canonical defin
 app/services/catalog/menu_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/recipe_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/recipe_usage.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
-app/services/dashboard_service.py,reporting;catalog;sales,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/dashboard_service.py,reporting;catalog;sales,split,Reporting reads remain after canonical catalog/sales writes were removed; stage 8.
 app/services/eod_service.py,eod;purchasing;replenishment;inventory;forecasting,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/forecasting_engine.py,forecasting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/forecasting_engine_basic.py,forecasting,adapter-review,Canonical run adapter supported; migrate useful old tests before retiring redundant methods.
 app/services/helpers/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/services/helpers/pos_integration_service.py,integrations,move-and-split,POS orchestration/matching consumes canonical catalog/sales operations.
-app/services/helpers/pos_menu_matcher.py,integrations,move-and-split,POS orchestration/matching consumes canonical catalog/sales operations.
+app/services/integrations/__init__.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/connection_service.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/mapping_service.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/menu_matcher.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/providers.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/sync_service.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/sync_summary.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/integrations/webhook_service.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/inventory/__init__.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/inventory/adjustment_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/inventory/consumption_service.py,inventory,moved,Canonical FEFO and movement identities retained; direct persistence queries are a follow-up boundary task.
@@ -195,7 +202,7 @@ app/services/inventory/receipt_service.py,inventory,implemented,Extracted domain
 app/services/inventory/statistics_service.py,inventory,moved-decoupling-pending,Canonical statistics moved; forecasting-engine dependency is a stage 5 task.
 app/services/inventory/waste_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/inventory_service.py,replenishment,extraction-pending,"Stock, suppliers and receiving removed; forecast state, stock watch, suggestions and draft handoff remain for stage 6."
-app/services/order_service.py,sales;inventory;legacy,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/order_service.py,sales;inventory;legacy,split,Native compatibility operations remain; shared creation/sales recording call sales owners; retirement review stage 9.
 app/services/permission_service.py,identity;legacy,maintenance-review,Dormant cross-tenant bulk operation; assess explicit maintenance script before retirement.
 app/services/prep/__init__.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
 app/services/prep/planning_service.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
@@ -216,11 +223,18 @@ app/services/reorder/pack_contract.py,replenishment,move-and-decouple,Preserve q
 app/services/reorder/policy_bootstrap.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
 app/services/reorder/policy_math.py,replenishment,move-and-decouple,Preserve quantity/policy/projection rules; calculators receive explicit inputs.
 app/services/reorder_forecast_engine.py,replenishment,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
-app/services/sales_forecast_service.py,sales;forecasting;reporting,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
-app/services/settings_service.py,restaurant;identity;integrations;platform,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/sales/__init__.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/import_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/mutation_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/observations.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/order_ingestion_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/quality_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/query_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/validation.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales_forecast_service.py,sales;forecasting;reporting,split,Forecast query/accuracy and reporting reads remain after actual-sales extraction; stages 5/8.
+app/services/settings_service.py,restaurant;identity;integrations;platform,split,Account/restaurant settings remain after POS connection/mode extraction; stage 8.
 app/services/team_service.py,identity;legacy,caller-review,Separate supported user accounts from dormant workforce operations; review dashboard clock readers.
 app/services/utils/convert.py,platform,usage-review,Retain generic ORM conversion only if supported callers need it; prefer explicit domain responses.
-app/services/utils/demand_observations.py,sales,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/forecast_contract.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/forecast_snapshot.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/metrics.py,forecasting,move-to-owner,Use named owner from shared-code table; migrate all supported imports.

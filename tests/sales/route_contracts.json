@@ -1,0 +1,446 @@
+{
+  "dashboard_routes": [
+    {
+      "method": "GET",
+      "path": "/daily_overview",
+      "response_model": "DailyOverviewOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/list_menu_items",
+      "response_model": "List[MenuItemOut]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/create_menu_item",
+      "response_model": "MenuItemOut",
+      "status_code": "status.HTTP_201_CREATED"
+    },
+    {
+      "method": "PUT",
+      "path": "/update/{menu_item_id}",
+      "response_model": "MenuItemOut",
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/delete/{menu_item_id}",
+      "response_model": null,
+      "status_code": "status.HTTP_200_OK"
+    },
+    {
+      "method": "POST",
+      "path": "/upload-csv",
+      "response_model": "List[MenuItemOut]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/upload-sales-data",
+      "response_model": "SalesUploadResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales-upload-template",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales-exist",
+      "response_model": "SalesConflictOut",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/upload-sales-manual",
+      "response_model": "SalesUploadResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/live-operations",
+      "response_model": "LiveOperationsOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/quick-analytics",
+      "response_model": "QuickAnalyticsOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/pro-overview",
+      "response_model": "ProDailyOverviewOut",
+      "status_code": null
+    }
+  ],
+  "sales_forecast_routes": [
+    {
+      "method": "GET",
+      "path": "/upcoming_forecast/table",
+      "response_model": "List[ForecastTableRow]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/upcoming_forecast/totals",
+      "response_model": "Union[List[ForecastTotalPerDay], ForecastTotalAggregate]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/upcoming_forecast/top_items",
+      "response_model": "List[TopForecastedItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/forecast_state",
+      "response_model": "ForecastStateDTO",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales_breakdown",
+      "response_model": "List[SalesBreakdownItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales_over_time",
+      "response_model": "List[SalesOverTimeItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/top_bottom_items",
+      "response_model": "List[TopBottomItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/accuracy-chart",
+      "response_model": "List[ForecastAccuracyChartRow]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/accuracy-table",
+      "response_model": "List[ForecastAccuracyTableRow]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/accuracy-computation",
+      "response_model": "List[ComputedForecastAccuracyRow]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/patterns/sales_over_time_by_item",
+      "response_model": "List[SalesOverTimeByItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/patterns/heatmap_data",
+      "response_model": "SalesHeatmapData",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/patterns/weekday_avg",
+      "response_model": "List[WeekdaySalesAverage]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/patterns/channel_breakdown",
+      "response_model": "List[SalesChannelBreakdown]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales_explorer/table",
+      "response_model": "List[SalesExplorerRow]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales_explorer/download_excel",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/date_range",
+      "response_model": "SalesDateRange",
+      "status_code": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/sales/{sale_id}",
+      "response_model": "StandardResponse",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/sales",
+      "response_model": "StandardResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales_breakdown_pro",
+      "response_model": "List[SalesBreakdownProItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/sales_over_time_pro",
+      "response_model": "List[SalesOverTimeProItem]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/top_bottom_items_pro",
+      "response_model": "List[TopBottomProItem]",
+      "status_code": null
+    }
+  ],
+  "pos_mappings_routes": [
+    {
+      "method": "GET",
+      "path": "",
+      "response_model": "POSItemMappingsListResponse",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "",
+      "response_model": "POSItemMappingResponse",
+      "status_code": null
+    },
+    {
+      "method": "PUT",
+      "path": "/{mapping_id}",
+      "response_model": "POSItemMappingResponse",
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/{mapping_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/auto-match",
+      "response_model": "BatchAutoMatchResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/unmapped",
+      "response_model": null,
+      "status_code": null
+    }
+  ],
+  "settings_routes": [
+    {
+      "method": "GET",
+      "path": "/restaurant_settings",
+      "response_model": "RestaurantSettingsDTO",
+      "status_code": null
+    },
+    {
+      "method": "PUT",
+      "path": "/restaurant_settings",
+      "response_model": "RestaurantSettingsDTO",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/change_password",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/change_email",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/change_phone",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PUT",
+      "path": "/preferences",
+      "response_model": "PreferencesDTO",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/account-info",
+      "response_model": "AccountInfoDTO",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/pos/oauth-url",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/pos/oauth-callback",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/pos/disconnect",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/pos/sync-status",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/pos/sync-now",
+      "response_model": "POSSyncSummaryOut",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/pos/mode",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PUT",
+      "path": "/pos/mode",
+      "response_model": null,
+      "status_code": null
+    }
+  ],
+  "admin_routes": [
+    {
+      "method": "GET",
+      "path": "/tenant_info",
+      "response_model": "TenantInfoResponse",
+      "status_code": null
+    },
+    {
+      "method": "PUT",
+      "path": "/tenant_info",
+      "response_model": "TenantInfoResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/activity_logs",
+      "response_model": "List[ActivityLogResponse]",
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/run_sales_data_check",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/check_end_of_day_writes",
+      "response_model": "EndOfDayCheckResponse",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/roles-with-permissions",
+      "response_model": "List[RoleWithPermissionsDTO]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/permissions",
+      "response_model": "List[PermissionOut]",
+      "status_code": null
+    },
+    {
+      "method": "PUT",
+      "path": "/roles/sync",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/employees",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/employees/{employee_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/employees/{employee_id}",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/employees",
+      "response_model": "List[EmployeeOutDTO]",
+      "status_code": null
+    },
+    {
+      "method": "GET",
+      "path": "/roles",
+      "response_model": "List[RoleOutDTO]",
+      "status_code": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/roles/{role_id}",
+      "response_model": "DeleteRoleResponseDTO",
+      "status_code": null
+    }
+  ],
+  "pos_webhooks": [
+    {
+      "method": "POST",
+      "path": "/square",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/toast",
+      "response_model": null,
+      "status_code": null
+    },
+    {
+      "method": "POST",
+      "path": "/clover",
+      "response_model": null,
+      "status_code": null
+    }
+  ]
+}

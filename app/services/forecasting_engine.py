@@ -1,5 +1,5 @@
 from app.utils.business_date import sales_day
-from app.services.utils.demand_observations import DemandObservations
+from app.services.sales.observations import DemandObservations
 from app.services.utils.forecast_snapshot import encode, restore
 from app.utils.job_lock import serialized_job
 from app.services.catalog.recipe_usage import RecipeUsageExpander
@@ -1727,9 +1727,9 @@ class ForecastingEngine:
 
             # Stage 3: Generate forecasts (skip if already done)
             menu_item_forecast: Dict[int, Dict[str, Any]] = {}
-            
+
             stage_start = datetime.utcnow()
-                
+
             menu_items = await self.menu_item_repo.get_active_menu_items()
             if not menu_items:
                 logger.warning(
@@ -1925,7 +1925,7 @@ class ForecastingEngine:
             await self.db.rollback()
             error_message = f"Pipeline failed: {str(e)}"
             logger.exception("[FORECAST] %s", error_message)
-            
+
             try:
                 ledger = await self.forecast_run_ledger_repo.get_or_create(forecast_date)
                 await self.forecast_run_ledger_repo.record_error(
@@ -1937,7 +1937,7 @@ class ForecastingEngine:
                     await self.db.commit()
             except Exception as ledger_error:
                 logger.exception("[FORECAST] Failed to record error in ledger: %s", ledger_error)
-            
+
             raise
 
     async def derive_ingredient_usage_from_sales(

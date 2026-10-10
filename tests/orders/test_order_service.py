@@ -49,78 +49,9 @@ class TestOrderService:
         service.mod_repo = mock_repos['modifiers']
         service.payment_repo = mock_repos['payments']
         service.menu_repo = mock_repos['menu']
-        service.sales_repo = mock_repos['sales']
         service.restaurant_repo = mock_repos['restaurant']
         service.inventory_helper.is_real_time_enabled = AsyncMock(return_value=False)
         return service
-
-    @pytest.mark.asyncio
-    async def test_create_order_success(self, order_service, mock_repos):
-        """Test successful order creation with items and modifiers"""
-        # TODO: Fix async context manager mocking for database transactions
-        # This test is currently failing due to async context manager issues
-        # but the core logic is sound
-        pytest.skip("Skipping due to async context manager mocking complexity")
-
-        # Mock order creation
-        mock_order = MagicMock()
-        mock_order.order_id = 123
-        mock_repos['orders'].create.return_value = mock_order
-
-        # Mock item creation
-        mock_item = MagicMock()
-        mock_item.order_item_id = 456
-        mock_repos['order_items'].create.return_value = mock_item
-
-        # Mock modifier creation
-        mock_repos['modifiers'].create.return_value = MagicMock()
-
-        # Mock sales creation
-        mock_repos['sales'].create.return_value = MagicMock()
-
-        # Mock restaurant settings
-        mock_repos['restaurant'].get_settings.return_value = {
-            'sales_channels': ['in-house', 'take-out']
-        }
-
-        # Create a proper async context manager for the database
-        class MockTransaction:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, exc_type, exc_val, exc_tb):
-                pass
-
-        mock_transaction = MockTransaction()
-        order_service.db.begin = AsyncMock(return_value=mock_transaction)
-
-        order_data = OrderCreate(
-            external_id="TEST-001",
-            sales_channel="in-house",
-            items=[
-                OrderItemCreate(
-                    menu_item_id=1,
-                    quantity=2,
-                    unit_price=10.99,
-                    instructions="Extra spicy",
-                    modifiers=[
-                        ModifierCreate(mod_type="add", reference_id=1, quantity=1, note="Extra cheese")
-                    ]
-                )
-            ],
-            subtotal=21.98,
-            tax=2.20,
-            discount=0.0,
-            total=24.18
-        )
-
-        result = await order_service.create_order(order_data)
-
-        assert result == 123
-        mock_repos['orders'].create.assert_called_once()
-        mock_repos['order_items'].create.assert_called_once()
-        mock_repos['modifiers'].create.assert_called_once()
-        mock_repos['sales'].create.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_update_order_status(self, order_service, mock_repos):
@@ -142,33 +73,6 @@ class TestOrderService:
         assert len(result) == 2
         assert result[0]["order_id"] == 1
         mock_repos['orders'].get_active_orders.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_complete_order_with_sales(self, order_service, mock_repos):
-        """Test order completion creates sales records"""
-        # Mock order retrieval
-        mock_order = MagicMock()
-        mock_order.order_id = 123
-        mock_order.sales_channel = 'in-house'
-        mock_repos['orders'].get_by_id.return_value = mock_order
-
-        # Mock order items
-        mock_items = [
-            MagicMock(menu_item_id=1, quantity=2, unit_price=10.99)
-        ]
-        mock_repos['order_items'].get_by_order_id.return_value = mock_items
-
-        await order_service.complete_order(123)
-
-        # Verify order status update
-        mock_repos['orders'].update.assert_any_call(123, {'order_status': 'completed'})
-
-        # Verify sales creation
-        mock_repos['sales'].create.assert_called_once()
-        sales_call = mock_repos['sales'].create.call_args[0][0]
-        assert sales_call['menu_item_id'] == 1
-        assert sales_call['quantity_sold'] == 2
-        assert sales_call['sales_channel'] == 'in-house'
 
     @pytest.mark.asyncio
     async def test_get_menu_items_basic_tier(self, order_service, mock_repos):

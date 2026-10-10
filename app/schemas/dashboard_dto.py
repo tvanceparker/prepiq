@@ -1,3 +1,6 @@
+from app.schemas.sales_dto import (
+    SalesEntryIn, EodSalesEntriesIn, SalesConflictOut, SalesUploadRowErrorOut, SaleOut, EodUploadResponse, SalesUploadResponse
+)  # Supported legacy DTO imports.
 # app/schemas/dashboard_dto.py
 
 from pydantic import BaseModel, Field, ConfigDict
@@ -25,34 +28,11 @@ class MenuItemOut(BaseModel):
 
 
 # ---- Sales upload (manual JSON) DTOs ----
-class SalesEntryIn(BaseModel):
-    menu_item_id: int
-    quantity_sold: int = Field(ge=0)
-    sales_channel: Optional[str] = None
 
 
-class EodSalesEntriesIn(BaseModel):
-    """
-    Manual end-of-day sales submission for a single date.
-    If overwrite is true, existing sales for that date are removed before insert.
-    """
-    sale_date: str  # YYYY-MM-DD
-    entries: List[SalesEntryIn]
-    overwrite: Optional[bool] = False
-
-class SalesConflictOut(BaseModel):
-    sale_date: str
-    # channel -> count. Use None for unspecified channel.
-    conflicts: Dict[Optional[str], int]
-    model_config = ConfigDict(from_attributes=True)
 
 
-class SalesUploadRowErrorOut(BaseModel):
-    row_number: int
-    code: str
-    message: str
-    row_data: Dict[str, Any] = Field(default_factory=dict)
-    model_config = ConfigDict(from_attributes=True)
+
 
 
 # ---- Dashboard output DTOs ----
@@ -75,13 +55,6 @@ class AccuracyBasicOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class SaleOut(BaseModel):
-    sale_id: int
-    menu_item_id: int
-    quantity_sold: int
-    sales_channel: Optional[str] = None
-    sale_timestamp: Optional[str] = None
-    model_config = ConfigDict(from_attributes=True)
 
 
 class DailyOverviewOut(BaseModel):
@@ -91,27 +64,8 @@ class DailyOverviewOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class EodUploadResponse(BaseModel):
-    message: str
-    data: List[SaleOut]
-    model_config = ConfigDict(from_attributes=True)
 
 
-class SalesUploadResponse(BaseModel):
-    import_id: str
-    source: str
-    overwrite: bool
-    attempted_rows: int
-    inserted_rows: int
-    skipped_rows: int
-    duplicate_rows: int
-    overwritten_rows: int
-    sale_dates: List[str] = Field(default_factory=list)
-    channels: List[Optional[str]] = Field(default_factory=list)
-    row_errors: List[SalesUploadRowErrorOut] = Field(default_factory=list)
-    message: str
-    data: List[SaleOut] = Field(default_factory=list)
-    model_config = ConfigDict(from_attributes=True)
 
 
 # ---- Live Operations DTOs ----
@@ -286,7 +240,7 @@ class ProDailyOverviewOut(BaseModel):
     forecasted_sales_today: Optional[ForecastedSalesBasic]
     top_5_items_today: List[TopForecastedItem]
     accuracy_yesterday: Optional[AccuracyBasicOut]
-    
+
     # Enhanced full-tier metrics
     inventory_summary: InventorySummaryOut
     inventory_alerts: List[InventoryAlertOut]
@@ -294,11 +248,10 @@ class ProDailyOverviewOut(BaseModel):
     batch_recipe_summary: BatchRecipeSummaryOut
     menu_performance_today: List[MenuPerformanceOut]
     expected_deliveries_today: List[ExpectedDeliveryOut]
-    
+
     # Quick stats
     total_recipes: int
     active_menu_items: int
     staff_scheduled_today: int
-    
-    model_config = ConfigDict(from_attributes=True)
 
+    model_config = ConfigDict(from_attributes=True)

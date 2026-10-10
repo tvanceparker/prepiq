@@ -4,13 +4,11 @@ from app.repositories.restaurants_repo import RestaurantRepository
 from app.repositories.activity_logs_repo import ActivityLogRepository
 from app.repositories.employees_repo import EmployeeRepository
 from app.repositories.roles_repo import RoleRepository
-from app.repositories.role_permissions_repo import RolePermissionRepository
-from app.repositories.permissions_repo import PermissionRepository
 from app.utils.logger_helpers import log_method
 from app.utils.security import verify_password, get_password_hash
-from app.core.logging import logger 
+from app.core.logging import logger
 import json
-from typing import Any, List
+from typing import Any
 from datetime import datetime
 
 class SettingsService:
@@ -23,8 +21,6 @@ class SettingsService:
         self.activity_log_repo = ActivityLogRepository(db,restaurant_id,employee_id)
         self.employee_repo = EmployeeRepository(db,restaurant_id)
         self.role_repo = RoleRepository(db,restaurant_id)
-        self.role_permission_repo = RolePermissionRepository(db,restaurant_id)
-        self.permission_repo = PermissionRepository(db,restaurant_id)
 
 
     async def log_activity(self, action: str, details: Any = None):
@@ -104,7 +100,7 @@ class SettingsService:
         employee = await self.employee_repo.get_by_id(self.employee_id)
         if not verify_password(current_password, employee.password_hash):
             raise HTTPException(status_code=403, detail="Incorrect current password")
-        
+
         new_hashed = get_password_hash(new_password)
         await self.employee_repo.update(self.employee_id, {"password_hash": new_hashed})
         await self.log_activity("password_changed")
@@ -117,7 +113,7 @@ class SettingsService:
         employee = await self.employee_repo.get_by_id(self.employee_id)
         if not verify_password(current_password, employee.password_hash):
             raise HTTPException(status_code=403, detail="Incorrect password")
-        
+
         await self.employee_repo.update(self.employee_id, {"email": new_email})
         await self.log_activity("email_changed", {"new_email": new_email})
         return {"email": new_email}
@@ -129,7 +125,7 @@ class SettingsService:
         employee = await self.employee_repo.get_by_id(self.employee_id)
         if not verify_password(current_password, employee.password_hash):
             raise HTTPException(status_code=403, detail="Incorrect password")
-        
+
         await self.employee_repo.update(self.employee_id, {"phone": new_phone})
         await self.log_activity("phone_changed", {"new_phone": new_phone})
         return {"phone": new_phone}
@@ -147,14 +143,14 @@ class SettingsService:
         await self.log_activity("preferences_updated", updated_prefs)
 
         return updated_prefs
-    
+
     @log_method("Get Employee Account Info")
     async def get_employee_account_info(self):
         # Fetch employee by id
         employee = await self.employee_repo.get_by_id(self.employee_id)
         if not employee:
             raise Exception("Employee not found")
-        
+
         role = await self.role_repo.get_by_id(employee.role_id)
         role_name = role.name
 
@@ -181,59 +177,3 @@ class SettingsService:
     # =============================================================================
     # POS Mode Settings
     # =============================================================================
-
-    @log_method("Get POS Mode Settings")
-    async def get_pos_mode_settings(self) -> dict:
-        """Get the current POS mode configuration for the restaurant."""
-        restaurant = await self.restaurant_repo.get_by_id(self.restaurant_id)
-        if not restaurant:
-            raise HTTPException(status_code=404, detail="Restaurant not found")
-
-        return {
-            "pos_mode": restaurant.pos_mode or "none",
-            "pos_provider": restaurant.pos_provider or "none",
-        }
-
-    @log_method("Update POS Mode Settings")
-    async def update_pos_mode_settings(
-        self,
-        pos_mode: str,
-        pos_provider: str = None,
-    ) -> dict:
-        """
-        Update the POS mode configuration.
-        
-        Args:
-            pos_mode: 'none' or 'external'
-            pos_provider: For external mode, the provider name (square, toast, clover)
-        """
-        if pos_mode not in ("none", "external"):
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid pos_mode. Must be 'none' or 'external'"
-            )
-        
-        if pos_mode == "external" and pos_provider not in ("square", "toast", "clover"):
-            raise HTTPException(
-                status_code=400,
-                detail="For external mode, pos_provider must be 'square', 'toast', or 'clover'"
-            )
-        
-        update_data = {
-            "pos_mode": pos_mode,
-        }
-        
-        # Only set provider if external mode
-        if pos_mode == "external":
-            update_data["pos_provider"] = pos_provider
-        else:
-            # Clear provider when switching back to no provider configured.
-            update_data["pos_provider"] = "none"
-        
-        await self.restaurant_repo.update(self.restaurant_id, update_data)
-        await self.log_activity("pos_mode_updated", {
-            "pos_mode": pos_mode,
-            "pos_provider": pos_provider,
-        })
-        
-        return await self.get_pos_mode_settings()

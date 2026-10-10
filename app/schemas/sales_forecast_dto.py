@@ -1,3 +1,6 @@
+from app.schemas.sales_dto import (
+    SalesExplorerRow, SalesExplorerFilters, SaleUpdateDTO, SaleCreateDTO, SaleReadDTO, SalesDateRange
+)  # Supported legacy DTO imports.
 from pydantic import BaseModel, ConfigDict
 from datetime import date, datetime
 from typing import List, Union, Optional, Literal, Any
@@ -131,58 +134,21 @@ class SalesHeatmapData(BaseModel):
     by_menu_item: List[MenuItemHeatmapEntry]
     by_category: List[CategoryHeatmapEntry]
 
-class SalesExplorerRow(BaseModel):
-    sale_id: int
-    sale_timestamp: datetime
-    menu_item_id: int
-    menu_item_name: str
-    quantity_sold: int
-    sales_channel: Optional[str]
-    revenue: float
-
-class SalesExplorerFilters(BaseModel):
-    start_date: Optional[date]
-    end_date: Optional[date]
-    menu_item_ids: Optional[list[int]] = None
-    sales_channels: Optional[list[str]] = None
 
 
-class SaleUpdateDTO(BaseModel):
-    restaurant_id: Optional[int] = None
-    sale_timestamp: Optional[datetime]
-    menu_item_id: Optional[int]
-    quantity_sold: Optional[int]
-    sales_channel: Optional[str]
+
 
 class StandardResponse(BaseModel):
     success: bool
     message: str
     data: Optional[Any] = None
 
-class SaleCreateDTO(BaseModel):
-    restaurant_id: Optional[int] = None
-    sale_timestamp: Optional[datetime] = None
-    menu_item_id: int
-    quantity_sold: int
-    sales_channel: Optional[str]
 
-class SaleReadDTO(BaseModel):
-    sale_id: int
-    restaurant_id: int
-    sale_timestamp: datetime
-    menu_item_id: int
-    quantity_sold: int
-    sales_channel: Optional[str]
-
-    model_config = ConfigDict(from_attributes=True)
 
 # ==========================================================================
 # SALES DATE RANGE
 # ==========================================================================
 
-class SalesDateRange(BaseModel):
-    min_date: Optional[date] = None
-    max_date: Optional[date] = None
 
 # ============================================================================
 # FULL TIER: Menu Mix Insights with Cost Analysis

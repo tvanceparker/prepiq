@@ -1,6 +1,6 @@
 # app/db/models/pos_merchant_mappings_orm.py
 
-from sqlalchemy import Column, String, Enum, TIMESTAMP, ForeignKey
+from sqlalchemy import Column, String, Enum, TIMESTAMP, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.mysql import INTEGER
 from sqlalchemy.orm import relationship
 from app.db.session import Base
@@ -9,6 +9,7 @@ from datetime import datetime
 
 class POSMerchantMapping(Base):
     __tablename__ = "pos_merchant_mappings"
+    __table_args__ = (UniqueConstraint("merchant_id", "pos_provider", name="unique_merchant"),)
 
     mapping_id = Column(INTEGER(11), primary_key=True, autoincrement=True, index=True)
     merchant_id = Column(String(255), nullable=False)

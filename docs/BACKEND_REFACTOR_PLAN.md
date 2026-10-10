@@ -421,8 +421,8 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/forecasting_engine.py](../app/services/forecasting_engine.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
 | [app/services/forecasting_engine_basic.py](../app/services/forecasting_engine_basic.py) | 839 | Reduce to supported adapter after migrating direct method callers/tests. |
 | [app/services/helpers/__init__.py](../app/services/helpers/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
-| [app/services/helpers/pos_integration_service.py](../app/services/helpers/pos_integration_service.py) | 714 | Move to POS services; separate connection, mapping and sync orchestration. |
-| [app/services/helpers/pos_menu_matcher.py](../app/services/helpers/pos_menu_matcher.py) | 232 | Move to POS services; retain matching behavior. |
+| [app/services/helpers/pos_integration_service.py](../app/services/integrations/sync_service.py) | 714 | Move to POS services; separate connection, mapping and sync orchestration. |
+| [app/services/helpers/pos_menu_matcher.py](../app/services/integrations/menu_matcher.py) | 232 | Move to POS services; retain matching behavior. |
 | [app/services/inventory_service.py](../app/services/inventory_service.py) | 3132 | Extract stock, purchasing, suppliers and replenishment; temporary explicit facade. |
 | [app/services/inventory_stats_service.py](../app/services/inventory/statistics_service.py) | 647 | Retain calculations; move to inventory and decouple from the forecasting engine. |
 | [app/services/menu_service.py](../app/services/catalog/menu_service.py) | 764 | Split catalog menu, ingredient and recipe owners; compose supplier operations. |
@@ -443,7 +443,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/settings_service.py](../app/services/settings_service.py) | 239 | Retain focused settings/account operations; share activity recording. |
 | [app/services/team_service.py](../app/services/team_service.py) | 413 | Dormant HTTP consumer; remove dependency wiring, then assess shared employee operations. |
 | [app/services/utils/convert.py](../app/services/utils/convert.py) | 5 | Retain/review ORM serialization usages; prefer explicit response contracts as touched. |
-| [app/services/utils/demand_observations.py](../app/services/utils/demand_observations.py) | 48 | Move to sales observation owner used by forecasts and statistics. |
+| [app/services/utils/demand_observations.py](../app/services/sales/observations.py) | 48 | Move to sales observation owner used by forecasts and statistics. |
 | [app/services/utils/forecast_contract.py](../app/services/utils/forecast_contract.py) | 89 | Move to forecasting contract owner; retain public state fields. |
 | [app/services/utils/forecast_snapshot.py](../app/services/utils/forecast_snapshot.py) | 37 | Move to forecasting snapshots; preserve versioned quantities/dates. |
 | [app/services/utils/graph_validation.py](../app/services/catalog/graph_validation.py) | 46 | Move to catalog definition validation; preserve supported graph rules. |

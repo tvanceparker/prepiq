@@ -54,23 +54,23 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
 async def get_device_context(token: str = Depends(oauth2_scheme)):
     """Extract device info from device token"""
     credentials_exception = HTTPException(status_code=401, detail="Invalid device token")
-    
+
     logger.info("[Dependency] Validating device token")
     try:
         payload = verify_device_token(token)
         if not payload:
             logger.warning("[Dependency] Invalid device token format")
             raise credentials_exception
-            
+
         device_id = payload.get("device_id")
         device_type = payload.get("device_type")
         restaurant_id = payload.get("restaurant_id")
         fingerprint = payload.get("fingerprint")
-        
+
         if not all([device_id, device_type, restaurant_id]):
             logger.warning("[Dependency] Missing required device claims")
             raise credentials_exception
-            
+
         logger.info(f"[Dependency] Validated device {device_id} ({device_type}) for restaurant {restaurant_id}")
         return {
             "device_id": device_id,
@@ -217,3 +217,20 @@ get_batch_recipe_service = build_service(BatchRecipeService)
 get_menu_import_service = build_service(MenuImportService)
 get_prep_schedule_service = build_service(PrepScheduleService)
 get_prep_planning_service = build_service(PrepPlanningService)
+
+
+# Actual sales and POS workflows have focused domain owners.
+from app.services.sales.import_service import SalesImportService
+get_sales_import_service = build_service(SalesImportService)
+from app.services.sales.query_service import SalesQueryService
+get_sales_query_service = build_service(SalesQueryService)
+from app.services.sales.mutation_service import SalesMutationService
+get_sales_mutation_service = build_service(SalesMutationService)
+from app.services.sales.quality_service import SalesQualityService
+get_sales_quality_service = build_service(SalesQualityService)
+from app.services.integrations.connection_service import POSConnectionService
+get_pos_connection_service = build_service(POSConnectionService)
+from app.services.integrations.mapping_service import POSMappingService
+get_pos_mapping_service = build_service(POSMappingService)
+from app.services.integrations.sync_service import POSSyncService
+get_pos_sync_service = build_service(POSSyncService)

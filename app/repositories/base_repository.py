@@ -118,7 +118,10 @@ class BaseRepository(Generic[T]):
             setattr(obj, field, value)
 
         await self.db.flush()
-        await self.db.refresh(obj)
+        if for_update:
+            await self.db.refresh(obj, with_for_update=True)
+        else:
+            await self.db.refresh(obj)
         return obj
 
     async def delete(self, obj_id: int, *, for_update: bool = False) -> bool:

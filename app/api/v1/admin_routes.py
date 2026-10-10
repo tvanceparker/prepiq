@@ -1,9 +1,11 @@
+from app.services.sales.quality_service import SalesQualityService
+from app.api.dependencies import get_sales_quality_service
 # app/routes/admin_routes.py
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Body, Path
-from app.schemas.admin_dto import (TenantInfoResponse, TenantInfoUpdateRequest, 
+from app.schemas.admin_dto import (TenantInfoResponse, TenantInfoUpdateRequest,
                                    ActivityLogResponse,EndOfDayCheckResponse,
                                      PermissionOut, RoleWithPermissionsDTO,
-                                      CreateEmployeeDTO, UpdateEmployeeDTO,EmployeeOutDTO, RoleOutDTO, 
+                                      CreateEmployeeDTO, UpdateEmployeeDTO,EmployeeOutDTO, RoleOutDTO,
                                       RolesSyncRequestDTO, DeleteRoleResponseDTO )
 
 from app.services.admin_service import AdminService
@@ -54,7 +56,7 @@ async def get_activity_logs(
              dependencies=[Depends(check_permissions(["system_check"]))])
 @log_route("Run sales data check")
 async def run_sales_data_check(
-    service: AdminService = Depends(get_admin_service)
+    service: SalesQualityService = Depends(get_sales_quality_service)
 ):
     try:
         alerts = await service.check_sales_data_quality()
@@ -63,7 +65,7 @@ async def run_sales_data_check(
         return {"status": "success", "alerts_created": len(alerts)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    
+
 @router.get("/check_end_of_day_writes", response_model=EndOfDayCheckResponse,
             dependencies=[Depends(check_permissions(["system_check"]))])
 @log_route("Check End-of-Day Writes")
@@ -76,7 +78,7 @@ async def check_end_of_day_writes(
         return results
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    
+
 
 
 @router.get("/roles-with-permissions", response_model=List[RoleWithPermissionsDTO])
