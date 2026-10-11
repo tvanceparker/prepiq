@@ -50,6 +50,12 @@ from app.db.models.eod_purchase_order_suggestion_orm import EODPurchaseOrderSugg
 from app.db.models.menu_item_recipes_orm import MenuItemRecipe
 from app.db.models.inventory_deduction_discrepancies_orm import InventoryDeductionDiscrepancy
 
+from app.db.models.employees_orm import Employee
+from app.db.models.roles_orm import Role
+from app.db.models.permissions_orm import Permission
+from app.db.models.role_permissions_orm import RolePermission
+from app.db.models.activity_logs_orm import ActivityLog
+
 pytestmark = pytest.mark.mysql
 
 
@@ -213,7 +219,7 @@ async def mysql_engine():
                   PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule,
                   Restaurant, Supplier, Alert, Recipe, RecipeIngredient, MenuItem, Order, OrderItem,
                   OrderItemModifier, Sales, POSItemMapping, POSMerchantMapping, EODRunLedger,
-                  ForecastRunLedger, EODPurchaseOrderSuggestion, MenuItemRecipe, InventoryDeductionDiscrepancy]:
+                  ForecastRunLedger, EODPurchaseOrderSuggestion, MenuItemRecipe, InventoryDeductionDiscrepancy, Employee, Role, Permission, RolePermission, ActivityLog]:
         table = model.__table__.to_metadata(metadata)
         for constraint in list(table.constraints):
             if isinstance(constraint, ForeignKeyConstraint):

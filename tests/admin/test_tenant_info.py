@@ -2,7 +2,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock
 import json
 from datetime import date
-from app.services.admin_service import AdminService
+from app.services.restaurant.profile_service import RestaurantProfileService
 from app.schemas.admin_dto import TenantInfoUpdateRequest
 
 @pytest.fixture
@@ -28,7 +28,8 @@ def mock_restaurant():
 @pytest.fixture
 def admin_service():
     mock_session = AsyncMock()
-    return AdminService(db=mock_session, restaurant_id=1, subscription_tier='basic', employee_id=1)
+    mock_session.begin_nested = MagicMock()
+    return RestaurantProfileService(db=mock_session, restaurant_id=1, subscription_tier='basic', employee_id=1)
 
 @pytest.mark.asyncio
 async def test_get_tenant_info(monkeypatch, admin_service, mock_restaurant):
@@ -99,16 +100,14 @@ async def test_update_tenant_info(admin_service):
         "city": "New City",
         "state": "NC",
         "zip_code": "54321",
-        "hours_of_operation": json.dumps(
-            [
+        "hours_of_operation": [
                 {
                     "day": "Tuesday",
                     "open_time": "10:00",
                     "close_time": "18:00",
                     "is_closed": False,
                 }
-            ]
-        ),
+            ],
     }
 
-    mock_repo.update.assert_awaited_once_with(1, expected_update)
+    mock_repo.update.assert_awaited_once_with(1, expected_update, for_update=True)

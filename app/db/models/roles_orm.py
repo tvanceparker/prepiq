@@ -11,7 +11,7 @@ class Role(Base):
     description = Column(Text, nullable=True)
 
     # One-to-many relationship to Employee (Employee now holds role_id)
-    employees = relationship("Employee", back_populates="role", cascade="all, delete-orphan")
+    employees = relationship("Employee", back_populates="role")
 
     # One-to-many to RolePermission
     role_permissions = relationship("RolePermission", back_populates="role", cascade="all, delete-orphan")

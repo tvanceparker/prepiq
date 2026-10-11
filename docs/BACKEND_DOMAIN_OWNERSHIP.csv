@@ -18,7 +18,7 @@ app/api/v1/prep_routes.py,prep;catalog;inventory,adapter-split,"Injects prep sch
 app/api/v1/profit_analytic_routes.py,reporting,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/purchasing_routes.py,purchasing,implemented,Seventeen purchasing/supplier/status/receipt handlers preserve existing inventory URLs.
 app/api/v1/sales_forecast_routes.py,sales;forecasting;reporting,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
-app/api/v1/settings_routes.py,restaurant;identity;integrations,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
+app/api/v1/settings_routes.py,restaurant;identity;sales;integrations,adapter-split,Stage 8 focused account/restaurant dependencies; observation metadata delegates to sales; supported POS APIs retain integration owners.
 app/api/v1/team_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
 app/api/v1/waste_analytics_routes.py,reporting,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/core/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
@@ -69,7 +69,7 @@ app/db/models/recipe_modifiers_orm.py,catalog,retain-mapping,Keep flat ORM path/
 app/db/models/recipes_orm.py,catalog,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/models/restaurants_orm.py,restaurant,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/models/role_permissions_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
-app/db/models/roles_orm.py,identity,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
+app/db/models/roles_orm.py,identity,retain-mapping,"Role persistence retained; employee lifecycle is independent, so deleting a role no longer cascades account deletion."
 app/db/models/sales_orm.py,sales,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/models/scheduled_shifts_orm.py,legacy,relationship-review,Workforce persistence; review dashboard/team callers and relationships; no database deletion implied.
 app/db/models/spoilage_data_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
@@ -135,8 +135,8 @@ app/repositories/purchase_orders_repo.py,purchasing,group-and-audit,Group under 
 app/repositories/recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/recipe_modifiers_repo.py,catalog,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
 app/repositories/recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/restaurants_repo.py,restaurant,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/role_permissions_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/restaurants_repo.py,restaurant,group-and-audit,Tenant-scoped config reads/current locking; unused cross-tenant permission updater removed. Global maintenance readers still have explicit callers.
+app/repositories/role_permissions_repo.py,identity,group-and-audit,Stage 8 composite tenant/role scoping and current mapping reads; removal flushes without committing. Retained permission maintenance caller.
 app/repositories/roles_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/sales_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/scheduled_shifts_repo.py,legacy,caller-review,Dormant workforce plus existing dashboard clock-event reads; migrate supported consumers before retirement.
@@ -162,13 +162,11 @@ app/schemas/purchasing_dto.py,purchasing,implemented,Extracted domain owner; sup
 app/schemas/replenishment_dto.py,replenishment,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/schemas/sales_dto.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/schemas/sales_forecast_dto.py,sales;forecasting;reporting,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/settings_dto.py,restaurant;identity;integrations,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/settings_dto.py,restaurant;identity;sales,contract-preserving-split,Existing wire contracts retained; domain DTO grouping is a stage 9 task. Legacy general-settings POS mode field is read compatibility only.
 app/schemas/team_dto.py,identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/waste_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/services/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/services/admin_service.py,identity;restaurant;sales;eod;platform,split,Administration/EOD checks remain after sales-quality extraction; stages 7/8.
 app/services/alerts_service.py,alerts,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
-app/services/auth_service.py,identity,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/catalog/__init__.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/batch_recipe_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/graph_validation.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
@@ -180,6 +178,7 @@ app/services/catalog/recipe_service.py,catalog,implemented,"Canonical definition
 app/services/catalog/recipe_usage.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/dashboard_service.py,reporting;catalog;sales,split,Reporting reads remain after canonical catalog/sales writes were removed; stage 8.
 app/services/eod/__init__.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/diagnostics_service.py,eod,implemented,Stage 8 read-only persisted-write diagnostics retained at the existing admin URL.
 app/services/eod/forecast_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
 app/services/eod/purchase_order_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
 app/services/eod/query_service.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
@@ -205,6 +204,11 @@ app/services/forecasting/snapshot.py,forecasting,implemented-domain-owner,Stage 
 app/services/forecasting/strategies.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/forecasting/training.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/helpers/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/services/identity/__init__.py,identity,implemented,Domain package; explicit supported imports without forwarding facades.
+app/services/identity/account_service.py,identity,implemented,Stage 8 self-service credentials/preferences and account reads; locked verification/merges; caller-owned commit.
+app/services/identity/auth_service.py,identity,implemented,Stage 8 login/device/logout compatibility; scoped current-account reads; no credential-derived debug logging.
+app/services/identity/role_administration_service.py,identity,implemented,Stage 8 atomic role batches and canonical employee-unassigning role cleanup; supported admin URLs.
+app/services/identity/user_administration_service.py,identity,implemented,"Stage 8 user-account CRUD with tenant role validation, password hashing and safe account DTOs; workforce remains separate."
 app/services/integrations/__init__.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/integrations/connection_service.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/integrations/mapping_service.py,integrations,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
@@ -227,6 +231,8 @@ app/services/inventory/statistics_service.py,inventory,moved-decoupling-pending,
 app/services/inventory/waste_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/order_service.py,sales;inventory;legacy,split,Native compatibility operations remain; shared creation/sales recording call sales owners; retirement review stage 9.
 app/services/permission_service.py,identity;legacy,maintenance-review,Dormant cross-tenant bulk operation; assess explicit maintenance script before retirement.
+app/services/platform/__init__.py,platform,implemented,Domain package; explicit supported imports without forwarding facades.
+app/services/platform/activity_query_service.py,platform,implemented,Stage 8 tenant-scoped joined activity reads; system/missing employees retain Unknown name without concurrent session calls.
 app/services/prep/__init__.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
 app/services/prep/planning_service.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
 app/services/prep/production_service.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
@@ -256,16 +262,19 @@ app/services/replenishment/stock_watch_service.py,replenishment,implemented,"Sta
 app/services/replenishment/values.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
 app/services/reporting/__init__.py,reporting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/reporting/sales_analytics_service.py,reporting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
+app/services/restaurant/__init__.py,restaurant,implemented,Domain package; explicit supported imports without forwarding facades.
+app/services/restaurant/profile_service.py,restaurant,implemented,Stage 8 restaurant contact/hours field whitelist and normalized tier reads; subscription/provider fields are not writable.
+app/services/restaurant/settings_service.py,restaurant,implemented,Stage 8 operating policy and locked JSON merges; sales observation writes delegate to sales; POS mode uses integrations endpoint.
 app/services/sales/__init__.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/import_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/material_usage_service.py,sales,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/sales/mutation_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
+app/services/sales/observation_settings_service.py,sales,implemented,Stage 8 named writer for coverage/censoring JSON metadata with date/status validation and current tenant locks.
 app/services/sales/observations.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/order_ingestion_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/quality_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/query_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/validation.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
-app/services/settings_service.py,restaurant;identity;integrations;platform,split,Account/restaurant settings remain after POS connection/mode extraction; stage 8.
 app/services/team_service.py,identity;legacy,caller-review,Separate supported user accounts from dormant workforce operations; review dashboard clock readers.
 app/services/utils/convert.py,platform,usage-review,Retain generic ORM conversion only if supported callers need it; prefer explicit domain responses.
 app/services/utils/permissions.py,identity,move-to-owner,Use named owner from shared-code table; migrate all supported imports.

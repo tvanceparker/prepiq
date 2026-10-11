@@ -62,14 +62,14 @@ def test_existing_route_contracts_and_removed_writers():
         assert "app.repositories" not in Path(module.__file__).read_text()
     from app.services.dashboard_service import DashboardService
     from app.services.forecasting.query_service import ForecastQueryService
-    from app.services.settings_service import SettingsService
-    from app.services.admin_service import AdminService
+    from app.services.restaurant.settings_service import RestaurantSettingsService
+    from app.services.identity.role_administration_service import RoleAdministrationService
 
     assert not hasattr(DashboardService, "upload_sales_data")
     assert not hasattr(ForecastQueryService, "create_sale")
     assert not Path("app/services/sales_forecast_service.py").exists()
-    assert not hasattr(SettingsService, "update_pos_mode_settings")
-    assert not hasattr(AdminService, "check_sales_data_quality")
+    assert not hasattr(RestaurantSettingsService, "update_pos_mode_settings")
+    assert not hasattr(RoleAdministrationService, "check_sales_data_quality")
     for package in ["sales", "integrations"]:
         for path in Path(f"app/services/{package}").glob("*.py"):
             assert ".commit(" not in path.read_text()

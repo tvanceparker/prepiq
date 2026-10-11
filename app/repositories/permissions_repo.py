@@ -13,11 +13,13 @@ class PermissionRepository(BaseRepository):
         self.restaurant_id = restaurant_id
         super().__init__(db, Permission, restaurant_id, pk_field="permission_id")
     
-    async def get_by_name(self, name: str) -> Optional[Permission]:
+    async def get_by_name(self, name: str, *, for_update: bool = False) -> Optional[Permission]:
         """Get permission by its name and restaurant_id."""
         stmt = select(Permission).filter_by(name=name)
         if self.restaurant_id:
             stmt = stmt.filter_by(restaurant_id=self.restaurant_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().first()
     

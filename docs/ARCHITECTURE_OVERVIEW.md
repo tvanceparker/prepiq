@@ -89,16 +89,17 @@ The current service layer includes:
 - `DashboardService`
 - `ForecastQueryService`
 - `MenuService`
-- `InventoryService`
+- Focused inventory, purchasing and replenishment owners
 - `PurchaseOrderService` (`app/services/purchasing/order_service.py`)
 - `InventoryStatsService`
-- `PrepService`
+- `PrepScheduleService`, `PrepPlanningService`, `PrepProductionService`
 - `ProfitAnalyticsService`
 - `WasteAnalyticsService`
 - `AlertsService`
 - `TeamService`
-- `SettingsService`
-- `AdminService`
+- `AccountService`, `UserAdministrationService`, `RoleAdministrationService` (`identity/`)
+- `RestaurantSettingsService`, `RestaurantProfileService` (`restaurant/`)
+- `ActivityQueryService` (`platform/`) and `EODDiagnosticsService` (`eod/`)
 - `OrderService`
 - `InternalPOSService`
 - `KitchenService`

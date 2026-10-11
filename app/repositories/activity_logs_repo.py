@@ -1,10 +1,10 @@
+from sqlalchemy import and_, select
+from app.db.models.employees_orm import Employee
 # app/repositories/activity_logs_repo.py
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
 from app.db.models.activity_logs_orm import ActivityLog
 from app.repositories.base_repository import BaseRepository
-from typing import List, Optional
 
 
 class ActivityLogRepository(BaseRepository):
@@ -24,3 +24,13 @@ class ActivityLogRepository(BaseRepository):
         await self.db.flush()
         await self.db.refresh(obj)
         return obj
+
+    async def get_with_employee_names(self, skip=0, limit=0):
+        stmt = (select(self.model, Employee.name)
+            .outerjoin(Employee, and_(Employee.employee_id == self.model.employee_id,
+                                    Employee.restaurant_id == self.restaurant_id))
+            .where(self.model.restaurant_id == self.restaurant_id)
+            .order_by(self.model.activity_id).offset(skip))
+        if limit > 0:
+            stmt = stmt.limit(limit)
+        return (await self.db.execute(stmt)).all()

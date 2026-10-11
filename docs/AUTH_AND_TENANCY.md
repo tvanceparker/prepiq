@@ -13,6 +13,10 @@ The backend receives bearer tokens and uses them in two layers:
 - middleware for best-effort request-state extraction
 - route dependencies for actual authentication and authorization enforcement
 
+Identity services now live in `app/services/identity/`. Login rejects disabled accounts. `/auth/me` reads the employee within the requested tenant and derives permissions and the displayed role from the current account, with role/mapping/permission tenant predicates. Account mutations verify credentials and merge preferences under current locks. See [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md).
+
+The token extraction dependency and legacy permission gate still use signed claims. Refresh-cookie behavior and device registration compatibility are retained. This extraction does not add central access-token revocation or change shared-access behavior.
+
 ## Middleware Behavior
 
 `AuthExtractionMiddleware` decodes the bearer token when possible and populates `request.state` with:

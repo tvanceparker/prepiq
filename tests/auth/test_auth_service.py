@@ -1,10 +1,8 @@
 import pytest
-import asyncio
 import hashlib
 from unittest.mock import AsyncMock, MagicMock, patch
 from types import SimpleNamespace
-from app.services.auth_service import AuthService
-from app.schemas.auth_dto import LoginRequest, DeviceRegistrationRequest
+from app.services.identity.auth_service import AuthService
 from app.repositories.employees_repo import EmployeeRepository
 from app.repositories.devices_repo import DevicesRepository
 from app.repositories.restaurants_repo import RestaurantRepository
@@ -13,7 +11,9 @@ from app.repositories.restaurants_repo import RestaurantRepository
 class TestAuthService:
     @pytest.fixture
     def mock_db(self):
-        return AsyncMock()
+        db = AsyncMock()
+        db.begin_nested = MagicMock()
+        return db
 
     @pytest.fixture
     def mock_repos(self, mock_db):
@@ -47,15 +47,16 @@ class TestAuthService:
         mock_employee.restaurant_id = 1
         mock_employee.name = 'Test User'
         mock_employee.role_id = 2
+        mock_employee.is_active = True
         mock_repos['employees'].get_by_username.return_value = mock_employee
 
         # Mock restaurant repository
         mock_restaurant_repo = AsyncMock()
         mock_restaurant_repo.get_subscription_tier.return_value = 'full'
 
-        with (patch('app.services.auth_service.RestaurantRepository') as mock_restaurant_class,
-              patch('app.services.auth_service.create_access_token') as mock_create_token,
-              patch('app.services.auth_service.verify_password') as mock_verify):
+        with (patch('app.services.identity.auth_service.RestaurantRepository') as mock_restaurant_class,
+              patch('app.services.identity.auth_service.create_access_token') as mock_create_token,
+              patch('app.services.identity.auth_service.verify_password') as mock_verify):
 
             mock_restaurant_class.return_value = mock_restaurant_repo
             mock_verify.return_value = True
@@ -94,7 +95,7 @@ class TestAuthService:
         mock_employee.password_hash = 'hashed_password'
         mock_repos['employees'].get_by_username.return_value = mock_employee
 
-        with patch('app.services.auth_service.verify_password') as mock_verify:
+        with patch('app.services.identity.auth_service.verify_password') as mock_verify:
             mock_verify.return_value = False
 
             user, token, tier, expires_in = await auth_service.authenticate_and_create_token('testuser', 'wrong_password')
@@ -117,8 +118,8 @@ class TestAuthService:
         mock_devices_repo.create.return_value = mock_device
         expected_hash = hashlib.sha256('test-fingerprint'.encode('utf-8')).hexdigest()
 
-        with (patch('app.services.auth_service.DevicesRepository') as mock_devices_class,
-              patch('app.services.auth_service.create_device_token') as mock_create_token):
+        with (patch('app.services.identity.auth_service.DevicesRepository') as mock_devices_class,
+              patch('app.services.identity.auth_service.create_device_token') as mock_create_token):
 
             mock_devices_class.return_value = mock_devices_repo
             mock_create_token.return_value = 'mock-device-token'
@@ -153,11 +154,12 @@ class TestAuthService:
         """Test successful activity logging"""
         # Mock activity log repository
         mock_activity_repo = AsyncMock()
+        mock_activity_repo.db = auth_service.db
 
-        with patch('app.services.auth_service.ActivityLogRepository') as mock_activity_class:
+        with patch('app.services.identity.auth_service.ActivityLogRepository') as mock_activity_class:
             mock_activity_class.return_value = mock_activity_repo
 
-            await auth_service.log_activity(
+            await auth_service._log_activity(
                 action='User Login',
                 details='Test login',
                 restaurant_id=1,
@@ -170,7 +172,7 @@ class TestAuthService:
     async def test_log_activity_missing_params(self, auth_service):
         """Test activity logging with missing parameters"""
         # Should return early without error
-        await auth_service.log_activity('Test Action')
+        await auth_service._log_activity('Test Action')
 
         # Should not raise any exceptions
 
@@ -180,11 +182,12 @@ class TestAuthService:
             employee_id=1,
             username='testuser',
             name='Test User',
-            email='test@example.com'
+            email='test@example.com', role_id=None, is_active=True
         )
         auth_service.employees_repo.get_by_id.return_value = mock_user
 
-        user, permissions = await auth_service.get_current_user_info(1, 1, None)
+        with patch('app.services.identity.auth_service.EmployeeRepository', return_value=auth_service.employees_repo):
+            user, permissions = await auth_service.get_current_user_info(1, 1)
 
         assert user == mock_user
         assert permissions == []

@@ -2,7 +2,7 @@
 
 Reviewed October 10, 2026 on `refactor/backend-services` at `f2c35d3`, before implementation changes. This is a proposal based on the current checkout, not a description of a completed refactor.
 
-Follow-up: stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
+Follow-up: stage 8 identity/restaurant configuration is also implemented; see [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing and alert recovery remain. Stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
 
 ## Scope and evidence
 
@@ -413,9 +413,9 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/schemas/team_dto.py](../app/schemas/team_dto.py) | 183 | Assess dormant workforce DTOs individually; retain any supported/shared employee contracts. |
 | [app/schemas/waste_analytics_dto.py](../app/schemas/waste_analytics_dto.py) | 38 | Retain supported contract; use consistent Pydantic style when touched. |
 | [app/services/__init__.py](../app/services/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
-| [app/services/admin_service.py](../app/services/admin_service.py) | 538 | Separate supported user/tenant diagnostics as useful; retain active role APIs. |
+| [app/services/admin_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 538 | Separate supported user/tenant diagnostics as useful; retain active role APIs. |
 | [app/services/alerts_service.py](../app/services/alerts_service.py) | 420 | Retain records/queries; delegate repair to domain workflows; share activity recording. |
-| [app/services/auth_service.py](../app/services/auth_service.py) | 156 | Retain supported authentication/device operations; narrow shared context/logging. |
+| [app/services/auth_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 156 | Retain supported authentication/device operations; narrow shared context/logging. |
 | [app/services/dashboard_service.py](../app/services/dashboard_service.py) | 1192 | Retain overview aggregation; move imports to sales and menu writes to catalog. |
 | [app/services/eod_service.py](EOD_REFACTOR.md) | 1320 | Extract summaries/stages; retain orchestration, durable progress and retry boundaries. |
 | [app/services/forecasting_engine.py](../app/services/forecasting/pipeline.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
@@ -440,7 +440,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/reorder/policy_math.py](../app/services/replenishment/policy_math.py) | 512 | Move to replenishment; retain formulas, use explicit typed context. |
 | [app/services/reorder_forecast_engine.py](../app/services/replenishment/engine.py) | 1443 | Retain rules; move to replenishment and narrow collaborator dependencies. |
 | [app/services/sales_forecast_service.py](../app/services/forecasting/query_service.py) | 1077 | Split sales queries/mutations, forecast views and costing responsibility. |
-| [app/services/settings_service.py](../app/services/settings_service.py) | 239 | Retain focused settings/account operations; share activity recording. |
+| [app/services/settings_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 239 | Retain focused settings/account operations; share activity recording. |
 | [app/services/team_service.py](../app/services/team_service.py) | 413 | Dormant HTTP consumer; remove dependency wiring, then assess shared employee operations. |
 | [app/services/utils/convert.py](../app/services/utils/convert.py) | 5 | Retain/review ORM serialization usages; prefer explicit response contracts as touched. |
 | [app/services/utils/demand_observations.py](../app/services/sales/observations.py) | 48 | Move to sales observation owner used by forecasts and statistics. |

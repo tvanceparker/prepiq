@@ -38,6 +38,7 @@ def auth_service_override():
     mock_user.username = "testuser"
     mock_user.name = "Test User"
     mock_user.email = "testuser@example.com"
+    mock_user.role_id = 3
 
     service.get_current_user_info.return_value = (
         mock_user,
@@ -73,7 +74,7 @@ def test_me_returns_current_user_and_permissions(client, auth_service_override):
         },
         "permissions": ["view_dashboard", "manage_inventory"],
     }
-    auth_service_override.get_current_user_info.assert_awaited_once_with(42, 7, 3)
+    auth_service_override.get_current_user_info.assert_awaited_once_with(42, 7)
 
 
 def test_login_returns_tokens_and_optional_role_id(auth_test_app):
@@ -153,6 +154,7 @@ def test_me_returns_empty_permissions_when_role_id_missing(auth_test_app, auth_s
     mock_user.username = "testuser"
     mock_user.name = "Test User"
     mock_user.email = "testuser@example.com"
+    mock_user.role_id = None
 
     auth_service = AsyncMock()
     auth_service.get_current_user_info.return_value = (mock_user, [])
@@ -164,7 +166,7 @@ def test_me_returns_empty_permissions_when_role_id_missing(auth_test_app, auth_s
     assert response.status_code == 200
     assert response.json()["user"]["role_id"] is None
     assert response.json()["permissions"] == []
-    auth_service.get_current_user_info.assert_awaited_once_with(42, 7, None)
+    auth_service.get_current_user_info.assert_awaited_once_with(42, 7)
     auth_test_app.dependency_overrides.clear()
 
 
@@ -212,3 +214,8 @@ def test_logout_clears_refresh_cookie(auth_test_app, current_user_override):
     assert "refresh_token=" in set_cookie_header
     auth_service.logout.assert_awaited_once_with(42, 7, "testuser")
     auth_test_app.dependency_overrides.clear()
+
+def test_me_reports_current_account_role_after_reassignment(client, auth_service_override):
+    user, permissions = auth_service_override.get_current_user_info.return_value
+    user.role_id = 9
+    assert client.get("/api/v1/auth/me").json()["user"]["role_id"] == 9

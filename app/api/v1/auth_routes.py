@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import jwt, JWTError
 from datetime import datetime
 
 from app.api.dependencies import get_auth_service, get_current_user, CurrentUser
-from app.services.auth_service import AuthService
+from app.services.identity.auth_service import AuthService
 from app.utils.security import create_access_token, create_refresh_token, SECRET_KEY, ALGORITHM
 from app.schemas.auth_dto import LoginResponse, DeviceRegistrationRequest, DeviceRegistrationResponse, MeResponse, LogoutResponse, RefreshTokenResponse
 from app.utils.logger_helpers import log_route
@@ -88,8 +88,6 @@ async def refresh_token(request: Request):
     return {"access_token": new_token, "token_type": "bearer", "expires_in": expires_in}
 
 
-from pydantic import BaseModel
-from typing import Optional
 
 @router.post("/register-device", response_model=DeviceRegistrationResponse)
 @log_route("Register Device")
@@ -113,8 +111,7 @@ async def get_me(current_user: CurrentUser = Depends(get_current_user), auth_ser
     """Retrieve current authenticated user info and permissions"""
     user, permissions = await auth_service.get_current_user_info(
         current_user.employee_id,
-        current_user.restaurant_id,
-        current_user.role_id
+        current_user.restaurant_id
     )
     
     if not user:
@@ -127,7 +124,7 @@ async def get_me(current_user: CurrentUser = Depends(get_current_user), auth_ser
             "name": user.name,
             "email": getattr(user, "email", None),
             "restaurant_id": current_user.restaurant_id,
-            "role_id": current_user.role_id,
+            "role_id": user.role_id,
             "subscription_tier": current_user.subscription_tier,
         },
         "permissions": permissions

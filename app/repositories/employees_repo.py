@@ -4,8 +4,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.db.models.employees_orm import Employee
 from app.repositories.base_repository import BaseRepository
-from typing import List, Optional
-from sqlalchemy.future import select
 
 
 class EmployeeRepository(BaseRepository):
@@ -24,10 +22,12 @@ class EmployeeRepository(BaseRepository):
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
     
-    async def get_by_role_id(self, role_id: int):
+    async def get_by_role_id(self, role_id: int, *, for_update: bool = False):
         stmt = select(Employee).filter_by(role_id=role_id)
         if self.restaurant_id:
             stmt = stmt.filter_by(restaurant_id=self.restaurant_id)
+        if for_update:
+            stmt = stmt.order_by(Employee.employee_id).with_for_update().execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().all()
 

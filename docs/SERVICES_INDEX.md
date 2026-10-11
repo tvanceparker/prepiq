@@ -23,13 +23,24 @@ This is the standard service shape for tenant-aware application logic.
 
 ## Core Application Services
 
-### AuthService
+### Identity owners
 
-Purpose:
+`app/services/identity/` contains:
 
-- login and authentication flows
-- credential handling and token creation
-- user session entry into the platform
+- `AuthService`: login, scoped current-account/permission reads, logout activity and device-token compatibility.
+- `AccountService`: verified password/email/phone changes, preferences and account information.
+- `UserAdministrationService`: supported account creation, updates, disabling and safe account reads.
+- `RoleAdministrationService`: role/permission reads, atomic role batches and cleanup that unassigns employees.
+
+### Restaurant and administrative read owners
+
+- `RestaurantSettingsService`: whitelisted operating policy and current JSON merges; observation metadata delegates to sales.
+- `RestaurantProfileService`: contact details, operating hours and normalized tier reads.
+- `SalesObservationSettingsService`: validated coverage/censoring metadata persisted on the restaurant row.
+- `ActivityQueryService` (`platform/`): tenant-scoped activity reads with employee names.
+- `EODDiagnosticsService` (`eod/`): existing persisted-write checks at the admin endpoint.
+
+Root `AuthService`, `SettingsService` and `AdminService` modules are removed. See [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md).
 
 ### DashboardService
 
@@ -91,13 +102,9 @@ See [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md).
 
 Mutations use savepoints and tenant-scoped locks; the caller owns the final commit. EOD creates drafts through the same purchasing operation. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md).
 
-### PrepService
+### Prep owners
 
-Purpose:
-
-- prep schedules and logs
-- waste compatibility adapters delegating to `InventoryWasteService`
-- batch recipe creation, update, deletion, and usage views
+`PrepScheduleService`, `PrepPlanningService` and `PrepProductionService` own scheduling, dated material demand and completion. Catalog owns batch definitions; inventory owns produced-stock receipts and waste. The old root prep service is retired. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md).
 
 ### ProfitAnalyticsService
 
@@ -126,21 +133,6 @@ Purpose:
 - employee management
 - shifts, schedule views, schedule updates
 - clock events and staffing insights
-
-### SettingsService
-
-Purpose:
-
-- restaurant settings and preference updates
-- POS mode configuration and integration settings coordination
-
-### AdminService
-
-Purpose:
-
-- tenant-level administrative views
-- activity logs and validation/check endpoints
-- role and permission-related admin data surfaces
 
 ### OrderService
 
@@ -216,10 +208,10 @@ If a future assistant needs live operational answers, the first retrieval target
 - `ForecastQueryService`
 - `InventoryQueryService` and focused stock/purchasing owners
 - `MenuService`
-- `PrepService`
+- `PrepScheduleService` and `PrepPlanningService`
 - `TeamService`
 - `AlertsService`
-- `SettingsService`
+- `RestaurantSettingsService` and `AccountService`
 
 For deeper analytics or pipeline introspection, it may also need:
 

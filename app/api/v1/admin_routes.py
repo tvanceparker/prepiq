@@ -1,15 +1,21 @@
 from app.services.sales.quality_service import SalesQualityService
 from app.api.dependencies import get_sales_quality_service
 # app/routes/admin_routes.py
-from fastapi import APIRouter, Depends, HTTPException, Query, status, Body, Path
+from fastapi import APIRouter, Depends, HTTPException, Query, Body, Path
 from app.schemas.admin_dto import (TenantInfoResponse, TenantInfoUpdateRequest,
                                    ActivityLogResponse,EndOfDayCheckResponse,
                                      PermissionOut, RoleWithPermissionsDTO,
                                       CreateEmployeeDTO, UpdateEmployeeDTO,EmployeeOutDTO, RoleOutDTO,
                                       RolesSyncRequestDTO, DeleteRoleResponseDTO )
 
-from app.services.admin_service import AdminService
-from app.api.dependencies import get_admin_service, check_permissions
+from app.services.identity.role_administration_service import RoleAdministrationService
+from app.services.identity.user_administration_service import UserAdministrationService
+from app.services.restaurant.profile_service import RestaurantProfileService
+from app.services.platform.activity_query_service import ActivityQueryService
+from app.services.eod.diagnostics_service import EODDiagnosticsService
+from app.api.dependencies import (check_permissions, get_role_administration_service,
+    get_user_administration_service, get_restaurant_profile_service,
+    get_activity_query_service, get_eod_diagnostics_service)
 from typing import List
 from datetime import date
 from app.utils.logger_helpers import log_route
@@ -20,7 +26,7 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 @router.get("/tenant_info", response_model=TenantInfoResponse,
             dependencies=[Depends(check_permissions(["tenant_info"]))])
 @log_route("Get Tenant Info")
-async def get_tenant_info(service: AdminService = Depends(get_admin_service)):
+async def get_tenant_info(service: RestaurantProfileService = Depends(get_restaurant_profile_service)):
     data = await service.get_tenant_info()
     if data is None:
         raise HTTPException(status_code=404, detail="Tenant not found")
@@ -32,11 +38,13 @@ async def get_tenant_info(service: AdminService = Depends(get_admin_service)):
 @log_route("Update Tenant Info")
 async def update_tenant_info(
     payload: TenantInfoUpdateRequest,
-    service: AdminService = Depends(get_admin_service)
+    service: RestaurantProfileService = Depends(get_restaurant_profile_service)
 ):
     try:
         await service.update_tenant_info(payload)
-    except Exception as e:
+    except HTTPException:
+        raise
+    except Exception:
         raise HTTPException(status_code=500, detail="Failed to update tenant info")
 
     tenant_info = await service.get_tenant_info()
@@ -48,7 +56,7 @@ async def update_tenant_info(
 async def get_activity_logs(
     skip: int = 0,
     limit: int = 0,
-    service: AdminService = Depends(get_admin_service)
+    service: ActivityQueryService = Depends(get_activity_query_service)
 ):
     return await service.get_activity_logs(skip=skip, limit=limit)
 
@@ -71,7 +79,7 @@ async def run_sales_data_check(
 @log_route("Check End-of-Day Writes")
 async def check_end_of_day_writes(
     check_date: date = Query(..., description="Date to check end-of-day writes for"),
-    service: AdminService = Depends(get_admin_service)
+    service: EODDiagnosticsService = Depends(get_eod_diagnostics_service)
 ):
     try:
         results = await service.check_end_of_day_writes(check_date)
@@ -84,7 +92,7 @@ async def check_end_of_day_writes(
 @router.get("/roles-with-permissions", response_model=List[RoleWithPermissionsDTO])
 @log_route("List Roles with Permissions")
 async def list_roles_with_permissions(
-    service: AdminService = Depends(get_admin_service)
+    service: RoleAdministrationService = Depends(get_role_administration_service)
 ):
     return await service.get_all_roles_with_permissions()
 
@@ -92,7 +100,7 @@ async def list_roles_with_permissions(
 @router.get("/permissions", response_model=List[PermissionOut])
 @log_route("List All Permissions")
 async def list_all_permissions(
-    service: AdminService = Depends(get_admin_service)
+    service: RoleAdministrationService = Depends(get_role_administration_service)
 ):
     return await service.list_all_permissions()
 
@@ -100,39 +108,39 @@ async def list_all_permissions(
 @log_route("Sync Roles")
 async def sync_roles(
     dto: RolesSyncRequestDTO,
-    service: AdminService = Depends(get_admin_service)
+    service: RoleAdministrationService = Depends(get_role_administration_service)
 ):
     return await service.sync_roles_and_permissions(dto.roles, dto.deleted_roles)
 
 
-@router.post("/employees",dependencies=[Depends(check_permissions(["employees"]))])
+@router.post("/employees", dependencies=[Depends(check_permissions(["employees"]))])
 @log_route("Create Employees")
-async def create_employee(dto: CreateEmployeeDTO, service: AdminService = Depends(get_admin_service)):
+async def create_employee(dto: CreateEmployeeDTO, service: UserAdministrationService = Depends(get_user_administration_service)):
     return await service.create_employee(dto)
 
-@router.patch("/employees/{employee_id}",dependencies=[Depends(check_permissions(["employees"]))])
+@router.patch("/employees/{employee_id}", dependencies=[Depends(check_permissions(["employees"]))])
 @log_route("Update Employee")
 async def update_employee(
     employee_id: int,
     dto: UpdateEmployeeDTO = Body(...),
-    svc: AdminService = Depends(get_admin_service)
+    svc: UserAdministrationService = Depends(get_user_administration_service)
 ):
     return await svc.update_employee(employee_id, dto)
 
-@router.delete("/employees/{employee_id}",dependencies=[Depends(check_permissions(["employees"]))])
+@router.delete("/employees/{employee_id}", dependencies=[Depends(check_permissions(["employees"]))])
 @log_route("Disable Employee")
-async def disable_employee(employee_id: int, svc: AdminService = Depends(get_admin_service)):
+async def disable_employee(employee_id: int, svc: UserAdministrationService = Depends(get_user_administration_service)):
     return await svc.disable_employee(employee_id)
 
 @router.get("/employees", response_model=List[EmployeeOutDTO],dependencies=[Depends(check_permissions(["employees"]))])
 @log_route("List All Employees")
-async def list_employees(service: AdminService = Depends(get_admin_service)):
+async def list_employees(service: UserAdministrationService = Depends(get_user_administration_service)):
     return await service.get_all_employees()
 
 @router.get("/roles", response_model=List[RoleOutDTO],
             dependencies=[Depends(check_permissions(["roles"]))])
 @log_route("List Roles")
-async def list_roles(service: AdminService = Depends(get_admin_service)):
+async def list_roles(service: RoleAdministrationService = Depends(get_role_administration_service)):
     return await service.get_roles()
 
 @router.delete("/roles/{role_id}",
@@ -141,6 +149,6 @@ async def list_roles(service: AdminService = Depends(get_admin_service)):
 @log_route("Delete Role Cleanup")
 async def delete_role_cleanup(
     role_id: int = Path(..., description="ID of the role to delete"),
-    svc: AdminService = Depends(get_admin_service)
+    svc: RoleAdministrationService = Depends(get_role_administration_service)
 ):
     return await svc.delete_role_cleanup(role_id)

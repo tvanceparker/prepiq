@@ -155,7 +155,7 @@ def build_service(service_class):
 
 
 def get_auth_service(db: AsyncSession = Depends(get_db)):
-    from app.services.auth_service import AuthService
+    from app.services.identity.auth_service import AuthService
     logger.info("[Dependency]Providing AuthService instance")
     return AuthService(db=db)
 
@@ -169,8 +169,6 @@ from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.dashboard_service import DashboardService
 from app.services.profit_analytics_service import ProfitAnalyticsService
 from app.services.eod.query_service import EODQueryService
-from app.services.admin_service import AdminService
-from app.services.settings_service import SettingsService
 from app.services.alerts_service import AlertsService
 from app.services.team_service import TeamService
 from app.services.order_service import OrderService
@@ -185,8 +183,6 @@ get_suggestion_order_service = build_service(SuggestionOrderService)
 get_purchase_order_service = build_service(PurchaseOrderService)
 get_profit_analytics_service = build_service(ProfitAnalyticsService)
 get_eod_query_service = build_service(EODQueryService)
-get_admin_service = build_service(AdminService)
-get_settings_service = build_service(SettingsService)
 get_alert_service = build_service(AlertsService)
 get_team_service = build_service(TeamService)
 get_order_service = build_service(OrderService)
@@ -245,3 +241,19 @@ from app.services.reporting.sales_analytics_service import SalesAnalyticsService
 get_forecast_query_service = build_service(ForecastQueryService)
 get_forecast_accuracy_query_service = build_service(ForecastAccuracyQueryService)
 get_sales_analytics_service = build_service(SalesAnalyticsService)
+
+from app.services.identity.account_service import AccountService
+from app.services.identity.role_administration_service import RoleAdministrationService
+from app.services.identity.user_administration_service import UserAdministrationService
+from app.services.restaurant.profile_service import RestaurantProfileService
+from app.services.restaurant.settings_service import RestaurantSettingsService
+from app.services.platform.activity_query_service import ActivityQueryService
+from app.services.eod.diagnostics_service import EODDiagnosticsService
+
+get_account_service = build_service(AccountService)
+get_role_administration_service = build_service(RoleAdministrationService)
+get_user_administration_service = build_service(UserAdministrationService)
+get_restaurant_profile_service = build_service(RestaurantProfileService)
+get_restaurant_settings_service = build_service(RestaurantSettingsService)
+get_activity_query_service = build_service(ActivityQueryService)
+get_eod_diagnostics_service = build_service(EODDiagnosticsService)

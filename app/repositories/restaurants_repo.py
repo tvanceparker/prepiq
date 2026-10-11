@@ -4,9 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.db.models.restaurants_orm import Restaurant
 from app.repositories.base_repository import BaseRepository
-from app.schemas.admin_dto import RestaurantCreate, RestaurantUpdate
 from app.services.utils.subscription_tiers import normalize_subscription_tier
-from typing import Optional
 
 
 class RestaurantRepository(BaseRepository):
@@ -46,16 +44,6 @@ class RestaurantRepository(BaseRepository):
         channels = result.scalar_one_or_none()
         return channels or ["in-house", "take-out"]
 
-    #---------For permission------------------
-    async def update_permissions(self, restaurant_id: int, permissions: list):
-        """Update permissions for the restaurant"""
-        restaurant = await self.db.execute(select(Restaurant).filter(Restaurant.restaurant_id == restaurant_id))
-        restaurant = restaurant.scalar_one_or_none()
-        if restaurant:
-            restaurant.permissions = permissions
-            await self.db.commit()
-            return restaurant
-        return None
     async def get_own_id(self):
         """Get restaurant by ID"""
         result = await self.db.execute(select(Restaurant).filter(Restaurant.restaurant_id == self.restaurant_id))
