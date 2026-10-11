@@ -7,8 +7,10 @@ from app.api.dependencies import get_menu_service, get_menu_import_service
 from fastapi import APIRouter, Depends, Query, UploadFile, HTTPException, File, Form
 from fastapi.responses import StreamingResponse
 from app.schemas.dashboard_dto import MenuItemCreate, MenuItemOut, MenuItemUpdate, EodSalesEntriesIn, SalesConflictOut, SalesUploadResponse, DailyOverviewOut, LiveOperationsOut, QuickAnalyticsOut, ProDailyOverviewOut
-from app.services.dashboard_service import DashboardService
-from app.api.dependencies import get_dashboard_service, check_permissions
+from app.services.reporting.dashboard_query_service import DashboardQueryService
+from app.services.reporting.quick_analytics_service import QuickAnalyticsService
+from app.services.reporting.live_operations_query_service import LiveOperationsQueryService
+from app.api.dependencies import get_dashboard_query_service, get_quick_analytics_service, get_live_operations_query_service, check_permissions
 from typing import List, Optional
 from fastapi import status
 from app.utils.logger_helpers import log_route
@@ -21,7 +23,7 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 @router.get("/daily_overview", response_model=DailyOverviewOut)
 @log_route("Get daily overview data")
 async def get_daily_overview(
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: DashboardQueryService = Depends(get_dashboard_query_service),
 ):
     """Fetch daily sales and forecast overview data."""
     return await dashboard_service.get_daily_overview_data()
@@ -186,7 +188,7 @@ async def upload_sales_manual(
 @router.get("/live-operations", response_model=LiveOperationsOut)
 @log_route("Get live operations data")
 async def get_live_operations(
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: LiveOperationsQueryService = Depends(get_live_operations_query_service),
 ):
     """Fetch real-time operational data including staff, orders, and kitchen status."""
     return await dashboard_service.get_live_operations()
@@ -196,7 +198,7 @@ async def get_live_operations(
 @log_route("Get quick analytics data")
 async def get_quick_analytics(
     days: int = Query(7, ge=1, le=90, description="Number of days to analyze"),
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: QuickAnalyticsService = Depends(get_quick_analytics_service),
 ):
     """Fetch quick analytics summary for the last N days."""
     return await dashboard_service.get_quick_analytics(days)
@@ -205,7 +207,7 @@ async def get_quick_analytics(
 @router.get("/pro-overview", response_model=ProDailyOverviewOut)
 @log_route("Get Full daily overview")
 async def get_pro_daily_overview(
-    dashboard_service: DashboardService = Depends(get_dashboard_service),
+    dashboard_service: DashboardQueryService = Depends(get_dashboard_query_service),
 ):
     """Fetch comprehensive daily overview for Full tier restaurants with inventory, prep, and menu insights."""
     return await dashboard_service.get_pro_daily_overview()

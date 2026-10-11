@@ -42,13 +42,19 @@ This is the standard service shape for tenant-aware application logic.
 
 Root `AuthService`, `SettingsService` and `AdminService` modules are removed. See [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md).
 
-### DashboardService
+### Reporting owners
 
-Purpose:
+`app/services/reporting/` contains:
 
-- daily overview and high-level operational views
-- quick analytics and live operations summaries
-- top-level dashboard aggregation across domains
+- `DashboardQueryService`: Basic/Full overview assembly from narrow tenant-owned reads.
+- `QuickAnalyticsService`: current/previous business-date windows and batch menu pricing.
+- `LiveOperationsQueryService`: existing legacy live reads with isolated optional-source failures.
+- `SalesAnalyticsService`: shared source loading and pure sales summaries, patterns and margins.
+- `ProfitAnalyticsService`: purchase-spend trends and latest-PO dish profitability.
+- `WasteAnalyticsService`: bounded movements, current lot-offer estimates and pure waste summaries.
+- `costing.py`: distinct current supplier recipe, latest PO and current lot-offer valuation policies.
+
+Root Dashboard/Profit/Waste services are removed. Reporting does not mutate domain state; valuation policies retain their separate unit/date/yield semantics. See [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md).
 
 ### ForecastQueryService
 
@@ -105,19 +111,6 @@ Mutations use savepoints and tenant-scoped locks; the caller owns the final comm
 ### Prep owners
 
 `PrepScheduleService`, `PrepPlanningService` and `PrepProductionService` own scheduling, dated material demand and completion. Catalog owns batch definitions; inventory owns produced-stock receipts and waste. The old root prep service is retired. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md).
-
-### ProfitAnalyticsService
-
-Purpose:
-
-- profitability and cost-oriented analytics
-- dish profitability and ingredient cost trend views
-
-### WasteAnalyticsService
-
-Purpose:
-
-- waste summary analytics and operational waste insights
 
 ### AlertsService
 

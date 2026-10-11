@@ -10,6 +10,7 @@ The files listed below are now the primary docs set for this repository.
 
 - `AUTH_AND_TENANCY.md`
 - [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md) — account/role and restaurant configuration owners, atomic batches and concurrent updates
+- [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md) — read-only report owners, distinct valuations and compatibility repairs
 - `ARCHITECTURE_OVERVIEW.md`
 - `DATA_MODEL.md`
 - `SERVICES_INDEX.md`

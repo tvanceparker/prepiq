@@ -56,6 +56,13 @@ from app.db.models.permissions_orm import Permission
 from app.db.models.role_permissions_orm import RolePermission
 from app.db.models.activity_logs_orm import ActivityLog
 
+from app.db.models.menu_item_batch_usage_orm import MenuItemBatchUsage
+from app.db.models.forecasts_orm import Forecast
+from app.db.models.forecast_breakdown_orm import ForecastBreakdown
+from app.db.models.daily_forecast_accuracy_orm import DailyForecastAccuracy
+from app.db.models.scheduled_shifts_orm import ScheduledShift
+from app.db.models.clock_events_orm import ClockEvent
+
 pytestmark = pytest.mark.mysql
 
 
@@ -219,7 +226,8 @@ async def mysql_engine():
                   PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule,
                   Restaurant, Supplier, Alert, Recipe, RecipeIngredient, MenuItem, Order, OrderItem,
                   OrderItemModifier, Sales, POSItemMapping, POSMerchantMapping, EODRunLedger,
-                  ForecastRunLedger, EODPurchaseOrderSuggestion, MenuItemRecipe, InventoryDeductionDiscrepancy, Employee, Role, Permission, RolePermission, ActivityLog]:
+                  ForecastRunLedger, EODPurchaseOrderSuggestion, MenuItemRecipe, InventoryDeductionDiscrepancy, Employee, Role, Permission, RolePermission, ActivityLog, MenuItemBatchUsage, Forecast, ForecastBreakdown,
+                  DailyForecastAccuracy, ScheduledShift, ClockEvent]:
         table = model.__table__.to_metadata(metadata)
         for constraint in list(table.constraints):
             if isinstance(constraint, ForeignKeyConstraint):

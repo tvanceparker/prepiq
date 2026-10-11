@@ -20,7 +20,7 @@ Stage 5 of [the domain plan](BACKEND_DOMAIN_PLAN.md). Sales/integrations was int
 | `sales/material_usage_service.py` — `SalesMaterialUsageService` | Sales-derived ingredient usage fallback for inventory statistics; explicit business-date anchor |
 | `reporting/sales_analytics_service.py` — `SalesAnalyticsService` | Existing sales reports and supplier-cost valuation extracted intact from the mixed service |
 
-The reporting extraction is necessary to delete the mixed sales/forecast root service. It does not finish the broader stage 8 reporting/configuration cleanup or consolidate costing policies.
+The reporting extraction is necessary to delete the mixed sales/forecast root service. At that extraction it did not finish stage 8. Configuration and reporting are now extracted; [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md) documents the retained distinct costing policies. Alert recovery remains.
 
 ## Removed code and callers
 

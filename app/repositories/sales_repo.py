@@ -1,8 +1,8 @@
-from sqlalchemy import select, func, asc, delete, or_
+from sqlalchemy import select, func, delete, or_
 from app.db.models.sales_orm import Sales
-from datetime import  date, timedelta, datetime, time
+from datetime import  date, datetime, time
 from app.repositories.base_repository import BaseRepository
-from typing import List, Dict, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -176,20 +176,6 @@ class SalesRepository(BaseRepository):
         result = await self.db.execute(stmt)
         return int(result.rowcount or 0)
 
-    async def get_sales_by_date_range(self, start_date: date, end_date: date) -> List[Sales]:
-        """Get all sales within a date range."""
-        start_dt = datetime.combine(start_date, time.min)
-        end_dt = datetime.combine(end_date, time.max)
-
-        result = await self.db.execute(
-            select(Sales).filter(
-                Sales.restaurant_id == self.restaurant_id,
-                Sales.sale_timestamp >= start_dt,
-                Sales.sale_timestamp <= end_dt,
-            )
-            .order_by(asc(Sales.sale_timestamp))
-        )
-        return result.scalars().all()
 
     async def get_by_id_for_update(self, obj_id):
         result = await self.db.execute(select(self.model).where(

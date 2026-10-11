@@ -6,7 +6,7 @@ app/api/v1/__init__.py,platform,retain-infrastructure,Platform/package support; 
 app/api/v1/admin_routes.py,identity;restaurant;sales;eod;platform,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/alert_routes.py,alerts,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/auth_routes.py,identity,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
-app/api/v1/dashboard_routes.py,reporting;catalog;sales,adapter-split,Menu CRUD and imports inject catalog owners; sales writes await stage 4; reports await stage 8.
+app/api/v1/dashboard_routes.py,reporting;catalog;sales,adapter-split,Stage 8: focused report owners; canonical catalog/sales writers already extracted; preserved client URLs.
 app/api/v1/eod_routes.py,eod,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/inventory_routes.py,inventory;purchasing;replenishment,implemented-adapter,"Stable URLs inject focused inventory, purchasing, preview, material forecast and stock-watch owners."
 app/api/v1/menu_routes.py,catalog;purchasing;replenishment,adapter-split,Stable catalog/purchasing adapter; ingredient policies and supplier cadence delegate to the replenishment settings owner.
@@ -98,8 +98,9 @@ app/repositories/batch_recipe_forecast_breakdown_repo.py,forecasting,retirement-
 app/repositories/batch_recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/batch_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/catalog_graph_repo.py,catalog;platform,implemented,Tenant row lock coordinates catalog graph edits and prep writes until caller commit.
-app/repositories/clock_events_repo.py,legacy,caller-review,Dormant workforce plus existing dashboard clock-event reads; migrate supported consumers before retirement.
+app/repositories/clock_events_repo.py,legacy,caller-review,Dormant workforce readers remain; dashboard uses scoped reporting reads and its obsolete clocked-staff helper is removed.
 app/repositories/daily_forecast_accuracy_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/dashboard_reporting_repo.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
 app/repositories/devices_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/employees_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/eod_purchase_order_suggestion_repo.py,replenishment,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -135,6 +136,7 @@ app/repositories/purchase_orders_repo.py,purchasing,group-and-audit,Group under 
 app/repositories/recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/recipe_modifiers_repo.py,catalog,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
 app/repositories/recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/reporting_cost_repo.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
 app/repositories/restaurants_repo.py,restaurant,group-and-audit,Tenant-scoped config reads/current locking; unused cross-tenant permission updater removed. Global maintenance readers still have explicit callers.
 app/repositories/role_permissions_repo.py,identity,group-and-audit,Stage 8 composite tenant/role scoping and current mapping reads; removal flushes without committing. Retained permission maintenance caller.
 app/repositories/roles_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -144,6 +146,7 @@ app/repositories/spoilage_data_repo.py,inventory,retirement-review,Earlier audit
 app/repositories/supplier_preferences_repo.py,purchasing,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
 app/repositories/supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/traffic_data_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
+app/repositories/waste_reporting_repo.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
 app/repositories/weather_data_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/schemas/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/schemas/admin_dto.py,identity;restaurant;sales;eod;platform,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
@@ -176,7 +179,6 @@ app/services/catalog/menu_import_service.py,catalog,implemented,"Canonical defin
 app/services/catalog/menu_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/recipe_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/recipe_usage.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
-app/services/dashboard_service.py,reporting;catalog;sales,split,Reporting reads remain after canonical catalog/sales writes were removed; stage 8.
 app/services/eod/__init__.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
 app/services/eod/diagnostics_service.py,eod,implemented,Stage 8 read-only persisted-write diagnostics retained at the existing admin URL.
 app/services/eod/forecast_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
@@ -237,7 +239,6 @@ app/services/prep/__init__.py,prep,implemented,"Scheduling, date-aware material 
 app/services/prep/planning_service.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
 app/services/prep/production_service.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
 app/services/prep/schedule_service.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
-app/services/profit_analytics_service.py,reporting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/services/purchasing/__init__.py,purchasing,implemented,Purchasing foundation implemented; supplier and receipt coordination have dedicated owners in the same package.
 app/services/purchasing/notes.py,purchasing,implemented,"One notes/review envelope shared by purchasing, replenishment adapters and EOD."
 app/services/purchasing/order_service.py,purchasing,implemented,"Canonical cart lifecycle, tenant/reference guards, totals and caller-owned transactions."
@@ -260,8 +261,22 @@ app/services/replenishment/recommendation_service.py,replenishment,implemented,"
 app/services/replenishment/settings_service.py,replenishment,implemented,Stage 6 field-specific settings owner; catalog and purchasing delegate policy/cadence writes.
 app/services/replenishment/stock_watch_service.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
 app/services/replenishment/values.py,replenishment,implemented,"Stage 6 owner; explicit collaborators, shared recommendation assembly and caller-owned transactions."
-app/services/reporting/__init__.py,reporting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
-app/services/reporting/sales_analytics_service.py,reporting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
+app/services/reporting/__init__.py,reporting,implemented-domain-owner,Stage 8: dashboard/sales/profit/waste reads and explicit costing policies are implemented; no report writes.
+app/services/reporting/cost_trends.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/costing.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/dashboard_query_service.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/dashboard_sections.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/dish_profitability.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/live_operations_query_service.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/profit_analytics_service.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/quick_analytics.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/quick_analytics_service.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/sales_analytics_service.py,reporting,implemented-domain-owner,Stage 8: focused report owners; canonical catalog/sales writers already extracted; preserved client URLs.
+app/services/reporting/sales_margins.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/sales_patterns.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/sales_summaries.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/waste_analytics_service.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
+app/services/reporting/waste_summary.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
 app/services/restaurant/__init__.py,restaurant,implemented,Domain package; explicit supported imports without forwarding facades.
 app/services/restaurant/profile_service.py,restaurant,implemented,Stage 8 restaurant contact/hours field whitelist and normalized tier reads; subscription/provider fields are not writable.
 app/services/restaurant/settings_service.py,restaurant,implemented,Stage 8 operating policy and locked JSON merges; sales observation writes delegate to sales; POS mode uses integrations endpoint.
@@ -280,7 +295,6 @@ app/services/utils/convert.py,platform,usage-review,Retain generic ORM conversio
 app/services/utils/permissions.py,identity,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/subscription_tiers.py,restaurant,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
 app/services/utils/unit_conversion.py,platform,retain-shared,One canonical cross-domain physical-unit and quantity contract.
-app/services/waste_analytics_service.py,reporting,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
 app/sockets/connection_manager.py,legacy,caller-review,No registered websocket surface; supported order ingestion/tests still import this manager.
 app/utils/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/activity_logging.py,platform,implemented,Shared best-effort audit serialization and savepoint-isolated recording.

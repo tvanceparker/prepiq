@@ -2,7 +2,7 @@
 
 Reviewed October 10, 2026 on `refactor/backend-services` at `f2c35d3`, before implementation changes. This is a proposal based on the current checkout, not a description of a completed refactor.
 
-Follow-up: stage 8 identity/restaurant configuration is also implemented; see [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing and alert recovery remain. Stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
+Follow-up: stage 8 identity/restaurant configuration is also implemented; see [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing is also implemented; see [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md). Alert recovery remains. Stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
 
 ## Scope and evidence
 
@@ -416,7 +416,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/admin_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 538 | Separate supported user/tenant diagnostics as useful; retain active role APIs. |
 | [app/services/alerts_service.py](../app/services/alerts_service.py) | 420 | Retain records/queries; delegate repair to domain workflows; share activity recording. |
 | [app/services/auth_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 156 | Retain supported authentication/device operations; narrow shared context/logging. |
-| [app/services/dashboard_service.py](../app/services/dashboard_service.py) | 1192 | Retain overview aggregation; move imports to sales and menu writes to catalog. |
+| [app/services/dashboard_service.py](../app/services/reporting/dashboard_query_service.py) | 1192 | Retain overview aggregation; move imports to sales and menu writes to catalog. |
 | [app/services/eod_service.py](EOD_REFACTOR.md) | 1320 | Extract summaries/stages; retain orchestration, durable progress and retry boundaries. |
 | [app/services/forecasting_engine.py](../app/services/forecasting/pipeline.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
 | [app/services/forecasting_engine_basic.py](../app/services/forecasting/basic_service.py) | 839 | Reduce to supported adapter after migrating direct method callers/tests. |
@@ -430,7 +430,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/permission_service.py](../app/services/permission_service.py) | 125 | Bulk maintenance linked to dormant route; retire HTTP surface, assess script ownership. |
 | [app/services/prep_planning_service.py](../app/services/prep/planning_service.py) | 184 | Retain net material planner; name nested planning steps and extract persistence reads. |
 | [app/services/prep_service.py](../app/services/prep/schedule_service.py) | 899 | Split schedule, production and waste; move definition editing to catalog. |
-| [app/services/profit_analytics_service.py](../app/services/profit_analytics_service.py) | 404 | Retain reporting; extract persistence queries; review valuation before sharing costs. |
+| [app/services/profit_analytics_service.py](../app/services/reporting/profit_analytics_service.py) | 404 | Retain reporting; extract persistence queries; review valuation before sharing costs. |
 | [app/services/reorder/__init__.py](../app/services/replenishment/__init__.py) | 11 | Retain minimal package boundary; review exports when modules move. |
 | [app/services/reorder/benchmark.py](../scripts/benchmarks/reorder.py) | 273 | Move offline experiment implementation to tooling; migrate script/test imports. |
 | [app/services/reorder/context_builder.py](../app/services/replenishment/context_builder.py) | 451 | Move to replenishment; inject focused data loaders instead of entire engine. |
@@ -456,7 +456,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/utils/recipe_usage.py](../app/services/catalog/recipe_usage.py) | 66 | Move shared quantity expansion to catalog; preserve units and typed references. |
 | [app/services/utils/subscription_tiers.py](../app/services/utils/subscription_tiers.py) | 17 | Retain one shared Basic/Full normalization rule. |
 | [app/services/utils/unit_conversion.py](../app/services/utils/unit_conversion.py) | 114 | Retain shared physical unit primitive; modernize imports only as touched. |
-| [app/services/waste_analytics_service.py](../app/services/waste_analytics_service.py) | 216 | Retain reporting; narrow date queries; review units and valuation separately. |
+| [app/services/waste_analytics_service.py](../app/services/reporting/waste_analytics_service.py) | 216 | Retain reporting; narrow date queries; review units and valuation separately. |
 | [app/sockets/connection_manager.py](../app/sockets/connection_manager.py) | 32 | Retirement candidate after removing OrderService/test dependency; no mounted websocket API. |
 | [app/utils/__init__.py](../app/utils/__init__.py) | 0 | Retain minimal package boundary; review exports when modules move. |
 | [app/utils/business_date.py](../app/utils/business_date.py) | 30 | Retain cross-domain primitive and supported callers. |

@@ -86,15 +86,15 @@ The current backend is organized around these major operational domains:
 The current service layer includes:
 
 - `AuthService`
-- `DashboardService`
+- `DashboardQueryService`, `QuickAnalyticsService`, `LiveOperationsQueryService` (`reporting/`)
 - `ForecastQueryService`
 - `MenuService`
 - Focused inventory, purchasing and replenishment owners
 - `PurchaseOrderService` (`app/services/purchasing/order_service.py`)
 - `InventoryStatsService`
 - `PrepScheduleService`, `PrepPlanningService`, `PrepProductionService`
-- `ProfitAnalyticsService`
-- `WasteAnalyticsService`
+- `SalesAnalyticsService`, `ProfitAnalyticsService` (`reporting/`)
+- `WasteAnalyticsService` and explicit costing policies (`reporting/`)
 - `AlertsService`
 - `TeamService`
 - `AccountService`, `UserAdministrationService`, `RoleAdministrationService` (`identity/`)

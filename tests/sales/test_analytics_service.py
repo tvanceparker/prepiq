@@ -98,8 +98,8 @@ async def test_full_reports_keep_current_supplier_valuation_without_batch_cost_c
 ):
     await seed(sales_db)
     service = SalesAnalyticsService(sales_db, 1, "full")
-    assert await service.calculate_recipe_cost(11) == Decimal("2.00")
-    assert await service.calculate_recipe_cost(12) == Decimal("0.00")
+    assert (await service.valuation.for_menu_items([11]))[11] == Decimal("2.00")
+    assert (await service.valuation.for_menu_items([12]))[12] == Decimal("0.00")
     breakdown = await service.get_sales_breakdown_pro(DAY, DAY, by_revenue)
     burger = next(
         r

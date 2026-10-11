@@ -166,8 +166,11 @@ from app.services.replenishment.stock_watch_service import StockWatchService
 from app.services.replenishment.material_forecast import MaterialForecastReader
 from app.services.purchasing.suggestion_order_service import SuggestionOrderService
 from app.services.purchasing.order_service import PurchaseOrderService
-from app.services.dashboard_service import DashboardService
-from app.services.profit_analytics_service import ProfitAnalyticsService
+from app.services.reporting.dashboard_query_service import DashboardQueryService
+from app.services.reporting.quick_analytics_service import QuickAnalyticsService
+from app.services.reporting.live_operations_query_service import LiveOperationsQueryService
+from app.services.reporting.waste_analytics_service import WasteAnalyticsService
+from app.services.reporting.profit_analytics_service import ProfitAnalyticsService
 from app.services.eod.query_service import EODQueryService
 from app.services.alerts_service import AlertsService
 from app.services.team_service import TeamService
@@ -175,7 +178,10 @@ from app.services.order_service import OrderService
 
 
 get_menu_service = build_service(MenuService)
-get_dashboard_service = build_service(DashboardService)
+get_dashboard_query_service = build_service(DashboardQueryService)
+get_quick_analytics_service = build_service(QuickAnalyticsService)
+get_live_operations_query_service = build_service(LiveOperationsQueryService)
+get_waste_analytics_service = build_service(WasteAnalyticsService)
 get_replenishment_preview_service = build_service(ReplenishmentPreviewService)
 get_stock_watch_service = build_service(StockWatchService)
 get_material_forecast_reader = build_service(MaterialForecastReader)

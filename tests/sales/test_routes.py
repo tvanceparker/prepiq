@@ -60,12 +60,12 @@ def test_existing_route_contracts_and_removed_writers():
     # This boundary is implemented now, so prevent future route/repository shortcuts.
     for module in [pos_mappings_routes]:
         assert "app.repositories" not in Path(module.__file__).read_text()
-    from app.services.dashboard_service import DashboardService
+    from app.services.reporting.dashboard_query_service import DashboardQueryService
     from app.services.forecasting.query_service import ForecastQueryService
     from app.services.restaurant.settings_service import RestaurantSettingsService
     from app.services.identity.role_administration_service import RoleAdministrationService
 
-    assert not hasattr(DashboardService, "upload_sales_data")
+    assert not hasattr(DashboardQueryService, "upload_sales_data")
     assert not hasattr(ForecastQueryService, "create_sale")
     assert not Path("app/services/sales_forecast_service.py").exists()
     assert not hasattr(RestaurantSettingsService, "update_pos_mode_settings")
