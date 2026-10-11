@@ -21,7 +21,7 @@ flowchart TD
   W --> V[Review incomplete data, infeasible packs, shortages or stock discrepancies]
 ```
 
-`EODService` owns stage persistence and retries. `ForecastingEngine.run_forecasting_pipeline` owns the frozen forecast snapshot; Basic uses the same pipeline. `RecipeUsageExpander` owns typed recipe references and conversions. `PrepPlanningService` owns net production/material demand. `ReorderContextBuilder`, `PolicyCalculator`, and `pack_order` respectively own context, quantity rules, and the physical purchase contract. `InventoryConsumption` owns actual lot allocation.
+`EODService` owns stage persistence and retries; [EOD_REFACTOR.md](../docs/EOD_REFACTOR.md) describes the current composed stages and checkpoint behavior. Completed recommendation checkpoints, including empty results, are replayed without recomputing against changed settings. `ForecastingEngine.run_forecasting_pipeline` owns the frozen forecast snapshot; Basic uses the same pipeline. `RecipeUsageExpander` owns typed recipe references and conversions. `PrepPlanningService` owns net production/material demand. `ReorderContextBuilder`, `PolicyCalculator`, and `pack_order` respectively own context, quantity rules, and the physical purchase contract. `InventoryConsumption` owns actual lot allocation.
 
 Sales consume a prepared batch, without consuming that batch's raw inputs again. Completing production consumes its direct raw or already-produced child inputs and creates one output lot. Receipts add a physical quantity once. Waste and expiry consume remaining lot balances; prepared waste has a batch identity and nullable raw ingredient identity. Quantities are stored to six decimal places; money keeps its monetary precision.
 

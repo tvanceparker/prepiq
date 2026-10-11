@@ -10,7 +10,7 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch, ANY
 
 from app.db.models.inventory_lot_orm import LotStatus
-from app.services.eod_service import EODService
+from app.services.eod.service import EODService
 from app.services.purchasing.notes import parse_purchase_order_notes
 
 
@@ -23,22 +23,22 @@ class TestEODServiceUnit:
     ):
         """Test sales aggregation with ingredient-based recipes."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         
-        service.sales_repo.get_by_date = AsyncMock(return_value=sample_sales_data[:1])
-        service.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
+        service.sales.sales_repo.get_by_date = AsyncMock(return_value=sample_sales_data[:1])
+        service.sales.inventory_helper.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
             MagicMock(recipe_id=301)
         ])
-        service.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
+        service.sales.inventory_helper.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
             MagicMock(
                 ingredient_type="ingredient",
                 reference_id=1001,
                 quantity_used=Decimal("0.25")
             )
         ])
-        service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(unit="lb"))
+        service.sales.inventory_helper.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(unit="lb"))
         
-        result = await service.aggregate_daily_sales(date(2025, 11, 20))
+        result = await service.sales.aggregate_daily_sales(date(2025, 11, 20))
         
         assert len(result) >= 1
         assert any(item["ingredient_id"] == 1001 for item in result)
@@ -52,24 +52,24 @@ class TestEODServiceUnit:
     ):
         """Test sales aggregation with batch recipes."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         
-        service.sales_repo.get_by_date = AsyncMock(return_value=sample_sales_data[:1])
-        service.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
+        service.sales.sales_repo.get_by_date = AsyncMock(return_value=sample_sales_data[:1])
+        service.sales.inventory_helper.menu_item_recipe_repo.get_by_menu_item = AsyncMock(return_value=[
             MagicMock(recipe_id=301)
         ])
-        service.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
+        service.sales.inventory_helper.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(return_value=[
             MagicMock(
                 ingredient_type="batch",
                 reference_id=5001,
                 quantity_used=Decimal("2.00")
             )
         ])
-        service.batch_recipe_repo.get_by_id = AsyncMock(return_value=MagicMock(
+        service.sales.inventory_helper.batch_recipe_repo.get_by_id = AsyncMock(return_value=MagicMock(
             yield_unit="count"
         ))
         
-        result = await service.aggregate_daily_sales(date(2025, 11, 20))
+        result = await service.sales.aggregate_daily_sales(date(2025, 11, 20))
         
         assert len(result) >= 1
         assert any(item.get("batch_recipe_id") == 5001 for item in result)
@@ -82,10 +82,10 @@ class TestEODServiceUnit:
         self, mock_db_session, restaurant_id, sample_sales_data
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
 
-        service.sales_repo.get_by_date = AsyncMock(return_value=sample_sales_data[:1])
-        service.menu_item_recipe_repo.get_by_menu_item = AsyncMock(
+        service.sales.sales_repo.get_by_date = AsyncMock(return_value=sample_sales_data[:1])
+        service.sales.inventory_helper.menu_item_recipe_repo.get_by_menu_item = AsyncMock(
             return_value=[MagicMock(recipe_id=301)]
         )
 
@@ -113,17 +113,17 @@ class TestEODServiceUnit:
                 ]
             return []
 
-        service.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(
+        service.sales.inventory_helper.recipe_ingredient_repo.get_by_recipe_id = AsyncMock(
             side_effect=get_recipe_components
         )
-        service.ingredient_repo.get_by_id = AsyncMock(
+        service.sales.inventory_helper.ingredient_repo.get_by_id = AsyncMock(
             return_value=MagicMock(unit="lb")
         )
-        service.batch_recipe_repo.get_by_id = AsyncMock(
+        service.sales.inventory_helper.batch_recipe_repo.get_by_id = AsyncMock(
             return_value=MagicMock(yield_unit="count")
         )
 
-        result = await service.aggregate_daily_sales(date(2025, 11, 20))
+        result = await service.sales.aggregate_daily_sales(date(2025, 11, 20))
 
         ingredient_usage = next(item for item in result if item.get("ingredient_id") == 1001)
         batch_usage = next(item for item in result if item.get("batch_recipe_id") == 5001)
@@ -139,11 +139,11 @@ class TestEODServiceUnit:
     ):
         """Test sales aggregation when no sales data exists."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         
-        service.sales_repo.get_by_date = AsyncMock(return_value=[])
+        service.sales.sales_repo.get_by_date = AsyncMock(return_value=[])
         
-        result = await service.aggregate_daily_sales(date(2025, 11, 20))
+        result = await service.sales.aggregate_daily_sales(date(2025, 11, 20))
         
         assert result == []
 
@@ -153,7 +153,7 @@ class TestEODServiceUnit:
     ):
         """Test inventory deduction for ingredient-based usage."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         
         usage_summary = [
             {
@@ -176,16 +176,16 @@ class TestEODServiceUnit:
             ],
             "failures": [],
         }
-        service.inventory_helper.deduct_usage_summary = AsyncMock(return_value=helper_return)
+        service.sales.inventory_helper.deduct_usage_summary = AsyncMock(return_value=helper_return)
 
-        result = await service.deduct_ingredients_from_inventory(
+        result = await service.sales.deduct_ingredients_from_inventory(
             usage_summary, date(2025, 11, 20)
         )
 
         assert result["message"] == "Inventory successfully deducted for sales."
         assert len(result["deducted_items"]) == 1
         assert result["deducted_items"][0]["ingredient_id"] == 1001
-        service.inventory_helper.deduct_usage_summary.assert_awaited_once_with(
+        service.sales.inventory_helper.deduct_usage_summary.assert_awaited_once_with(
             usage_summary,
             reference_type="eod_sales",
             reference_id=20251120,
@@ -197,7 +197,7 @@ class TestEODServiceUnit:
     ):
         """Test inventory deduction for batch-based usage."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         
         usage_summary = [
             {
@@ -221,23 +221,23 @@ class TestEODServiceUnit:
             ],
             "failures": [],
         }
-        service.inventory_helper.deduct_usage_summary = AsyncMock(return_value=helper_return)
+        service.sales.inventory_helper.deduct_usage_summary = AsyncMock(return_value=helper_return)
 
-        result = await service.deduct_ingredients_from_inventory(
+        result = await service.sales.deduct_ingredients_from_inventory(
             usage_summary, date(2025, 11, 20)
         )
 
         assert len(result["deducted_items"]) == 1
         assert result["deducted_items"][0]["batch_recipe_id"] == 5001
-        service.inventory_helper.deduct_usage_summary.assert_awaited_once()
+        service.sales.inventory_helper.deduct_usage_summary.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_deduct_ingredients_handles_no_usage(self, mock_db_session, restaurant_id):
         """Ensure deduction helper handles empty summaries gracefully."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
 
-        result = await service.deduct_ingredients_from_inventory(
+        result = await service.sales.deduct_ingredients_from_inventory(
             [], date(2025, 11, 20)
         )
 
@@ -245,16 +245,16 @@ class TestEODServiceUnit:
         assert result["deducted_items"] == []
 
     @pytest.mark.asyncio
-    async def test_auto_deduct_spoilage_placeholder(
+    async def test_expiry_with_no_lots(
         self, mock_db_session, restaurant_id
     ):
-        """Test spoilage deduction placeholder logs execution."""
+        """Expiry with no eligible lots needs no stock write."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.inventory_lot_repo.get_expired_available_lots = AsyncMock(return_value=[])
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.expiry.inventory_lot_repo.get_expired_available_lots = AsyncMock(return_value=[])
         
         # Should not raise
-        await service.auto_deduct_spoilage(date(2025, 11, 20))
+        await service.expiry.write_off_expired_lots(date(2025, 11, 20))
 
     @pytest.mark.asyncio
     async def test_auto_deduct_spoilage_skips_already_logged_lot(
@@ -262,7 +262,7 @@ class TestEODServiceUnit:
     ):
         """A rerun should not decrement inventory twice for a lot already written off."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
 
         expired_lot = MagicMock(
             lot_id=55,
@@ -271,7 +271,7 @@ class TestEODServiceUnit:
             ingredient_id=1001,
             unit="lb",
         )
-        service.inventory_lot_repo.get_expired_available_lots = AsyncMock(return_value=[expired_lot])
+        service.expiry.inventory_lot_repo.get_expired_available_lots = AsyncMock(return_value=[expired_lot])
         locked_inventory = MagicMock(quantity_on_hand=Decimal("0"))
         locked_lot = MagicMock(status=LotStatus.expired)
         inventory_result = MagicMock()
@@ -279,7 +279,7 @@ class TestEODServiceUnit:
         lot_result = MagicMock()
         lot_result.scalar_one_or_none.return_value = locked_lot
         mock_db_session.execute.side_effect = [inventory_result, lot_result]
-        await service.auto_deduct_spoilage(date(2025, 11, 20))
+        await service.expiry.write_off_expired_lots(date(2025, 11, 20))
         mock_db_session.add.assert_not_called()
 
     @pytest.mark.asyncio
@@ -288,10 +288,10 @@ class TestEODServiceUnit:
     ):
         """Test forecast generation delegates to forecasting engine."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.forecasting_engine = mock_forecasting_engine
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecasting_engine = mock_forecasting_engine
         
-        result = await service.generate_forecast(
+        result = await service.forecasts.generate_forecast(
             forecast_date=date(2025, 11, 20),
             forecast_horizon_days=30,
             reorder_horizon_days=30,
@@ -311,8 +311,8 @@ class TestEODServiceUnit:
     ):
         """Test PO suggestion generation from ingredient forecast."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
         run_date = date(2025, 11, 20)
         
         ingredient_forecast = {
@@ -326,15 +326,15 @@ class TestEODServiceUnit:
             }
         }
         
-        service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
+        service.reorder.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
             return_value=[sample_suppliers[0]]
         )
-        service.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+        service.reorder.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(
             return_value=sample_inventory[0]
         )
-        service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Test Ingredient"))
-        service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Supplier 501"))
-        service.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
+        service.reorder.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Test Ingredient"))
+        service.reorder.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Supplier 501"))
+        service.reorder.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": sample_suppliers[0],
                 "reason_code": "preferred_lowest_priority",
@@ -344,7 +344,7 @@ class TestEODServiceUnit:
                 "pricing_available": True,
             }
         )
-        service.reorder_engine.build_reorder_decision = AsyncMock(
+        service.reorder.reorder_engine.build_reorder_decision = AsyncMock(
             return_value={
                 "current_stock": Decimal("100.00"),
                 "current_unit": "lb",
@@ -370,7 +370,7 @@ class TestEODServiceUnit:
         explanation_mock = MagicMock(return_value={"summary": "ok"})
         monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
         
-        result = await service.generate_suggested_purchase_orders(
+        result = await service.reorder.generate_suggested_purchase_orders(
             ingredient_forecast,
             run_date=run_date,
         )
@@ -379,7 +379,7 @@ class TestEODServiceUnit:
         assert result[0]["ingredient_id"] == 1001
         assert result[0]["supplier_id"] == 501
         assert "suggested_packs_to_order" in result[0]
-        service.po_suggestion_repo.replace_for_run_date.assert_awaited_once_with(
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date.assert_awaited_once_with(
             run_date,
             result,
         )
@@ -389,8 +389,8 @@ class TestEODServiceUnit:
         self, monkeypatch, mock_db_session, restaurant_id, sample_suppliers, sample_inventory
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
         run_date = date(2025, 11, 20)
 
         ingredient_forecast = {
@@ -404,15 +404,15 @@ class TestEODServiceUnit:
             }
         }
 
-        service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
+        service.reorder.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
             return_value=[sample_suppliers[0]]
         )
-        service.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+        service.reorder.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(
             return_value=sample_inventory[0]
         )
-        service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Test Ingredient"))
-        service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Supplier 501"))
-        service.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
+        service.reorder.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Test Ingredient"))
+        service.reorder.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Supplier 501"))
+        service.reorder.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": sample_suppliers[0],
                 "reason_code": "preferred_lowest_priority",
@@ -422,7 +422,7 @@ class TestEODServiceUnit:
                 "pricing_available": True,
             }
         )
-        service.reorder_engine.build_reorder_decision = AsyncMock(
+        service.reorder.reorder_engine.build_reorder_decision = AsyncMock(
             return_value={
                 "current_stock": Decimal("100.00"),
                 "current_unit": "lb",
@@ -448,11 +448,11 @@ class TestEODServiceUnit:
         explanation_mock = MagicMock(return_value={"summary": "ok"})
         monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
 
-        with patch('app.services.eod_service.date') as mock_date:
+        with patch('app.services.eod.reorder_stage.date') as mock_date:
             mock_date.today.return_value = date(2026, 1, 15)
             mock_date.side_effect = lambda *args, **kwargs: date(*args, **kwargs)
 
-            result = await service.generate_suggested_purchase_orders(
+            result = await service.reorder.generate_suggested_purchase_orders(
                 ingredient_forecast,
                 run_date=run_date,
             )
@@ -467,9 +467,9 @@ class TestEODServiceUnit:
     ):
         """Test PO generation skips ingredients with zero reorder quantity."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Ingredient", is_active=True))
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.reorder.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Ingredient", is_active=True))
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
         
         ingredient_forecast = {
             1001: {
@@ -479,13 +479,13 @@ class TestEODServiceUnit:
             }
         }
         
-        service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
+        service.reorder.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
             return_value=[sample_suppliers[0]]
         )
-        service.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+        service.reorder.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(
             return_value=MagicMock(quantity_on_hand=Decimal("5.00"), shelf_life_days=7, unit="lb")
         )
-        service.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
+        service.reorder.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": sample_suppliers[0],
                 "reason_code": "preferred_lowest_priority",
@@ -495,7 +495,7 @@ class TestEODServiceUnit:
                 "pricing_available": True,
             }
         )
-        service.reorder_engine.build_reorder_decision = AsyncMock(
+        service.reorder.reorder_engine.build_reorder_decision = AsyncMock(
             return_value={
                 "current_stock": Decimal("5.00"),
                 "current_unit": "lb",
@@ -519,7 +519,7 @@ class TestEODServiceUnit:
             }
         )
         
-        result = await service.generate_suggested_purchase_orders(ingredient_forecast)
+        result = await service.reorder.generate_suggested_purchase_orders(ingredient_forecast)
         
         assert len(result) == 0
 
@@ -528,9 +528,9 @@ class TestEODServiceUnit:
         self, mock_db_session, restaurant_id, sample_suppliers
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Ingredient", is_active=True))
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.reorder.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Ingredient", is_active=True))
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
 
         ingredient_forecast = {
             1001: {
@@ -540,13 +540,13 @@ class TestEODServiceUnit:
             }
         }
 
-        service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
+        service.reorder.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
             return_value=[sample_suppliers[0]]
         )
-        service.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+        service.reorder.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(
             return_value=MagicMock(quantity_on_hand=Decimal("5.00"), shelf_life_days=7, unit="lb")
         )
-        service.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
+        service.reorder.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": sample_suppliers[0],
                 "reason_code": "preferred_lowest_priority",
@@ -583,11 +583,11 @@ class TestEODServiceUnit:
                 "abc_defaulted": False,
             }
 
-        service.reorder_engine.build_reorder_decision = AsyncMock(
+        service.reorder.reorder_engine.build_reorder_decision = AsyncMock(
             side_effect=capture_build_reorder_decision
         )
 
-        result = await service.generate_suggested_purchase_orders(ingredient_forecast)
+        result = await service.reorder.generate_suggested_purchase_orders(ingredient_forecast)
 
         assert result == []
         assert captured_call["daily_forecast"] == []
@@ -599,24 +599,24 @@ class TestEODServiceUnit:
         self, monkeypatch, mock_db_session, restaurant_id, sample_suppliers
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         run_date = date(2025, 11, 20)
 
         supplier = sample_suppliers[0]
         supplier.shelf_life_days = 7
-        service.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
+        service.reorder.recommendations.ingredient_supplier_repo.get_all_by_ingredient_id = AsyncMock(
             return_value=[supplier]
         )
-        service.inventory_repo.get_inventory_by_ingredient = AsyncMock(
+        service.reorder.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(
             return_value=MagicMock(
                 quantity_on_hand=Decimal("5.00"),
                 unit="lb",
                 shelf_life_days=None,
             )
         )
-        service.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Test Ingredient"))
-        service.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Supplier 501"))
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.reorder.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Test Ingredient"))
+        service.reorder.recommendations.supplier_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Supplier 501"))
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
 
         ingredient_forecast = {
             1001: {
@@ -629,7 +629,7 @@ class TestEODServiceUnit:
             }
         }
 
-        service.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
+        service.reorder.reorder_engine.context_builder.choose_supplier_option = AsyncMock(
             return_value={
                 "supplier": supplier,
                 "reason_code": "preferred_lowest_priority",
@@ -639,7 +639,7 @@ class TestEODServiceUnit:
                 "pricing_available": True,
             }
         )
-        service.reorder_engine.build_reorder_decision = AsyncMock(
+        service.reorder.reorder_engine.build_reorder_decision = AsyncMock(
             return_value={
                 "current_stock": Decimal("5.00"),
                 "current_unit": "lb",
@@ -665,7 +665,7 @@ class TestEODServiceUnit:
         explanation_mock = MagicMock(return_value={"summary": "ok"})
         monkeypatch.setattr(recommendation_module, "build_explanation_payload", explanation_mock)
 
-        await service.generate_suggested_purchase_orders(
+        await service.reorder.generate_suggested_purchase_orders(
             ingredient_forecast,
             run_date=run_date,
         )
@@ -679,10 +679,10 @@ class TestEODServiceUnit:
     ):
         """Test writing purchase orders to database."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.po_suggestion_repo.mark_written_for_supplier = AsyncMock()
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.orders.suggestions.po_suggestion_repo.mark_written_for_supplier = AsyncMock()
         
-        service.purchase_order_suggestions = [
+        suggestions = [
             {
                 "ingredient_id": 1001,
                 "ingredient_supplier_id": 3001,
@@ -706,19 +706,19 @@ class TestEODServiceUnit:
         ]
         
         mock_order = MagicMock(order_id=7001)
-        service.purchase_order_repo.create = AsyncMock(return_value=mock_order)
-        service.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
-        service.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(return_value=None)
-        service.purchase_order_item_repo.create = AsyncMock()
-        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
-        service.ingredient_supplier_repo.get_price_per_unit = AsyncMock(return_value=Decimal("4.50"))
-        service.purchase_order_repo.update = AsyncMock()
+        service.orders.purchase_order_repo.create = AsyncMock(return_value=mock_order)
+        service.orders.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
+        service.orders.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(return_value=None)
+        service.orders.purchase_order_service.purchase_order_item_repo.create = AsyncMock()
+        service.orders.purchase_order_service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
+        service.orders.ingredient_supplier_repo.get_price_per_unit = AsyncMock(return_value=Decimal("4.50"))
+        service.orders.purchase_order_repo.update = AsyncMock()
         
-        await service.write_purchase_orders_to_db(run_date=date(2025, 11, 20))
+        await service.orders.write_purchase_orders_to_db(suggestions=suggestions, run_date=date(2025, 11, 20))
         
         # Should create one order (grouped by supplier)
-        service.purchase_order_repo.create.assert_called_once()
-        create_payload = service.purchase_order_repo.create.await_args.args[0]
+        service.orders.purchase_order_repo.create.assert_called_once()
+        create_payload = service.orders.purchase_order_repo.create.await_args.args[0]
         assert create_payload["order_date"] == date(2025, 11, 21)
         assert create_payload["status"] == "cart"
         parsed_notes = parse_purchase_order_notes(create_payload["notes"])
@@ -727,9 +727,9 @@ class TestEODServiceUnit:
         assert parsed_notes["review_context"]["source_type"] == "eod_auto"
         assert len(parsed_notes["review_context"]["explanation_items"]) == 2
         # Should create two items
-        assert service.purchase_order_item_repo.create.call_count == 2
+        assert service.orders.purchase_order_service.purchase_order_item_repo.create.call_count == 2
         # Should update order with total price
-        service.purchase_order_repo.update.assert_called_once()
+        service.orders.purchase_order_repo.update.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_write_purchase_orders_no_suggestions(
@@ -737,24 +737,24 @@ class TestEODServiceUnit:
     ):
         """Test writing POs when no suggestions exist."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.purchase_order_suggestions = []
-        service.purchase_order_repo.create = AsyncMock()
-        service.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        suggestions = []
+        service.orders.purchase_order_repo.create = AsyncMock()
+        service.orders.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
         
-        await service.write_purchase_orders_to_db(run_date=date(2025, 11, 20))
+        await service.orders.write_purchase_orders_to_db(suggestions=suggestions, run_date=date(2025, 11, 20))
         
-        service.purchase_order_repo.create.assert_not_called()
+        service.orders.purchase_order_repo.create.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_write_purchase_orders_to_db_skips_existing_eod_auto_order(
         self, mock_db_session, restaurant_id
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.po_suggestion_repo.mark_written_for_supplier = AsyncMock()
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.orders.suggestions.po_suggestion_repo.mark_written_for_supplier = AsyncMock()
 
-        service.purchase_order_suggestions = [
+        suggestions = [
             {
                 "ingredient_id": 1001,
                 "ingredient_supplier_id": 3001,
@@ -767,34 +767,21 @@ class TestEODServiceUnit:
             }
         ]
 
-        service.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(
+        service.orders.purchase_order_repo.get_existing_eod_auto_order = AsyncMock(
             return_value=MagicMock(order_id=7001)
         )
-        service.purchase_order_repo.create = AsyncMock()
-        service.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
-        service.purchase_order_item_repo.create = AsyncMock()
-        service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
-        service.purchase_order_repo.update = AsyncMock()
+        service.orders.purchase_order_repo.create = AsyncMock()
+        service.orders.purchase_order_service._validate_references = AsyncMock()  # Tenant/reference rules use real repositories in purchasing tests.
+        service.orders.purchase_order_service.purchase_order_item_repo.create = AsyncMock()
+        service.orders.purchase_order_service.purchase_order_item_repo.list_for_order = AsyncMock(return_value=[])
+        service.orders.purchase_order_repo.update = AsyncMock()
 
-        await service.write_purchase_orders_to_db(run_date=date(2025, 11, 20))
+        await service.orders.write_purchase_orders_to_db(suggestions=suggestions, run_date=date(2025, 11, 20))
 
-        service.purchase_order_repo.create.assert_not_called()
-        service.purchase_order_item_repo.create.assert_not_called()
-        service.purchase_order_repo.update.assert_not_called()
+        service.orders.purchase_order_repo.create.assert_not_called()
+        service.orders.purchase_order_service.purchase_order_item_repo.create.assert_not_called()
+        service.orders.purchase_order_repo.update.assert_not_called()
 
-    @pytest.mark.asyncio
-    async def test_check_sales_data_exists(
-        self, mock_db_session, restaurant_id
-    ):
-        """Test sales data existence check."""
-        service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.sales_repo.sales_exist_for_dates = AsyncMock(return_value=True)
-        
-        result = await service.check_sales_data_exists(date(2025, 11, 20))
-        
-        assert result is True
-        service.sales_repo.sales_exist_for_dates.assert_called_once_with([date(2025, 11, 20)])
 
 
 class TestEODServiceStages:
@@ -806,14 +793,14 @@ class TestEODServiceStages:
     ):
         """Test sales deduction stage execution."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.aggregate_daily_sales = AsyncMock(return_value=[{"ingredient_id": 1001}])
-        service.deduct_ingredients_from_inventory = AsyncMock()
-        service._is_real_time_deduction_enabled = AsyncMock(return_value=False)
+        service.sales.aggregate_daily_sales = AsyncMock(return_value=[{"ingredient_id": 1001}])
+        service.sales.deduct_ingredients_from_inventory = AsyncMock()
+
         
         ledger = sample_eod_ledger
-        result = await service._stage_sales_deduction(date(2025, 11, 20), ledger)
+        result = await service.sales.run(date(2025, 11, 20), ledger)
         
         assert result == 1
         service.ledger_repo.mark_stage_complete.assert_called_once()
@@ -824,34 +811,34 @@ class TestEODServiceStages:
     ):
         """Test sales deduction stage skips when already complete."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.aggregate_daily_sales = AsyncMock()
-        service._is_real_time_deduction_enabled = AsyncMock(return_value=False)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.sales.aggregate_daily_sales = AsyncMock()
+
         
         ledger = sample_eod_ledger
         ledger.sales_deducted = True
         
-        result = await service._stage_sales_deduction(date(2025, 11, 20), ledger)
+        result = await service.sales.run(date(2025, 11, 20), ledger)
         
         assert result == 0
-        service.aggregate_daily_sales.assert_not_called()
+        service.sales.aggregate_daily_sales.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_stage_sales_deduction_reconciles_real_time_mode(
+    async def test_stage_sales_deduction_completes_empty_day(
         self, mock_db_session, restaurant_id, sample_eod_ledger
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
-        service.aggregate_daily_sales = AsyncMock(return_value=[])
-        service._is_real_time_deduction_enabled = AsyncMock(return_value=True)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.sales.aggregate_daily_sales = AsyncMock(return_value=[])
+
         service.ledger_repo.mark_stage_complete = AsyncMock()
 
         ledger = sample_eod_ledger
 
-        result = await service._stage_sales_deduction(date(2025, 11, 20), ledger)
+        result = await service.sales.run(date(2025, 11, 20), ledger)
 
         assert result == 0
-        service.aggregate_daily_sales.assert_awaited_once_with(date(2025, 11, 20))
+        service.sales.aggregate_daily_sales.assert_awaited_once_with(date(2025, 11, 20))
         service.ledger_repo.mark_stage_complete.assert_awaited_once()
 
     @pytest.mark.asyncio
@@ -860,12 +847,12 @@ class TestEODServiceStages:
     ):
         """Test forecast stage execution."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.generate_forecast = AsyncMock(return_value={1001: {"unit": "lb"}})
+        service.forecasts.generate_forecast = AsyncMock(return_value={1001: {"unit": "lb"}})
         
         ledger = sample_eod_ledger
-        result = await service._stage_forecast(date(2025, 11, 20), ledger, 30, 30)
+        result = await service.forecasts.run(date(2025, 11, 20), ledger, 30, 30)
         
         assert 1001 in result
         service.ledger_repo.mark_stage_complete.assert_called_once()
@@ -876,79 +863,72 @@ class TestEODServiceStages:
     ):
         """Test reorder stage execution."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.reorder_engine.classify_all_ingredients = AsyncMock()
-        service.generate_suggested_purchase_orders = AsyncMock(return_value=[{"ingredient_id": 1001}])
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.reorder.reorder_engine.classify_all_ingredients = AsyncMock()
+        service.reorder.generate_suggested_purchase_orders = AsyncMock(return_value=[{"ingredient_id": 1001}])
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
         
         ledger = sample_eod_ledger
         ingredient_forecast = {1001: {"unit": "lb"}}
         
-        result = await service._stage_reorder(
+        result = await service.reorder.run(
             date(2025, 11, 20),
             ledger,
             ingredient_forecast,
-            30,
         )
         
         assert result == 1
-        assert len(service._purchase_order_suggestions) == 1
         # The generator owns durable persistence; this stage retains its returned state.
-        service.po_suggestion_repo.replace_for_run_date.assert_not_awaited()
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_recovery_reuses_exact_units_dates_and_fractional_quantities(self, mock_db_session, restaurant_id):
         from app.services.forecasting.snapshot import encode
         service = EODService(mock_db_session, restaurant_id, "full")
         expected = {1001: {"unit": "kg", "daily_breakdown": [(date(2025, 11, 21), Decimal("0.123"))]}}
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=MagicMock(
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=MagicMock(
             result_snapshot=encode({"version": 1, "aggregated": expected})))
-        assert await service._recover_ingredient_forecast_from_breakdowns(date(2025, 11, 20), 30) == expected
-        service.forecasting_engine.generate_ingredient_breakdown = AsyncMock()
-        service.forecasting_engine.generate_ingredient_breakdown.assert_not_called()
+        assert await service.forecasts.recover_materials(date(2025, 11, 20)) == expected
+        service.forecasts.forecasting_engine.generate_ingredient_breakdown = AsyncMock()
+        service.forecasts.forecasting_engine.generate_ingredient_breakdown.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_recovery_requires_run_provenance(self, mock_db_session, restaurant_id):
         service = EODService(mock_db_session, restaurant_id, "full")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=MagicMock(result_snapshot=None))
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=MagicMock(result_snapshot=None))
         with pytest.raises(ValueError, match="persisted run snapshot"):
-            await service._recover_ingredient_forecast_from_breakdowns(date(2025, 11, 20), 30)
+            await service.forecasts.recover_materials(date(2025, 11, 20))
 
     @pytest.mark.asyncio
     async def test_stage_reorder_recovers_persisted_forecast_after_restart(
         self, mock_db_session, restaurant_id, sample_eod_ledger
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.reorder_engine.classify_all_ingredients = AsyncMock()
-        service.generate_suggested_purchase_orders = AsyncMock(return_value=[{"ingredient_id": 1001}])
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
-        service._recover_ingredient_forecast_from_breakdowns = AsyncMock(
+        service.reorder.reorder_engine.classify_all_ingredients = AsyncMock()
+        service.reorder.generate_suggested_purchase_orders = AsyncMock(return_value=[{"ingredient_id": 1001}])
+        service.orders.suggestions.po_suggestion_repo.replace_for_run_date = AsyncMock()
+        service.forecasts.recover_materials = AsyncMock(
             return_value={1001: {"unit": "lb", "daily_breakdown": []}}
         )
 
         ledger = sample_eod_ledger
         ledger.forecast_completed = True
 
-        result = await service._stage_reorder(
+        result = await service.reorder.run(
             date(2025, 11, 20),
             ledger,
             {},
-            30,
         )
 
         assert result == 1
-        service._recover_ingredient_forecast_from_breakdowns.assert_awaited_once_with(
-            date(2025, 11, 20),
-            30,
-        )
-        service.generate_suggested_purchase_orders.assert_awaited_once_with(
+        service.forecasts.recover_materials.assert_awaited_once_with(date(2025, 11, 20))
+        service.reorder.generate_suggested_purchase_orders.assert_awaited_once_with(
             {1001: {"unit": "lb", "daily_breakdown": []}},
             run_date=date(2025, 11, 20),
         )
-        assert service._purchase_order_suggestions == [{"ingredient_id": 1001}]
 
     @pytest.mark.asyncio
     async def test_stage_po_write_success(
@@ -956,29 +936,30 @@ class TestEODServiceStages:
     ):
         """Test PO write stage execution."""
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.write_purchase_orders_to_db = AsyncMock()
-        service.purchase_order_repo.count_eod_auto_orders_for_run_date = AsyncMock(return_value=1)
-        service._purchase_order_suggestions = [{"ingredient_id": 1001}]
-        service.po_suggestion_repo.list_by_run_date = AsyncMock(return_value=[])
+        service.orders.write_purchase_orders_to_db = AsyncMock()
+        service.orders.purchase_order_repo.count_eod_auto_orders_for_run_date = AsyncMock(return_value=1)
+        suggestions = [{"ingredient_id": 1001}]
+        service.orders.suggestions.load = AsyncMock(return_value=suggestions)
         
         ledger = sample_eod_ledger
-        result = await service._stage_po_write(ledger, date(2025, 11, 20), 30)
+        ledger.reorder_completed = True
+        result = await service.orders.run(ledger, date(2025, 11, 20))
         
         assert result == 1
-        service.write_purchase_orders_to_db.assert_called_once_with(run_date=date(2025, 11, 20))
+        service.orders.write_purchase_orders_to_db.assert_called_once_with(suggestions, date(2025, 11, 20))
 
     @pytest.mark.asyncio
     async def test_stage_po_write_loads_persisted_suggestions_after_restart(
         self, mock_db_session, restaurant_id, sample_eod_ledger
     ):
         service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service.forecasts.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.write_purchase_orders_to_db = AsyncMock()
-        service.purchase_order_repo.count_eod_auto_orders_for_run_date = AsyncMock(return_value=1)
-        service.po_suggestion_repo.list_by_run_date = AsyncMock(
+        service.orders.write_purchase_orders_to_db = AsyncMock()
+        service.orders.purchase_order_repo.count_eod_auto_orders_for_run_date = AsyncMock(return_value=1)
+        service.orders.suggestions.po_suggestion_repo.list_by_run_date = AsyncMock(
             return_value=[
                 MagicMock(
                     ingredient_id=1001,
@@ -1004,43 +985,31 @@ class TestEODServiceStages:
         ledger = sample_eod_ledger
         ledger.reorder_completed = True
 
-        result = await service._stage_po_write(ledger, date(2025, 11, 20), 30)
+        result = await service.orders.run(ledger, date(2025, 11, 20))
 
         assert result == 1
-        service.po_suggestion_repo.list_by_run_date.assert_awaited_once_with(
+        service.orders.suggestions.po_suggestion_repo.list_by_run_date.assert_awaited_once_with(
             date(2025, 11, 20)
         )
-        service.write_purchase_orders_to_db.assert_awaited_once_with(
-            run_date=date(2025, 11, 20)
-        )
+        service.orders.write_purchase_orders_to_db.assert_awaited_once()
+        saved, run_date = service.orders.write_purchase_orders_to_db.await_args.args
+        assert run_date == date(2025, 11, 20)
+        assert saved[0]["ingredient_id"] == 1001
+        assert saved[0]["review_required"] is True
 
     @pytest.mark.asyncio
-    async def test_stage_po_write_recovers_suggestions_from_forecast_when_store_empty(
+    async def test_stage_po_write_preserves_empty_reorder_checkpoint(
         self, mock_db_session, restaurant_id, sample_eod_ledger
     ):
-        service = EODService(mock_db_session, restaurant_id, "master")
-        service.forecast_run_ledger_repo.get_one_by = AsyncMock(return_value=None)
+        service = EODService(mock_db_session, restaurant_id, "full")
+        service.orders.suggestions.load = AsyncMock(return_value=[])
+        service.orders.write_purchase_orders_to_db = AsyncMock()
+        service.orders.purchase_order_repo.count_eod_auto_orders_for_run_date = AsyncMock(return_value=0)
+        service.reorder.generate_suggested_purchase_orders = AsyncMock()
+        service.forecasts.recover_materials = AsyncMock()
         service.ledger_repo.mark_stage_complete = AsyncMock()
-        service.write_purchase_orders_to_db = AsyncMock()
-        service.purchase_order_repo.count_eod_auto_orders_for_run_date = AsyncMock(return_value=1)
-        service.generate_suggested_purchase_orders = AsyncMock(return_value=[{"ingredient_id": 1001}])
-        service.po_suggestion_repo.list_by_run_date = AsyncMock(return_value=[])
-        service.po_suggestion_repo.replace_for_run_date = AsyncMock()
-        service._recover_ingredient_forecast_from_breakdowns = AsyncMock(
-            return_value={1001: {"unit": "lb", "daily_breakdown": []}}
-        )
-
-        ledger = sample_eod_ledger
-        ledger.reorder_completed = True
-
-        result = await service._stage_po_write(ledger, date(2025, 11, 20), 30)
-
-        assert result == 1
-        service._recover_ingredient_forecast_from_breakdowns.assert_awaited_once_with(
-            date(2025, 11, 20),
-            30,
-        )
-        service.generate_suggested_purchase_orders.assert_awaited_once_with(
-            {1001: {"unit": "lb", "daily_breakdown": []}},
-            run_date=date(2025, 11, 20),
-        )
+        sample_eod_ledger.reorder_completed = True
+        assert await service.orders.run(sample_eod_ledger, date(2025, 11, 20)) == 0
+        service.reorder.generate_suggested_purchase_orders.assert_not_awaited()
+        service.forecasts.recover_materials.assert_not_awaited()
+        service.orders.write_purchase_orders_to_db.assert_awaited_once_with([], date(2025, 11, 20))

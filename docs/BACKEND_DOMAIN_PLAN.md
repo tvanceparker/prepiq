@@ -2,13 +2,15 @@
 
 ## Status and scope
 
-This is the target ownership and migration plan for the backend, reviewed October 10, 2026 after purchasing, inventory/receiving, catalog/prep, sales/integrations and forecasting extraction. It defines the owners for the remaining service migrations. Paths and class names below are destinations unless marked implemented.
+This is the target ownership and migration plan for the backend, reviewed October 11, 2026 after purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD extraction. It defines the owners for the remaining service migrations. Paths and class names below are destinations unless marked implemented.
 
 The backend remains one FastAPI application and one database. Keep the existing async SQLAlchemy, tenant-scoped repositories, request dependencies, Basic/Full behavior, and shared web/mobile contracts. Organize services by business responsibility, and give the other layers matching domain ownership.
 
 Stages 1 and 2 are implemented for the purchasing and stock workflows formerly in `InventoryService`, including supplier management, physical receiving, stock queries/counts/adjustments, discrepancies and manual waste. EOD draft creation now calls purchasing. Canonical consumption, deduction, statistics and PO notes moved to their owners, with all supported imports migrated. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md) for behavior, validation and remaining coupling. Stage 3 is also implemented: catalog owns definitions, shared graph/expansion rules and menu imports; prep owns scheduling/planning/completion; inventory receives produced stock. The mixed ingredient/supplier adapter now delegates offer writes to purchasing. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md). Stage 5 is implemented: forecast queries, scoring, persistence, strategies, calendar features and model support have focused owners; inventory statistics reads sales-derived material usage without constructing the pipeline. See [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md).
 
-The original [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md) remains the pre-extraction audit and removal evidence. This document refines its broad proposal into named owners, boundaries, and an execution order. [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps all **271 current Python modules** in `app/`, including persistence models, route/schema adapters, infrastructure, and retirement candidates. Mixed files have multiple destinations; that is a signal to split their responsibilities, not permission for multiple services to write the same business state.
+The original [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md) remains the pre-extraction audit and removal evidence. This document refines its broad proposal into named owners, boundaries, and an execution order. [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps all **280 current Python modules** in `app/`, including persistence models, route/schema adapters, infrastructure, and retirement candidates. Mixed files have multiple destinations; that is a signal to split their responsibilities, not permission for multiple services to write the same business state.
+
+Stage 7 is implemented: EOD composes focused stages, owns durable checkpoints and background sessions, and reads summaries separately from job execution. Root EOD source and the utility runner are retired. See [EOD_REFACTOR.md](EOD_REFACTOR.md). The next slice is stage 8, reporting and configuration.
 
 ## The domain map
 
@@ -101,7 +103,7 @@ Create a class for a cohesive workflow with dependencies or state. Use a plain f
 | Identity | `AuthService`, `AccountService`, `UserAdministrationService`, supported role/permission administration | Auth, account methods in settings, active employee/role operations in admin/team |
 | Restaurant | `RestaurantSettingsService`, `RestaurantAdministrationService`, tier normalization | Restaurant settings and tenant-info/default operations in settings/admin |
 | Alerts | `AlertService`, recovery workflow with explicit domain collaborators | Alerts service; share activity recording through platform support |
-| EOD | `EODService` coordinator, focused stage runners, summary formatter, runner | EOD service, `utils/eod_runner.py`; PO writing and suggestion math call their owners |
+| EOD | `EODService` coordinator, focused stage runners, summary formatter, runner | Implemented `services/eod/` and inventory expiry; PO writing and suggestion math call their owners |
 
 Do not split create/update/delete into separate services merely to reduce line counts. Purchase-order lifecycle methods belong together because they enforce the same order rules. Split query and command services where their dependencies and reasons to change differ substantially, such as dashboard reporting versus inventory mutations.
 
@@ -186,7 +188,7 @@ Complete the ownership map before the next extraction. Then migrate one coherent
 | 4 — Sales and integrations (implemented) | Establish canonical import/mutation/ingestion owners, then POS connection/mapping/sync services. Retain existing endpoints through adapters. | Conflict/import completeness, provider normalization, merchant-to-tenant routing, replay, auth context and rollback. |
 | 5 — Forecasting (implemented) | Separate features/strategies/snapshots/query/scoring/persistence around the canonical pipeline. Decouple inventory statistics from model training. | Frozen snapshot replay, training/inference schema parity, observable-outcome scoring, Basic/Full equivalence, business dates. |
 | 6 — Replenishment (implemented) | Move pure policies/context/projections/pack rules; share EOD/on-demand recommendation assembly and explanation context. | Quantity contracts, confirmed inbound, FEFO expiry projection, cadence/lead times, pack rounding and forecast recovery. |
-| 7 — EOD | Reduce EOD to stage orchestration using the migrated owners; keep explicit checkpoints/commits. | Retry after failures at each stage, movement/order identities, planning-lock behavior, date/timezone edges, summaries. |
+| 7 — EOD (implemented) | Reduce EOD to stage orchestration using the migrated owners; keep explicit checkpoints/commits. | Retry after failures at each stage, movement/order identities, planning-lock behavior, date/timezone edges, summaries. |
 | 8 — Reporting and configuration | Remove remaining writes from reporting; choose costing definitions before consolidation. Split identity/restaurant/admin/settings and alert recovery. | Stable response contracts, valuation fixtures, supported auth/role/account operations, field whitelists, no repair bypasses. |
 | 9 — Retirement and organization | Remove proven-unused facades/wrappers/stubs; group repositories/DTOs consistently; consolidate current docs and archive historical notes. | Supported-caller search, dynamic model/relationship review, full backend checks, valid documentation links, no accidental database drops. |
 

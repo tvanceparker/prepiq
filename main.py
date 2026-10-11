@@ -25,7 +25,7 @@ from app.api.v1 import (
     pos_webhooks,
 )
 from app.api.v1 import pos_mappings_routes
-from app.utils.eod_runner import run_eod_jobs
+from app.services.eod.runner import run_eod_jobs
 import app.db.models  # Register ORM models via package auto-import side effects.
 # import logging
 # logging.basicConfig()

@@ -168,7 +168,7 @@ from app.services.purchasing.suggestion_order_service import SuggestionOrderServ
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.dashboard_service import DashboardService
 from app.services.profit_analytics_service import ProfitAnalyticsService
-from app.services.eod_service import EODService
+from app.services.eod.query_service import EODQueryService
 from app.services.admin_service import AdminService
 from app.services.settings_service import SettingsService
 from app.services.alerts_service import AlertsService
@@ -184,7 +184,7 @@ get_material_forecast_reader = build_service(MaterialForecastReader)
 get_suggestion_order_service = build_service(SuggestionOrderService)
 get_purchase_order_service = build_service(PurchaseOrderService)
 get_profit_analytics_service = build_service(ProfitAnalyticsService)
-get_eod_service = build_service(EODService)
+get_eod_query_service = build_service(EODQueryService)
 get_admin_service = build_service(AdminService)
 get_settings_service = build_service(SettingsService)
 get_alert_service = build_service(AlertsService)

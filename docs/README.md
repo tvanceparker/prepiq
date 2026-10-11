@@ -18,6 +18,7 @@ The files listed below are now the primary docs set for this repository.
 ## New Operational Deep Dives
 
 - `EOD_PIPELINE.md`
+- [EOD_REFACTOR.md](EOD_REFACTOR.md) — implemented orchestration, background sessions, checkpoints and retry tests
 - `FORECASTING_SYSTEM.md`
 - `INVENTORY_DEDUCTION_AND_PO.md`
 - [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) — implemented catalog/prep ownership, graph locking, and production checks

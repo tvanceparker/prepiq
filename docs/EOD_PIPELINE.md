@@ -15,10 +15,11 @@ See also:
 
 The EOD path currently involves:
 
-- `EODService`
+- `app/services/eod/service.py` — `EODService` and its focused stage collaborators
+- `EODQueryService` and pure summary formatting
 - `/eod/summary`
 - `/eod/finalize`
-- the scheduler in `app/utils/eod_runner.py`
+- the scheduler in `app/services/eod/runner.py`
 - EOD and forecast ledger repositories
 
 ## Entry Paths
@@ -49,11 +50,13 @@ This is the main operator-facing inspection endpoint for EOD status.
 
 `run_eod_jobs` iterates restaurants, applies timezone and hours-of-operation logic, and triggers EOD after configured close time plus grace period.
 
-It updates `last_eod_run_date` after successful completion.
+It advances `last_eod_run_date` after successful completion. Each restaurant has an independent execution session; failures stop later dates for that restaurant and leave other restaurants runnable. Manual background tasks also own their sessions.
+
+The implemented extraction, complete checkpoint sequence and deliberate corrections are documented in [EOD_REFACTOR.md](EOD_REFACTOR.md). Forecasting and replenishment perform their domain work; purchasing owns draft creation and inventory owns sales consumption and expiry.
 
 ## Current EOD Summary Model
 
-`EODService.get_eod_run_summary()` returns a structured summary that includes:
+`EODQueryService.get_eod_run_summary()` returns a structured summary that includes:
 
 - run status and status message
 - finalized and running flags
@@ -141,7 +144,8 @@ The scheduler uses:
 
 - restaurant timezone
 - parsed hours of operation
-- close time plus `eod_run_after_close_mins`
+- close time plus `eod_run_after_close_mins` (zero is valid; missing defaults to 60)
+- opening-date ownership for overnight service and the later close instant across DST changes
 - `last_eod_run_date` to avoid repeat execution for the same date
 
 ## Documentation Rule

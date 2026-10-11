@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.eod_service import EODService
+from app.services.eod.query_service import EODQueryService
 
 
 class TestEODRunSummary:
@@ -14,7 +14,7 @@ class TestEODRunSummary:
         mock_db_session,
         restaurant_id,
     ):
-        service = EODService(mock_db_session, restaurant_id, "master")
+        service = EODQueryService(mock_db_session, restaurant_id, "master")
         run_date = date.today()
 
         ledger = MagicMock(
@@ -87,7 +87,7 @@ class TestEODRunSummary:
         mock_db_session,
         restaurant_id,
     ):
-        service = EODService(mock_db_session, restaurant_id, "master")
+        service = EODQueryService(mock_db_session, restaurant_id, "master")
         run_date = date.today() - timedelta(days=1)
 
         ledger = MagicMock(
@@ -142,7 +142,7 @@ class TestEODRunSummary:
         mock_db_session,
         restaurant_id,
     ):
-        service = EODService(mock_db_session, restaurant_id, "master")
+        service = EODQueryService(mock_db_session, restaurant_id, "master")
         latest_run_date = date.today()
         historical_run_date = latest_run_date - timedelta(days=2)
 

@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app.db.models.alerts_orm import Alert
 from app.db.models.ingredient_supplier_orm import IngredientSupplier
 from app.db.models.ingredients_orm import Ingredient
-from app.services.eod_service import EODService
+from app.services.eod.service import EODService
 from app.services.replenishment.engine import ReorderForecastEngine
 from app.services.replenishment.recommendation_service import RecommendationService
 from tests.replenishment.conftest import DAY
@@ -37,7 +37,7 @@ async def test_preview_and_eod_share_fractional_physical_packs_explanation_and_a
         horizon_days=7,
     )
     eod = EODService(db, 1, "full")
-    durable = await eod.generate_suggested_purchase_orders(
+    durable = await eod.reorder.generate_suggested_purchase_orders(
         forecast(), run_date=DAY - timedelta(days=1)
     )
     assert len(preview) == len(durable) == 1
@@ -53,7 +53,7 @@ async def test_preview_and_eod_share_fractional_physical_packs_explanation_and_a
     assert item["expected_delivery_date"] == DAY + timedelta(days=1)
     assert await db.scalar(select(func.count()).select_from(Alert)) == 1
     assert (
-        len(await eod.po_suggestion_repo.list_by_run_date(DAY - timedelta(days=1))) == 1
+        len(await eod.orders.suggestions.po_suggestion_repo.list_by_run_date(DAY - timedelta(days=1))) == 1
     )
     await db.rollback()
     assert await db.scalar(select(func.count()).select_from(Alert)) == 0

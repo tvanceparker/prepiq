@@ -174,7 +174,9 @@ Purpose:
 
 - end-of-day orchestration per restaurant
 - forecasting, inventory, accuracy, and operational pipeline coordination
-- ledger-backed status behavior and EOD summary output
+- durable stage commits and retry recovery; explicit manual force policy
+
+`app/services/eod/` contains the coordinator, focused stage runners, suggestion checkpoint store and background runner. Inventory owns expiry; purchasing owns draft creation. `EODQueryService` reads summaries using pure status/guidance formatting without constructing job engines. See [EOD_REFACTOR.md](EOD_REFACTOR.md).
 
 ### ForecastingEngine
 

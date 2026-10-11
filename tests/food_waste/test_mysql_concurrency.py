@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException
-from sqlalchemy import MetaData, String, ForeignKeyConstraint, select, func
+from sqlalchemy import MetaData, String, Text, ForeignKeyConstraint, select, func
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy.engine import make_url
 from app.db.models.supplier_orm import Supplier
@@ -43,6 +43,12 @@ from app.db.models.order_item_modifiers_orm import OrderItemModifier
 from app.db.models.sales_orm import Sales
 from app.db.models.pos_item_mappings_orm import POSItemMapping
 from app.db.models.pos_merchant_mappings_orm import POSMerchantMapping
+
+from app.db.models.eod_run_ledger_orm import EODRunLedger
+from app.db.models.forecast_run_ledger_orm import ForecastRunLedger
+from app.db.models.eod_purchase_order_suggestion_orm import EODPurchaseOrderSuggestion
+from app.db.models.menu_item_recipes_orm import MenuItemRecipe
+from app.db.models.inventory_deduction_discrepancies_orm import InventoryDeductionDiscrepancy
 
 pytestmark = pytest.mark.mysql
 
@@ -206,7 +212,8 @@ async def mysql_engine():
     for model in [Inventory, InventoryLot, InventoryUsageLog, Ingredient, IngredientSupplier,
                   PurchaseOrder, PurchaseOrderItem, BatchRecipe, BatchRecipeIngredient, PrepSchedule,
                   Restaurant, Supplier, Alert, Recipe, RecipeIngredient, MenuItem, Order, OrderItem,
-                  OrderItemModifier, Sales, POSItemMapping, POSMerchantMapping]:
+                  OrderItemModifier, Sales, POSItemMapping, POSMerchantMapping, EODRunLedger,
+                  ForecastRunLedger, EODPurchaseOrderSuggestion, MenuItemRecipe, InventoryDeductionDiscrepancy]:
         table = model.__table__.to_metadata(metadata)
         for constraint in list(table.constraints):
             if isinstance(constraint, ForeignKeyConstraint):
@@ -214,7 +221,7 @@ async def mysql_engine():
         table.foreign_keys.clear()
         for column in table.columns:
             column.foreign_keys.clear()
-            if isinstance(column.type, String) and column.type.length is None:
+            if isinstance(column.type, String) and not isinstance(column.type, Text) and column.type.length is None:
                 column.type = String(255)
     async with engine.begin() as connection:
         await connection.run_sync(metadata.drop_all)

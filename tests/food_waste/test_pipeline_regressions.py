@@ -30,7 +30,7 @@ from app.services.replenishment.packs import pack_order
 from app.services.forecasting.snapshot import encode, restore
 from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
 from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
-from app.utils.eod_runner import due_business_dates
+from app.services.eod.runner import due_business_dates
 from app.services.replenishment.policy import resolve_cadence
 
 DAY = date(2026, 10, 5)
@@ -245,15 +245,15 @@ async def test_manual_waste_uses_fefo_canonical_units_and_durable_retry(db):
 
 @pytest.mark.asyncio
 async def test_prepared_expiry_after_partial_consumption_is_atomic_and_repeatable(db):
-    from app.services.eod_service import EODService
+    from app.services.eod.service import EODService
     inventory = await stock(db, kind='batch', item_id=20, quantity=5, lots=[(5, DAY)])
     await InventoryConsumption(db, 1).consume(item_kind='batch', item_id=20, quantity=D('2'), unit='kg',
         reference_type='eod_sales', reference_id=20261005, business_date=DAY)
     await db.commit()
     eod = EODService(db, 1, 'full')
-    await eod.auto_deduct_spoilage(DAY)
+    await eod.expiry.write_off_expired_lots(DAY)
     await db.commit()
-    await eod.auto_deduct_spoilage(DAY)
+    await eod.expiry.write_off_expired_lots(DAY)
     logs = (await db.execute(select(InventoryUsageLog).where(InventoryUsageLog.usage_type == 'spoilage'))).unique().scalars().all()
     assert len(logs) == 1 and logs[0].ingredient_id is None and logs[0].used_quantity == D('3')
     assert inventory.quantity_on_hand == 0
@@ -274,7 +274,7 @@ async def test_small_quantities_survive_conversion_and_persistence(db):
 @pytest.mark.asyncio
 async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db):
     """Only model fitting is deterministic; business stages use their real repositories."""
-    from app.services.eod_service import EODService
+    from app.services.eod.service import EODService
     from app.services.purchasing.receiving_service import PurchaseOrderReceivingService
     from app.db.models.restaurants_orm import Restaurant
     from app.db.models.menu_items_orm import MenuItem
@@ -307,10 +307,10 @@ async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db)
     other = await stock(db, quantity=100, tenant=2)
     await db.commit()
     eod = EODService(db, 1, 'full')
-    eod.forecasting_engine.should_retrain_model = AsyncMock(return_value=True)
-    eod.forecasting_engine.train_menu_item_model = AsyncMock(return_value=(None, {}))
-    eod.forecasting_engine.select_forecast_strategy = AsyncMock(return_value={'model_type_used': 'weekday_baseline', 'model_source': 'golden'})
-    eod.forecasting_engine.generate_forecast_with_metadata = AsyncMock(return_value=(
+    eod.forecasts.forecasting_engine.should_retrain_model = AsyncMock(return_value=True)
+    eod.forecasts.forecasting_engine.train_menu_item_model = AsyncMock(return_value=(None, {}))
+    eod.forecasts.forecasting_engine.select_forecast_strategy = AsyncMock(return_value={'model_type_used': 'weekday_baseline', 'model_source': 'golden'})
+    eod.forecasts.forecasting_engine.generate_forecast_with_metadata = AsyncMock(return_value=(
         [{'forecast_date': DAY + timedelta(days=i), 'predicted_quantity': D('8')} for i in range(1, 5)],
         {'model_type_used': 'weekday_baseline', 'model_source': 'golden'}))
     result = await eod.finalize_end_of_day_summary(DAY, forecast_horizon_days=4, reorder_horizon_days=4)
@@ -346,9 +346,9 @@ async def test_complete_persisted_eod_cart_receipt_prep_sale_expiry_workflow(db)
     await InventoryConsumption(db, 1).consume(item_kind='batch', item_id=20, quantity=D('8'), unit='kg',
         reference_type='eod_sales', reference_id=20261009, business_date=DAY + timedelta(days=4))
     await db.commit()
-    await eod.auto_deduct_spoilage(DAY + timedelta(days=10))
+    await eod.expiry.write_off_expired_lots(DAY + timedelta(days=10))
     await db.commit()
-    await eod.auto_deduct_spoilage(DAY + timedelta(days=10))
+    await eod.expiry.write_off_expired_lots(DAY + timedelta(days=10))
     assert raw.quantity_on_hand == 0 and prepared.quantity_on_hand == 0 and other.quantity_on_hand == 100
 
 

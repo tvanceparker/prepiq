@@ -179,7 +179,16 @@ app/services/catalog/menu_service.py,catalog,implemented,"Canonical definitions,
 app/services/catalog/recipe_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/recipe_usage.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/dashboard_service.py,reporting;catalog;sales,split,Reporting reads remain after canonical catalog/sales writes were removed; stage 8.
-app/services/eod_service.py,eod;purchasing;replenishment;inventory;forecasting,split,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/eod/__init__.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/forecast_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/purchase_order_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/query_service.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/reorder_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/runner.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/sales_stage.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/service.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/suggestions.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
+app/services/eod/summary.py,eod,implemented-domain,"Stage 7: focused orchestration, durable recovery, queries or scheduling; see EOD_REFACTOR.md."
 app/services/forecasting/__init__.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/forecasting/accuracy_query_service.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/forecasting/accuracy_service.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
@@ -209,6 +218,7 @@ app/services/inventory/adjustment_service.py,inventory,implemented,Extracted dom
 app/services/inventory/consumption_service.py,inventory,moved,Canonical FEFO and movement identities retained; direct persistence queries are a follow-up boundary task.
 app/services/inventory/deduction_service.py,inventory,moved,Canonical deduction/discrepancy orchestration; existing alert collaborator remains explicit.
 app/services/inventory/discrepancy_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/expiry_service.py,inventory,implemented-domain,Stage 7: locked expiry remainder writes; EOD coordinates inventory-owned stock mutation.
 app/services/inventory/production_service.py,inventory,implemented,Physical prepared-stock receipt; prep owns completion identity and input consumption.
 app/services/inventory/quantities.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/inventory/query_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
@@ -266,7 +276,6 @@ app/sockets/connection_manager.py,legacy,caller-review,No registered websocket s
 app/utils/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/activity_logging.py,platform,implemented,Shared best-effort audit serialization and savepoint-isolated recording.
 app/utils/business_date.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/utils/eod_runner.py,eod,move-workflow,Business-date orchestration/retries; scheduler composition stays in bootstrap.
 app/utils/job_lock.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/logger_helpers.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/security.py,identity,move-to-owner,Auth/password/token primitives exported to middleware/dependencies as needed.

@@ -78,7 +78,7 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 
 - Shared logging lives in `app/core/logging.py` with decorators in `app/utils/logger_helpers.py`.
 - JWT extraction and service injection patterns live in `app/api/dependencies.py` and `app/core/middleware.py`.
-- If a change interacts with scheduled daily processing, inspect `app/utils/eod_runner.py` and `app/services/eod_service.py` before changing behavior.
+- If a change interacts with scheduled daily processing, inspect `app/services/eod/runner.py` and `app/services/eod/service.py` before changing behavior.
 
 ## Frontend conventions
 
@@ -182,7 +182,7 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 - Base repository: `app/repositories/base_repository.py`
 - DTOs: `app/schemas/*_dto.py`
 - Services: `app/services/`
-- EOD orchestration: `app/services/eod_service.py`, `app/utils/eod_runner.py`
+- EOD orchestration: `app/services/eod/service.py`, `app/services/eod/runner.py`
 - Web interfaces: `frontend/src/interfaces/`
 - Mobile interfaces: `mobile/src/interfaces/`
 

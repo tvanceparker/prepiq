@@ -2,7 +2,7 @@
 
 Reviewed October 10, 2026 on `refactor/backend-services` at `f2c35d3`, before implementation changes. This is a proposal based on the current checkout, not a description of a completed refactor.
 
-Follow-up: stages 2–6 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting and replenishment) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
+Follow-up: stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
 
 ## Scope and evidence
 
@@ -417,7 +417,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/alerts_service.py](../app/services/alerts_service.py) | 420 | Retain records/queries; delegate repair to domain workflows; share activity recording. |
 | [app/services/auth_service.py](../app/services/auth_service.py) | 156 | Retain supported authentication/device operations; narrow shared context/logging. |
 | [app/services/dashboard_service.py](../app/services/dashboard_service.py) | 1192 | Retain overview aggregation; move imports to sales and menu writes to catalog. |
-| [app/services/eod_service.py](../app/services/eod_service.py) | 1320 | Extract summaries/stages; retain orchestration, durable progress and retry boundaries. |
+| [app/services/eod_service.py](EOD_REFACTOR.md) | 1320 | Extract summaries/stages; retain orchestration, durable progress and retry boundaries. |
 | [app/services/forecasting_engine.py](../app/services/forecasting/pipeline.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
 | [app/services/forecasting_engine_basic.py](../app/services/forecasting/basic_service.py) | 839 | Reduce to supported adapter after migrating direct method callers/tests. |
 | [app/services/helpers/__init__.py](../app/services/helpers/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
@@ -460,7 +460,7 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/sockets/connection_manager.py](../app/sockets/connection_manager.py) | 32 | Retirement candidate after removing OrderService/test dependency; no mounted websocket API. |
 | [app/utils/__init__.py](../app/utils/__init__.py) | 0 | Retain minimal package boundary; review exports when modules move. |
 | [app/utils/business_date.py](../app/utils/business_date.py) | 30 | Retain cross-domain primitive and supported callers. |
-| [app/utils/eod_runner.py](../app/utils/eod_runner.py) | 64 | Move to EOD background area; preserve business-date scheduling and retry orchestration. |
+| [app/utils/eod_runner.py](../app/services/eod/runner.py) | 64 | Move to EOD background area; preserve business-date scheduling and retry orchestration. |
 | [app/utils/job_lock.py](../app/utils/job_lock.py) | 44 | Retain cross-domain primitive and supported callers. |
 | [app/utils/logger_helpers.py](../app/utils/logger_helpers.py) | 81 | Retain cross-domain primitive and supported callers. |
 | [app/utils/replenishment_policy.py](../app/services/replenishment/policy.py) | 417 | Move supplier/policy rule ownership into replenishment; preserve defaults and cadence. |
