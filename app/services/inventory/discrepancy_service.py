@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.ingredients_repo import IngredientRepository
 from app.repositories.batch_recipes_repo import BatchRecipeRepository
 from app.repositories.alerts_repo import AlertRepository
+from app.services.alerts.state_service import AlertStateService
 from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
 from app.services.utils.subscription_tiers import is_full_service_tier
 
@@ -20,6 +21,7 @@ class InventoryDiscrepancyService:
         self.ingredient_repo = IngredientRepository(db, restaurant_id)
         self.batch_recipe_repo = BatchRecipeRepository(db, restaurant_id)
         self.alert_repo = AlertRepository(db, restaurant_id)
+        self.alert_state = AlertStateService(db, restaurant_id, subscription_tier, employee_id)
         self.discrepancy_repo = InventoryDeductionDiscrepancyRepository(db, restaurant_id)
 
     @staticmethod
@@ -344,12 +346,9 @@ class InventoryDiscrepancyService:
 
             if alert_id:
                 tracked_alert_ids.add(alert_id)
-                alert = await self.alert_repo.get_by_id(alert_id)
+                alert = await self.alert_state.get_alert_for_update(alert_id)
                 if alert and getattr(alert, "status", None) in ["Active", "Acknowledged"]:
-                    updated_alert = await self.alert_repo.update(
-                        alert_id,
-                        {"status": "Resolved", "date_resolved": resolved_at},
-                    )
+                    updated_alert = await self.alert_state.resolve_alert(alert_id)
                     if updated_alert:
                         resolved_count += 1
                         counted_resolution = True
@@ -371,10 +370,7 @@ class InventoryDiscrepancyService:
             ):
                 continue
 
-            updated = await self.alert_repo.update(
-                alert.alert_id,
-                {"status": "Resolved", "date_resolved": resolved_at},
-            )
+            updated = await self.alert_state.resolve_alert(alert.alert_id)
             if updated:
                 resolved_count += 1
 
@@ -422,12 +418,9 @@ class InventoryDiscrepancyService:
             counted_resolution = False
             if alert_id:
                 tracked_alert_ids.add(alert_id)
-                alert = await self.alert_repo.get_by_id(alert_id)
+                alert = await self.alert_state.get_alert_for_update(alert_id)
                 if alert and getattr(alert, "status", None) in ["Active", "Acknowledged"]:
-                    updated_alert = await self.alert_repo.update(
-                        alert_id,
-                        {"status": "Resolved", "date_resolved": resolved_at},
-                    )
+                    updated_alert = await self.alert_state.resolve_alert(alert_id)
                     if updated_alert:
                         resolved_count += 1
                         counted_resolution = True
@@ -453,10 +446,7 @@ class InventoryDiscrepancyService:
             if current_qty < required_quantity:
                 continue
 
-            updated = await self.alert_repo.update(
-                alert.alert_id,
-                {"status": "Resolved", "date_resolved": resolved_at},
-            )
+            updated = await self.alert_state.resolve_alert(alert.alert_id)
             if updated:
                 resolved_count += 1
 

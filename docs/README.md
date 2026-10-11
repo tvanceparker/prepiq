@@ -29,6 +29,7 @@ The files listed below are now the primary docs set for this repository.
 - `REPLENISHMENT_POLICY_ENGINE.md`
 - [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) — shared recommendations, forecast reads, stock watch and retired root services
 - `ALERTS_AND_DIAGNOSTICS.md`
+- [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md) — alert lifecycle, domain recovery, atomic repair and retry checks
 - `INTEGRATIONS.md`
 
 ## New Client Docs

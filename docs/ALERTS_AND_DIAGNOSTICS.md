@@ -8,7 +8,9 @@ This document describes the current alerting model, the operator-facing alert li
 
 The current alert system spans:
 
-- alert creation and normalization in `AlertsService`
+- notification recording and lifecycle in `AlertStateService`
+- pure severity/operator-copy formatting under `alerts/operator_copy.py`
+- domain repairs dispatched by `AlertRecoveryService`
 - alert lifecycle routes under `/alerts`
 - discrepancy-linked alert handling for inventory deduction failures
 - admin diagnostic endpoints for sales-data and EOD validation
@@ -32,7 +34,9 @@ Current alert state behavior includes:
 
 - creation with status `Active`
 - acknowledgment with status `Acknowledged`
-- resolution with status `Resolved`
+- terminal resolution with status `Resolved` and `date_resolved`
+- late acknowledgments/retries preserve resolution and its timestamp
+- open feeds include `Active` and `Acknowledged`; the badge counts `Active` only
 
 The alert routes currently expose:
 
@@ -46,7 +50,7 @@ The alert routes currently expose:
 
 ## Operator Copy Model
 
-`AlertsService` does more than pass raw alert messages through.
+`AlertStateService` uses pure formatting functions beside the notification owner.
 
 It currently generates normalized operator-facing fields such as:
 
@@ -74,12 +78,19 @@ Any unknown alert type falls back to a humanized title plus a generic review act
 
 Inventory deduction failures are special because they are linked to discrepancy records.
 
-Current behavior includes:
+Inventory owns linked review state through `InventoryDiscrepancyStateService`. The alert owner coordinates:
 
 - acknowledgment propagating to discrepancy acknowledgement
 - resolution propagating to discrepancy resolution
+- scoped current locks and atomic transitions across both records
 
 This means inventory shortfall alerts are not isolated notifications. They are tied to a repair workflow.
+
+## Recovery Dispatch
+
+`AlertRecoveryService` routes quantity/channel repairs to `SalesMutationService.update_sale` and ingredient shortfalls to `InventoryAdjustmentService.set_inventory_current_stock`. Sales edits preserve timestamp and business date. Counts require an explicit finite nonnegative quantity in the alert's unit (converted to the inventory unit), existing tenant stock and available lots. Batch-only shortfalls still need production/prep review.
+
+Repair and closure share a savepoint; failures leave records unchanged and callers own commits. A resolved repair retry does not repeat domain writes. Missing, foreign or malformed references never count as successful repair. Supported URLs and DTO shapes are unchanged; missing/blank channel corrections and omitted counted stock now return the existing HTTP 400 failure contract. See [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md).
 
 ## Diagnostic Surfaces Beyond Alerts
 

@@ -92,7 +92,7 @@ app/integrations/weather/__init__.py,integrations,retain-adapter,Provider/transp
 app/integrations/weather/open_meteo_adapter.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/repositories/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/repositories/activity_logs_repo.py,platform,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/alerts_repo.py,alerts,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/alerts_repo.py,alerts,retain-with-owner,Tenant-scoped alert persistence and current reads; lifecycle writes moved to AlertStateService.
 app/repositories/base_repository.py,platform,retain-infrastructure,Tenant-scoped reads and writes; optional current locking reads shared by domain repositories; no commits.
 app/repositories/batch_recipe_forecast_breakdown_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
 app/repositories/batch_recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -113,7 +113,7 @@ app/repositories/forecasts_repo.py,forecasting,group-and-audit,Group under domai
 app/repositories/ingredient_forecast_breakdown_repo.py,forecasting,group-and-audit,"Legacy dated material read scoped by tenant, issuance window and completion cutoff; retain all menu contributions."
 app/repositories/ingredient_supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/inventory_deduction_discrepancies_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/inventory_deduction_discrepancies_repo.py,inventory,group-and-audit,Scoped ordered current reads for inventory-owned review state; superseded alert lifecycle mutation helpers removed.
 app/repositories/inventory_lot_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
 app/repositories/inventory_movement_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/repositories/inventory_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
@@ -169,7 +169,10 @@ app/schemas/settings_dto.py,restaurant;identity;sales,contract-preserving-split,
 app/schemas/team_dto.py,identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/schemas/waste_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
 app/services/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/services/alerts_service.py,alerts,move-to-owner,"See proposed classes table; preserve supported workflows, dates, transactions, and response contracts."
+app/services/alerts/__init__.py,alerts,implemented,Alert notification package boundary; no compatibility facade.
+app/services/alerts/operator_copy.py,alerts,implemented,Pure severity normalization and operator copy shared by alert reads; no persistence.
+app/services/alerts/recovery_service.py,alerts,implemented,Dispatches whitelisted repairs through canonical sales/count operations; atomic closure and replay-safe current locks.
+app/services/alerts/state_service.py,alerts,implemented,"Canonical recording, terminal lifecycle, normalized reads and notification refresh; coordinates inventory-owned review state."
 app/services/catalog/__init__.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/batch_recipe_service.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
 app/services/catalog/graph_validation.py,catalog,implemented,"Canonical definitions, recipe graph validation, expansion, menu writes and imports."
@@ -224,6 +227,7 @@ app/services/inventory/adjustment_service.py,inventory,implemented,Extracted dom
 app/services/inventory/consumption_service.py,inventory,moved,Canonical FEFO and movement identities retained; direct persistence queries are a follow-up boundary task.
 app/services/inventory/deduction_service.py,inventory,moved,Canonical deduction/discrepancy orchestration; existing alert collaborator remains explicit.
 app/services/inventory/discrepancy_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
+app/services/inventory/discrepancy_state_service.py,inventory,implemented,"Owns lifecycle of scoped discrepancy records linked to alerts; ordered current locks, no alert-writing cycle."
 app/services/inventory/expiry_service.py,inventory,implemented-domain,Stage 7: locked expiry remainder writes; EOD coordinates inventory-owned stock mutation.
 app/services/inventory/production_service.py,inventory,implemented,Physical prepared-stock receipt; prep owns completion identity and input consumption.
 app/services/inventory/quantities.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.

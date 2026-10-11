@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import h2o
 
 from app.core.logging import logger
-from app.repositories.alerts_repo import AlertRepository
+from app.services.alerts.state_service import AlertStateService
 from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
 from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
 from app.repositories.forecasts_repo import ForecastRepository
@@ -78,7 +78,7 @@ class ForecastingEngine:
 
         # Meta + alerts
         self.restaurant_repo = RestaurantRepository(db, restaurant_id)
-        self.alert_repo = AlertRepository(db, restaurant_id)
+        self.alert_state = AlertStateService(db, restaurant_id, subscription_tier, None)
 
         # Advanced pipeline state
         self.accuracy_metrics: Dict[int, Dict[str, Optional[float]]] = {}
@@ -105,16 +105,9 @@ class ForecastingEngine:
         meta: Optional[Dict[str, Any]] = None,
         employee_id: Optional[int] = None,
     ) -> None:
-        await self.alert_repo.create(
-            {
-                "restaurant_id": self.restaurant_id,
-                "employee_id": employee_id,
-                "role": "system",
-                "alert_type": alert_type,
-                "message": message,
-                "severity": severity,
-                "meta": meta or {},
-            }
+        await self.alert_state.create_alert(
+            alert_type=alert_type, message=message, severity=severity,
+            employee_id=employee_id, role="system", meta=meta or {},
         )
 
     async def _get_menu_item_sales_history(

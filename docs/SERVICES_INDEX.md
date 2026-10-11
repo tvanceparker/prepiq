@@ -112,12 +112,15 @@ Mutations use savepoints and tenant-scoped locks; the caller owns the final comm
 
 `PrepScheduleService`, `PrepPlanningService` and `PrepProductionService` own scheduling, dated material demand and completion. Catalog owns batch definitions; inventory owns produced-stock receipts and waste. The old root prep service is retired. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md).
 
-### AlertsService
+### Alert owners
 
-Purpose:
+`app/services/alerts/` contains:
 
-- alert creation, listing, active filtering, acknowledgment, and resolution
-- system- and workflow-level operator notifications
+- `AlertStateService`: recording, normalized reads, terminal acknowledgment/resolution and open-notification refresh.
+- `AlertRecoveryService`: whitelisted repairs through canonical sales mutations and inventory counts, followed by resolution in the same savepoint.
+- `operator_copy.py`: pure severity normalization and operator-facing text.
+
+Inventory owns linked review records through `InventoryDiscrepancyStateService`; callers own commits. Superseded root Alerts source is removed. See [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md).
 
 ### TeamService
 
@@ -203,7 +206,7 @@ If a future assistant needs live operational answers, the first retrieval target
 - `MenuService`
 - `PrepScheduleService` and `PrepPlanningService`
 - `TeamService`
-- `AlertsService`
+- `AlertStateService`
 - `RestaurantSettingsService` and `AccountService`
 
 For deeper analytics or pipeline introspection, it may also need:

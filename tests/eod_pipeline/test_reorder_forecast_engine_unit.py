@@ -273,7 +273,7 @@ class TestReorderForecastEngineUnit:
         engine.stats_service = mock_inventory_stats
         engine.context_builder.stats_service = mock_inventory_stats
         engine.alert_repo = AsyncMock()
-        engine.alert_repo.resolve_open_low_stock_alerts = AsyncMock(return_value=1)
+        engine.alert_state.resolve_low_stock_alerts = AsyncMock(return_value=1)
 
         engine.ingredient_repo.get_by_id = AsyncMock(return_value=sample_ingredients[0])
         mock_inventory_stats.get_average_daily_usage.return_value = Decimal("2.00")
@@ -308,7 +308,7 @@ class TestReorderForecastEngineUnit:
 
         assert decision["should_reorder"] is False
         assert decision["final_quantity"] == Decimal("0.00")
-        engine.alert_repo.resolve_open_low_stock_alerts.assert_awaited_once_with(1001)
+        engine.alert_state.resolve_low_stock_alerts.assert_awaited_once_with(1001)
 
     @pytest.mark.asyncio
     async def test_build_reorder_decision_below_reorder_point_creates_alert(
@@ -499,7 +499,7 @@ class TestReorderForecastEngineUnit:
         engine.ingredient_repo.get_by_id = AsyncMock(return_value=sample_ingredients[0])
         engine.alert_repo = AsyncMock()
         engine.alert_repo.get_open_low_stock_alert = AsyncMock(return_value=None)
-        engine.alert_repo.create = AsyncMock()
+        engine.alert_state.create_alert = AsyncMock()
 
         await engine.create_low_stock_alert(
             ingredient_id=1001,
@@ -507,10 +507,10 @@ class TestReorderForecastEngineUnit:
             reorder_point=Decimal("15.00"),
         )
 
-        engine.alert_repo.create.assert_called_once()
-        call_args = engine.alert_repo.create.call_args[0][0]
+        engine.alert_state.create_alert.assert_called_once()
+        call_args = engine.alert_state.create_alert.call_args.kwargs
         assert call_args["alert_type"] == "LowStock"
-        assert call_args["restaurant_id"] == restaurant_id
+        assert engine.alert_state.restaurant_id == restaurant_id
         assert "Ground Beef" in call_args["message"]
         assert "5" in call_args["message"]
         assert "15" in call_args["message"]

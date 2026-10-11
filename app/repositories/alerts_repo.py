@@ -3,7 +3,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
-from datetime import datetime
 from app.db.models.alerts_orm import Alert
 from app.repositories.base_repository import BaseRepository
 from typing import List, Optional, Union
@@ -63,15 +62,12 @@ class AlertRepository(BaseRepository):
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none() is not None
 
-    async def resolve(self, alert_id: int) -> bool:
-        alert = await self.get_by_id(alert_id)
-        if not alert:
-            return False
-
-        alert.status = "Resolved"
-        await self.db.flush()
-        await self.db.refresh(alert)
-        return True
+    async def get_by_id(self, obj_id, *, for_update=False):
+        stmt = select(Alert).where(Alert.restaurant_id == self.restaurant_id,
+                                   Alert.alert_id == obj_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(stmt)).scalar_one_or_none()
 
     async def count_by_status(self, status: str) -> int:
         result = await self.db.execute(
@@ -94,23 +90,15 @@ class AlertRepository(BaseRepository):
             .order_by(Alert.date_created.desc())
             .with_for_update()
             .execution_options(populate_existing=True)
-            .with_for_update()
-            .execution_options(populate_existing=True)
         )
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
-    async def resolve_open_low_stock_alerts(self, ingredient_id: int) -> int:
+    async def get_open_low_stock_alerts(self, ingredient_id):
         stmt = select(Alert).where(
             Alert.restaurant_id == self.restaurant_id,
             Alert.alert_type == "LowStock",
             Alert.status.in_(["Active", "Acknowledged"]),
             Alert.meta["ingredient_id"].as_integer() == ingredient_id,
-        )
-        result = await self.db.execute(stmt.with_for_update().execution_options(populate_existing=True))
-        alerts = result.scalars().all()
-        for alert in alerts:
-            alert.status = "Resolved"
-            alert.date_resolved = datetime.utcnow()
-        await self.db.flush()
-        return len(alerts)
+        ).order_by(Alert.alert_id).with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(stmt)).scalars().all()

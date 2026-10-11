@@ -172,7 +172,8 @@ from app.services.reporting.live_operations_query_service import LiveOperationsQ
 from app.services.reporting.waste_analytics_service import WasteAnalyticsService
 from app.services.reporting.profit_analytics_service import ProfitAnalyticsService
 from app.services.eod.query_service import EODQueryService
-from app.services.alerts_service import AlertsService
+from app.services.alerts.state_service import AlertStateService
+from app.services.alerts.recovery_service import AlertRecoveryService
 from app.services.team_service import TeamService
 from app.services.order_service import OrderService
 
@@ -189,7 +190,8 @@ get_suggestion_order_service = build_service(SuggestionOrderService)
 get_purchase_order_service = build_service(PurchaseOrderService)
 get_profit_analytics_service = build_service(ProfitAnalyticsService)
 get_eod_query_service = build_service(EODQueryService)
-get_alert_service = build_service(AlertsService)
+get_alert_service = build_service(AlertStateService)
+get_alert_recovery_service = build_service(AlertRecoveryService)
 get_team_service = build_service(TeamService)
 get_order_service = build_service(OrderService)
 

@@ -95,7 +95,7 @@ The current service layer includes:
 - `PrepScheduleService`, `PrepPlanningService`, `PrepProductionService`
 - `SalesAnalyticsService`, `ProfitAnalyticsService` (`reporting/`)
 - `WasteAnalyticsService` and explicit costing policies (`reporting/`)
-- `AlertsService`
+- `AlertStateService`, `AlertRecoveryService` (`alerts/`); inventory owns linked discrepancy state
 - `TeamService`
 - `AccountService`, `UserAdministrationService`, `RoleAdministrationService` (`identity/`)
 - `RestaurantSettingsService`, `RestaurantProfileService` (`restaurant/`)

@@ -1,13 +1,13 @@
-from datetime import datetime
 from typing import List, Optional
 
 from sqlalchemy import and_, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
-from app.db.models.inventory_deduction_discrepancies_orm import InventoryDeductionDiscrepancy
+from app.db.models.inventory_deduction_discrepancies_orm import (
+    InventoryDeductionDiscrepancy,
+)
 from app.repositories.base_repository import BaseRepository
-
 
 OPEN_DISCREPANCY_STATUSES = ["Active", "Acknowledged"]
 
@@ -16,7 +16,9 @@ class InventoryDeductionDiscrepancyRepository(BaseRepository):
     def __init__(self, db: AsyncSession, restaurant_id: int):
         self.db = db
         self.restaurant_id = restaurant_id
-        super().__init__(db, InventoryDeductionDiscrepancy, restaurant_id, pk_field="discrepancy_id")
+        super().__init__(
+            db, InventoryDeductionDiscrepancy, restaurant_id, pk_field="discrepancy_id"
+        )
 
     async def get_open(self, limit: int = 200) -> List[InventoryDeductionDiscrepancy]:
         stmt = (
@@ -66,11 +68,17 @@ class InventoryDeductionDiscrepancyRepository(BaseRepository):
             )
 
         stmt = stmt.order_by(
-            InventoryDeductionDiscrepancy.date_created.desc(),
-            InventoryDeductionDiscrepancy.discrepancy_id.desc(),
+            InventoryDeductionDiscrepancy.discrepancy_id,
         )
-        result = await self.db.execute(stmt)
-        return result.scalars().first()
+        result = await self.db.execute(
+            stmt.with_for_update().execution_options(populate_existing=True)
+        )
+        records = result.scalars().all()
+        return (
+            max(records, key=lambda row: (row.date_created, row.discrepancy_id))
+            if records
+            else None
+        )
 
     async def get_open_by_item(
         self,
@@ -84,15 +92,20 @@ class InventoryDeductionDiscrepancyRepository(BaseRepository):
         )
 
         if ingredient_id is not None:
-            stmt = stmt.where(InventoryDeductionDiscrepancy.ingredient_id == ingredient_id)
+            stmt = stmt.where(
+                InventoryDeductionDiscrepancy.ingredient_id == ingredient_id
+            )
         if batch_recipe_id is not None:
-            stmt = stmt.where(InventoryDeductionDiscrepancy.batch_recipe_id == batch_recipe_id)
+            stmt = stmt.where(
+                InventoryDeductionDiscrepancy.batch_recipe_id == batch_recipe_id
+            )
 
         stmt = stmt.order_by(
-            InventoryDeductionDiscrepancy.date_created.desc(),
-            InventoryDeductionDiscrepancy.discrepancy_id.desc(),
+            InventoryDeductionDiscrepancy.discrepancy_id,
         )
-        result = await self.db.execute(stmt)
+        result = await self.db.execute(
+            stmt.with_for_update().execution_options(populate_existing=True)
+        )
         return result.scalars().all()
 
     async def get_open_by_reference(
@@ -119,13 +132,18 @@ class InventoryDeductionDiscrepancyRepository(BaseRepository):
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
-    async def get_by_alert_id(self, alert_id: int) -> Optional[InventoryDeductionDiscrepancy]:
-        stmt = select(InventoryDeductionDiscrepancy).where(
-            InventoryDeductionDiscrepancy.restaurant_id == self.restaurant_id,
-            InventoryDeductionDiscrepancy.alert_id == alert_id,
+    async def get_all_by_alert_id(self, alert_id, *, for_update=False):
+        stmt = (
+            select(InventoryDeductionDiscrepancy)
+            .where(
+                InventoryDeductionDiscrepancy.restaurant_id == self.restaurant_id,
+                InventoryDeductionDiscrepancy.alert_id == alert_id,
+            )
+            .order_by(InventoryDeductionDiscrepancy.discrepancy_id)
         )
-        result = await self.db.execute(stmt)
-        return result.scalars().first()
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return (await self.db.execute(stmt)).scalars().all()
 
     async def get_history(
         self,
@@ -152,7 +170,9 @@ class InventoryDeductionDiscrepancyRepository(BaseRepository):
         )
 
         if ingredient_id is not None:
-            stmt = stmt.where(InventoryDeductionDiscrepancy.ingredient_id == ingredient_id)
+            stmt = stmt.where(
+                InventoryDeductionDiscrepancy.ingredient_id == ingredient_id
+            )
 
         stmt = stmt.order_by(
             InventoryDeductionDiscrepancy.date_created.desc(),
@@ -161,26 +181,3 @@ class InventoryDeductionDiscrepancyRepository(BaseRepository):
 
         result = await self.db.execute(stmt)
         return result.scalars().all()
-
-    async def mark_resolved_by_alert_id(self, alert_id: int) -> Optional[InventoryDeductionDiscrepancy]:
-        discrepancy = await self.get_by_alert_id(alert_id)
-        if not discrepancy:
-            return None
-
-        discrepancy.status = "Resolved"
-        discrepancy.is_acknowledged = True
-        discrepancy.date_resolved = datetime.utcnow()
-        await self.db.flush()
-        await self.db.refresh(discrepancy)
-        return discrepancy
-
-    async def mark_acknowledged_by_alert_id(self, alert_id: int) -> Optional[InventoryDeductionDiscrepancy]:
-        discrepancy = await self.get_by_alert_id(alert_id)
-        if not discrepancy:
-            return None
-
-        discrepancy.status = "Acknowledged"
-        discrepancy.is_acknowledged = True
-        await self.db.flush()
-        await self.db.refresh(discrepancy)
-        return discrepancy

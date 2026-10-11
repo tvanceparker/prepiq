@@ -288,6 +288,7 @@ async def test_get_inventory_discrepancy_history_returns_resolved_entries(invent
 async def test_resolve_satisfied_deduction_alerts_clears_matching_alerts(mock_db):
     service = InventoryDiscrepancyService(mock_db, 1, 'full', employee_id=7)
     service.alert_repo = AsyncMock()
+    service.alert_state = AsyncMock()
     service.discrepancy_repo = AsyncMock()
 
     matching_alert = SimpleNamespace(
@@ -302,8 +303,8 @@ async def test_resolve_satisfied_deduction_alerts_clears_matching_alerts(mock_db
         matching_alert,
         non_matching_alert,
     ]
-    service.alert_repo.get_by_id.return_value = SimpleNamespace(status='Active')
-    service.alert_repo.update.return_value = object()
+    service.alert_state.get_alert_for_update.return_value = SimpleNamespace(status='Active')
+    service.alert_state.resolve_alert.return_value = object()
     service.discrepancy_repo.get_open_by_item.return_value = [
         SimpleNamespace(
             discrepancy_id=5,
@@ -319,7 +320,7 @@ async def test_resolve_satisfied_deduction_alerts_clears_matching_alerts(mock_db
     )
 
     assert resolved_count == 1
-    service.alert_repo.update.assert_awaited_once()
+    service.alert_state.resolve_alert.assert_awaited_once()
     service.discrepancy_repo.update.assert_awaited_once()
 
 
@@ -327,6 +328,7 @@ async def test_resolve_satisfied_deduction_alerts_clears_matching_alerts(mock_db
 async def test_resolve_manual_inventory_review_flags_clears_all_open_rows_for_item(mock_db):
     service = InventoryDiscrepancyService(mock_db, 1, 'full', employee_id=7)
     service.alert_repo = AsyncMock()
+    service.alert_state = AsyncMock()
     service.discrepancy_repo = AsyncMock()
 
     linked_alert_one = SimpleNamespace(alert_id=77, status='Active')
@@ -339,14 +341,14 @@ async def test_resolve_manual_inventory_review_flags_clears_all_open_rows_for_it
         SimpleNamespace(discrepancy_id=6, alert_id=78, required_quantity=30, available_quantity=0),
     ]
     service.discrepancy_repo.update.return_value = object()
-    service.alert_repo.get_by_id.side_effect = [linked_alert_one, linked_alert_two]
+    service.alert_state.get_alert_for_update.side_effect = [linked_alert_one, linked_alert_two]
     service.alert_repo.get_open_inventory_deduction_alerts.return_value = [
         SimpleNamespace(alert_id=77, meta={'ingredient_id': 101}),
         SimpleNamespace(alert_id=78, meta={'ingredient_id': 101}),
         legacy_same_item,
         unrelated_alert,
     ]
-    service.alert_repo.update.return_value = object()
+    service.alert_state.resolve_alert.return_value = object()
 
     resolved_count = await service.resolve_manual_inventory_review_flags(
         ingredient_id=101,
@@ -365,12 +367,9 @@ async def test_resolve_manual_inventory_review_flags_clears_all_open_rows_for_it
     assert discrepancy_updates[6]['current_quantity_on_hand'] == 9.0
     assert discrepancy_updates[6]['shortfall_quantity'] == 0.0
 
-    alert_updates = {
-        call.args[0]: call.args[1] for call in service.alert_repo.update.await_args_list
-    }
-    assert set(alert_updates) == {77, 78, 79}
-    assert 88 not in alert_updates
-    assert alert_updates[79]['status'] == 'Resolved'
+    resolved_ids = {call.args[0] for call in service.alert_state.resolve_alert.await_args_list}
+    assert resolved_ids == {77, 78, 79}
+    assert 88 not in resolved_ids
 
 
 @pytest.mark.asyncio

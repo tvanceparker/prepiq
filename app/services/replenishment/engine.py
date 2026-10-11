@@ -18,6 +18,7 @@ from app.services.replenishment.context_builder import ReorderContextBuilder
 from app.services.replenishment.policy_bootstrap import PolicyBootstrapService
 from app.services.replenishment.policy_math import PolicyCalculator
 from app.repositories.alerts_repo import AlertRepository
+from app.services.alerts.state_service import AlertStateService
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
 import math
@@ -46,6 +47,7 @@ class ReorderForecastEngine:
         self.ingredient_supplier_repo = IngredientSupplierRepository(db, restaurant_id)
         self.stats_service = InventoryStatsService(db, restaurant_id)
         self.alert_repo = AlertRepository(db, restaurant_id)
+        self.alert_state = AlertStateService(db, restaurant_id, subscription_tier, None)
         self._abc_cache: Dict[int, str] = {}
         self.context_builder = ReorderContextBuilder(
             self.ingredient_repo,
@@ -397,7 +399,7 @@ class ReorderForecastEngine:
 
         if manage_alerts:
             if not should_reorder:
-                await self.alert_repo.resolve_open_low_stock_alerts(ingredient_id)
+                await self.alert_state.resolve_low_stock_alerts(ingredient_id)
             else:
                 await self.create_low_stock_alert(
                     ingredient_id, current_stock, reorder_point
@@ -700,35 +702,23 @@ class ReorderForecastEngine:
         )
         alert_meta = {
             "ingredient_id": ingredient_id,
+            "ingredient_name": ingredient.name,
             "current_stock": float(current_stock),
             "reorder_point": float(reorder_point),
         }
         existing_alert = await self.alert_repo.get_open_low_stock_alert(ingredient_id)
-        if existing_alert:
-            await self.alert_repo.update(
-                existing_alert.alert_id,
-                {
-                    "message": message,
-                    "meta": alert_meta,
-                },
-            )
+        if existing_alert and await self.alert_state.refresh_open_alert(
+            existing_alert.alert_id, message=message, meta=alert_meta,
+        ):
             logger.info(
                 f"[REORDER] AlertUpdated ingredient={ingredient_id} current={current_stock} reorder_point={reorder_point}"
             )
             return
 
-        alert_data = {
-            "restaurant_id": self.restaurant_id,
-            "employee_id": None,  # system-generated
-            "role": "system",
-            "alert_type": "LowStock",
-            "message": message,
-            "status": "Active",
-            "is_acknowledged": 0,
-            "severity": "warning",
-            "meta": alert_meta,
-        }
-        await self.alert_repo.create(alert_data)
+        await self.alert_state.create_alert(
+            alert_type="LowStock", message=message, severity="warning",
+            role="system", meta=alert_meta,
+        )
         logger.info(
             f"[REORDER] AlertCreated ingredient={ingredient_id} current={current_stock} reorder_point={reorder_point}"
         )

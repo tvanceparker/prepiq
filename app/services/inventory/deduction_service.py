@@ -22,8 +22,7 @@ from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
 from app.repositories.recipes_repo import RecipeRepository
 from app.repositories.restaurants_repo import RestaurantRepository
 from app.repositories.sales_repo import SalesRepository
-from app.repositories.alerts_repo import AlertRepository
-from app.services.alerts_service import AlertsService
+from app.services.alerts.state_service import AlertStateService
 
 
 class InventoryDeductionHelper:
@@ -51,8 +50,7 @@ class InventoryDeductionHelper:
         self.batch_recipe_repo = BatchRecipeRepository(db, restaurant_id)
         self.restaurant_repo = RestaurantRepository(db, restaurant_id)
         self.sales_repo = SalesRepository(db, restaurant_id)
-        self.alert_repo = AlertRepository(db, restaurant_id)
-        self.alerts_service = AlertsService(db, restaurant_id, subscription_tier, employee_id)
+        self.alerts_service = AlertStateService(db, restaurant_id, subscription_tier, employee_id)
         self.recipe_repo = RecipeRepository(db, restaurant_id)
 
     async def _reference_context(self, reference_type: str, reference_id: int) -> Dict[str, Any]:
@@ -247,7 +245,7 @@ class InventoryDeductionHelper:
         resolved = {'status': 'Resolved', 'is_acknowledged': True, 'date_resolved': datetime.utcnow()}
         await self.discrepancy_repo.update(discrepancy.discrepancy_id, resolved)
         if discrepancy.alert_id is not None:
-            await self.alert_repo.update(discrepancy.alert_id, resolved)
+            await self.alerts_service.resolve_alert(discrepancy.alert_id)
 
     @staticmethod
     def _coerce_float(value: Any) -> float:
@@ -308,21 +306,12 @@ class InventoryDeductionHelper:
         )
 
         alert_id = getattr(existing, "alert_id", None)
+        linked_alert = None
         if alert_id is not None:
-            linked_alert = await self.alert_repo.get_by_id(alert_id)
-            if linked_alert:
-                await self.alert_repo.update(
-                    alert_id,
-                    {
-                        "message": message,
-                        "meta": discrepancy_meta,
-                        "severity": severity,
-                        "status": "Active",
-                        "is_acknowledged": False,
-                        "date_resolved": None,
-                    },
-                )
-            else:
+            linked_alert = await self.alerts_service.refresh_open_alert(
+                alert_id, message=message, meta=discrepancy_meta, severity=severity,
+            )
+            if not linked_alert:
                 alert_id = None
 
         if alert_id is None:
@@ -340,8 +329,8 @@ class InventoryDeductionHelper:
             "alert_id": alert_id,
             "message": message,
             "severity": severity,
-            "status": "Active",
-            "is_acknowledged": False,
+            "status": linked_alert["status"] if linked_alert else "Active",
+            "is_acknowledged": linked_alert["is_acknowledged"] if linked_alert else False,
             "date_resolved": None,
             "item_kind": item_kind,
             "ingredient_id": ingredient_id,

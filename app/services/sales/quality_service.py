@@ -6,6 +6,7 @@ from scipy.stats import zscore
 from app.repositories.sales_repo import SalesRepository
 from app.repositories.menu_items_repo import MenuItemRepository
 from app.repositories.alerts_repo import AlertRepository
+from app.services.alerts.state_service import AlertStateService
 from app.repositories.restaurants_repo import RestaurantRepository
 from app.utils.logger_helpers import log_method
 
@@ -18,6 +19,9 @@ class SalesQualityService:
         self.sales_repo = SalesRepository(db, restaurant_id)
         self.menu_item_repo = MenuItemRepository(db, restaurant_id)
         self.alert_repo = AlertRepository(db, restaurant_id)
+        self.alert_state = AlertStateService(
+            db, restaurant_id, subscription_tier, employee_id
+        )
 
     @log_method("Checking Sales Data Quality")
     async def check_sales_data_quality(self):
@@ -138,15 +142,12 @@ class SalesQualityService:
                     # Optional: include name in meta too
                     alert["meta"]["menu_item_name"] = item_name
 
-                created = await self.alert_repo.create(
-                    {
-                        "restaurant_id": self.restaurant_id,
-                        "alert_type": alert["alert_type"],
-                        "message": message,
-                        "meta": alert["meta"],
-                        "severity": alert.get("severity", "info"),
-                        "role": "System Health",
-                    }
+                created = await self.alert_state.record_alert(
+                    alert_type=alert["alert_type"],
+                    message=message,
+                    meta=alert["meta"],
+                    severity=alert.get("severity", "info"),
+                    role="System Health",
                 )
                 created_alerts.append(created)
 

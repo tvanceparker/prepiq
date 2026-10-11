@@ -11,7 +11,6 @@ from app.services.inventory.deduction_service import InventoryDeductionHelper
 def deduction_helper(mock_db):
     helper = InventoryDeductionHelper(mock_db, 1, 'full', employee_id=7)
     helper.discrepancy_repo = AsyncMock()
-    helper.alert_repo = AsyncMock()
     helper.alerts_service = AsyncMock()
     return helper
 
@@ -61,7 +60,7 @@ async def test_record_deduction_discrepancy_reuses_existing_open_record(deductio
         discrepancy_id=7,
         alert_id=42,
     )
-    deduction_helper.alert_repo.get_by_id.return_value = SimpleNamespace(status='Active')
+    deduction_helper.alerts_service.refresh_open_alert.return_value = {"alert_id": 42, "status": "Active", "is_acknowledged": False}
 
     await deduction_helper._record_deduction_discrepancy(
         message='Inventory deduction failed for pico.',
@@ -81,5 +80,5 @@ async def test_record_deduction_discrepancy_reuses_existing_open_record(deductio
     )
 
     deduction_helper.alerts_service.create_alert.assert_not_called()
-    deduction_helper.alert_repo.update.assert_awaited_once()
+    deduction_helper.alerts_service.refresh_open_alert.assert_awaited_once()
     deduction_helper.discrepancy_repo.update.assert_awaited_once()

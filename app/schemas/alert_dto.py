@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from typing import Optional, Dict, Any
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict
 from enum import Enum
 
 class SeverityEnum(str, Enum):
@@ -26,12 +26,6 @@ class FixAlertRequest(BaseModel):
 
 class AlertCreate(AlertBase):
     pass
-
-
-class AlertUpdate(BaseModel):
-    status: Optional[str] = None
-    date_resolved: Optional[datetime] = None
-    is_acknowledged: Optional[bool] = None
 
 
 class AlertResponse(AlertBase):

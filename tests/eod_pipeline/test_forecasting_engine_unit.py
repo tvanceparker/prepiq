@@ -25,7 +25,7 @@ class TestForecastingEngineUnit:
     ):
         """Test alert creation."""
         engine = ForecastingEngine(mock_db_session, restaurant_id, "master")
-        engine.alert_repo.create = AsyncMock()
+        engine.alert_state.create_alert = AsyncMock()
         
         await engine._raise_alert(
             alert_type="TestAlert",
@@ -34,8 +34,8 @@ class TestForecastingEngineUnit:
             meta={"key": "value"}
         )
         
-        engine.alert_repo.create.assert_called_once()
-        call_args = engine.alert_repo.create.call_args[0][0]
+        engine.alert_state.create_alert.assert_called_once()
+        call_args = engine.alert_state.create_alert.call_args.kwargs
         assert call_args["alert_type"] == "TestAlert"
         assert call_args["message"] == "Test message"
         assert call_args["severity"] == "warning"
