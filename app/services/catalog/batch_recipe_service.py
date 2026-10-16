@@ -2,14 +2,14 @@
 from decimal import Decimal
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.recipes_repo import RecipeRepository
-from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
-from app.repositories.prep_schedule_repo import PrepScheduleRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.catalog_graph_repo import CatalogGraphRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.recipes_repo import RecipeRepository
+from app.repositories.catalog.recipe_ingredients_repo import RecipeIngredientRepository
+from app.repositories.catalog.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
+from app.repositories.prep.prep_schedule_repo import PrepScheduleRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.catalog.catalog_graph_repo import CatalogGraphRepository
 from app.services.catalog.graph_validation import active_reference_unit, reference_creates_cycle, validate_quantity, normalize_batch_component_type, units_are_compatible
 
 

@@ -1,3 +1,4 @@
+from app.services.sales.mutation_service import SalesMutationService
 from datetime import datetime, timezone, date
 from unittest.mock import AsyncMock
 import pytest
@@ -6,9 +7,8 @@ from app.db.models.orders_orm import Order
 from app.db.models.order_items_orm import OrderItem
 from app.db.models.order_item_modifiers_orm import OrderItemModifier
 from app.db.models.sales_orm import Sales
-from app.schemas.order_dto import OrderCreate, OrderItemCreate, ModifierCreate
+from app.schemas.sales.order_dto import OrderCreate, OrderItemCreate, ModifierCreate
 from app.services.sales.order_ingestion_service import OrderIngestionService
-from app.services.order_service import OrderService
 
 
 def order(external_id="sq1", item=11):
@@ -155,20 +155,17 @@ async def test_deduction_modes_and_failure_state(sales_db, tier, result, expecte
 
 
 @pytest.mark.asyncio
-async def test_native_creation_and_completion_share_sales_owner(sales_db, monkeypatch):
-    svc = OrderService(sales_db, 1, "basic", None)
-    monkeypatch.setattr("app.services.order_service.manager.send_message", AsyncMock())
-    created = await svc.create_order(order(external_id=None))
-    assert await sales_db.scalar(select(func.count()).select_from(Sales)) == 0
-    await svc.complete_order(created["order_id"])
-    await svc.complete_order(created["order_id"])
-    assert await sales_db.scalar(select(func.count()).select_from(Sales)) == 1
-    assert (await sales_db.scalars(select(Order.order_status))).one() == "completed"
-    with pytest.raises(ValueError):
-        await svc.complete_order(999)
-    # Native completion after POS ingestion also respects the sales marker.
+async def test_sales_recording_marker_prevents_duplicate_sales_after_ingestion(
+    sales_db,
+):
     imported = await service(sales_db).ingest_order(
         order(), datetime.utcnow(), "square"
     )
-    await svc.complete_order(imported["order_id"])
-    assert await sales_db.scalar(select(func.count()).select_from(Sales)) == 2
+    mutations = SalesMutationService(sales_db, 1, "basic", None)
+    assert (
+        await mutations.record_order_sales(imported["order_id"], [], datetime.utcnow())
+        == []
+    )
+    assert await sales_db.scalar(select(func.count()).select_from(Sales)) == 1
+    with pytest.raises(ValueError, match="Order not found"):
+        await mutations.record_order_sales(999, [], datetime.utcnow())

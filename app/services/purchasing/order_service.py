@@ -10,12 +10,12 @@ from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
-from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-from app.repositories.supplier_repo import SupplierRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.purchasing.purchase_order_items_repo import PurchaseOrderItemRepository
+from app.repositories.purchasing.purchase_orders_repo import PurchaseOrderRepository
+from app.repositories.purchasing.supplier_repo import SupplierRepository
 from app.services.purchasing.serialization import (
     UNSPECIFIED_SUPPLIER_NAME,
     serialize_purchase_order,

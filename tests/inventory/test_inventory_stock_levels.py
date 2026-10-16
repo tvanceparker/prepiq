@@ -62,7 +62,7 @@ async def test_get_ingredients_with_stock_levels_prefers_safety_stock_for_watch_
     )
     restaurant = MagicMock(last_eod_run_date=date(2026, 4, 20), forecast_length=30)
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine",
         return_value=reorder_engine,
     ):
@@ -99,7 +99,7 @@ async def test_get_ingredients_with_stock_levels_marks_unavailable_without_final
     reorder_engine.build_reorder_decision = AsyncMock()
     restaurant = MagicMock(last_eod_run_date=None, forecast_length=30)
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine",
         return_value=reorder_engine,
     ):

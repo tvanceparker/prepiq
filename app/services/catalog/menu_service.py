@@ -1,16 +1,16 @@
 """Canonical menu writes and reads for the menu and dashboard adapters."""
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.recipes_repo import RecipeRepository
-from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.recipes_repo import RecipeRepository
+from app.repositories.catalog.recipe_ingredients_repo import RecipeIngredientRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.catalog.menu_item_recipes_repo import MenuItemRecipeRepository
 from app.core.logging import logger
 
-from app.repositories.catalog_graph_repo import CatalogGraphRepository
-from app.repositories.activity_logs_repo import ActivityLogRepository
+from app.repositories.catalog.catalog_graph_repo import CatalogGraphRepository
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
 from app.services.catalog.graph_validation import active_reference_unit
 from app.utils.activity_logging import record_activity
 from app.utils.logger_helpers import log_method

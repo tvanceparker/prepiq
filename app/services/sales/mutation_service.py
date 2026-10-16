@@ -1,10 +1,10 @@
 """Canonical actual-sales edits and order-derived sales recording."""
 
 from fastapi import HTTPException
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.orders_repo import OrdersRepository
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.sales.orders_repo import OrdersRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.services.sales.validation import sales_quantity, sales_timestamp, sales_channel
 from app.utils.logger_helpers import log_method
 

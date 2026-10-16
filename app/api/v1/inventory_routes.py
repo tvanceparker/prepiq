@@ -13,8 +13,10 @@ from app.services.replenishment.stock_watch_service import StockWatchService
 from app.services.replenishment.material_forecast import MaterialForecastReader
 from app.services.purchasing.suggestion_order_service import SuggestionOrderService
 from app.api.dependencies import get_replenishment_preview_service, get_stock_watch_service, get_material_forecast_reader, get_suggestion_order_service
-from app.schemas.inventory_dto import InventoryAdjustmentIn, InventoryAdjustmentResultDTO, InventoryDTO, InventoryDetailsDTO, InventorySetCurrentStockIn
-from app.schemas.inventory_dto import StockMovementItem, PurchaseOrderCreateResultDTO, InventoryDeductionDiscrepancyDTO, InventoryDiscrepancyHistoryItemDTO, POSuggestionsResponseDTO, CreatePOsFromSuggestionsRequestDTO, LastEodDateDTO, IngredientStockLevelDTO
+from app.schemas.inventory.inventory_dto import InventoryAdjustmentIn, InventoryAdjustmentResultDTO, InventoryDTO, InventoryDetailsDTO, InventorySetCurrentStockIn
+from app.schemas.inventory.inventory_dto import StockMovementItem, InventoryDeductionDiscrepancyDTO, InventoryDiscrepancyHistoryItemDTO, LastEodDateDTO, IngredientStockLevelDTO
+from app.schemas.purchasing.purchasing_dto import PurchaseOrderCreateResultDTO
+from app.schemas.replenishment.replenishment_dto import POSuggestionsResponseDTO, CreatePOsFromSuggestionsRequestDTO
 from typing import List
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])

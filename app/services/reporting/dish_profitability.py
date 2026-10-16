@@ -8,10 +8,7 @@ from app.db.models.recipe_ingredients_orm import RecipeIngredient
 from app.db.models.batch_recipe_ingredients_orm import BatchRecipeIngredient
 from app.db.models.menu_item_recipes_orm import MenuItemRecipe
 from app.db.models.menu_item_batch_usage_orm import MenuItemBatchUsage
-from app.schemas.profit_analytics_dto import (
-    DishProfitabilityItem,
-    DishProfitabilityResponse,
-)
+from app.schemas.reporting.profit_analytics_dto import DishProfitabilityItem, DishProfitabilityResponse
 
 
 @dataclass(frozen=True)

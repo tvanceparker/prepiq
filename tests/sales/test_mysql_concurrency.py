@@ -11,12 +11,12 @@ from app.db.models.menu_items_orm import MenuItem
 from app.db.models.sales_orm import Sales
 from app.db.models.orders_orm import Order
 from app.db.models.pos_item_mappings_orm import POSItemMapping
-from app.schemas.sales_dto import EodSalesEntriesIn, SalesEntryIn
-from app.schemas.order_dto import OrderCreate, OrderItemCreate
+from app.schemas.sales.sales_dto import EodSalesEntriesIn, SalesEntryIn
+from app.schemas.sales.order_dto import OrderCreate, OrderItemCreate
 from app.services.sales.import_service import SalesImportService
 from app.services.sales.order_ingestion_service import OrderIngestionService
 from app.services.integrations.mapping_service import POSMappingService
-from app.schemas.pos_dto import POSItemMappingCreate
+from app.schemas.integrations.pos_dto import POSItemMappingCreate
 from fastapi import HTTPException
 
 pytestmark = pytest.mark.mysql

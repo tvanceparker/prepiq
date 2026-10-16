@@ -1,20 +1,13 @@
 """Tenant-scoped role administration with atomic sync and canonical cleanup."""
 
 from fastapi import HTTPException
-from app.repositories.activity_logs_repo import ActivityLogRepository
-from app.repositories.employees_repo import EmployeeRepository
-from app.repositories.permissions_repo import PermissionRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.role_permissions_repo import RolePermissionRepository
-from app.repositories.roles_repo import RoleRepository
-from app.schemas.admin_dto import (
-    DeleteRoleResponseDTO,
-    PermissionDTO,
-    PermissionOut,
-    RoleOutDTO,
-    RoleSyncDTO,
-    RoleWithPermissionsDTO,
-)
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.repositories.identity.permissions_repo import PermissionRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.identity.role_permissions_repo import RolePermissionRepository
+from app.repositories.identity.roles_repo import RoleRepository
+from app.schemas.identity.administration_dto import DeleteRoleResponseDTO, PermissionDTO, PermissionOut, RoleOutDTO, RoleSyncDTO, RoleWithPermissionsDTO
 from app.utils.activity_logging import record_activity
 from app.utils.logger_helpers import log_method
 

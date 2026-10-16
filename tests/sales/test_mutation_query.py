@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.db.models.sales_orm import Sales
-from app.schemas.sales_dto import SaleCreateDTO, SaleUpdateDTO
+from app.schemas.sales.sales_dto import SaleCreateDTO, SaleUpdateDTO
 from app.services.sales.mutation_service import SalesMutationService
 from app.services.sales.query_service import SalesQueryService
 from app.services.sales.quality_service import SalesQualityService

@@ -1,6 +1,6 @@
 """Basic-tier entry point into the same canonical forecasting pipeline."""
 
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.services.forecasting.pipeline import ForecastingEngine
 from app.utils.logger_helpers import log_method
 

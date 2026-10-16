@@ -53,3 +53,5 @@ Behavior tests use real SQLite repositories for import conflicts/rollback, tenan
 The full database-enabled backend suite passed: **567 passed, 10 skipped**. The sales and integrations packages reached **94% branch-inclusive coverage**. All 18 disposable-database concurrency/migration checks passed, including three new concurrent-sales/mapping cases. Local database validation uses MariaDB 12.2.2 with snapshot isolation disabled; CI's MySQL 8 job remains the production-dialect check. Historical skipped suites are not evidence of correctness and remain tracked work.
 
 Stage 5 subsequently implemented forecasting (see [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md)): query/scoring, feature/model/snapshot responsibilities are extracted around the canonical pipeline; redundant Basic implementations are removed and inventory statistics is decoupled from training.
+
+Stage 9 continuation: [backend retirement and organization](BACKEND_RETIREMENT_ORGANIZATION.md) completes domain repository/DTO grouping and the verified source/notes cleanup. Earlier counts and remaining-work descriptions above record that slice’s original snapshot.

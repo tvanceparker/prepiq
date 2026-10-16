@@ -4,14 +4,14 @@ import contextlib
 from datetime import date
 
 from app.core.logging import logger
-from app.repositories.eod_run_ledger_repo import EODRunLedgerRepository
+from app.repositories.eod.eod_run_ledger_repo import EODRunLedgerRepository
 from app.services.eod.forecast_stage import ForecastStage
 from app.services.eod.purchase_order_stage import PurchaseOrderStage
 from app.services.eod.reorder_stage import ReorderStage
 from app.services.eod.sales_stage import SalesDeductionStage
 from app.services.eod.suggestions import SuggestionStore
 from app.services.inventory.expiry_service import InventoryExpiryService
-from app.services.utils.subscription_tiers import normalize_subscription_tier
+from app.utils.subscription_tiers import normalize_subscription_tier
 from app.utils.job_lock import serialized_job
 from app.utils.logger_helpers import log_method
 

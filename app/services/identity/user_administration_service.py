@@ -1,10 +1,10 @@
 """Supported user-account administration; workforce scheduling is separate."""
 
 from fastapi import HTTPException
-from app.repositories.employees_repo import EmployeeRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.roles_repo import RoleRepository
-from app.schemas.admin_dto import CreateEmployeeDTO, EmployeeOutDTO, UpdateEmployeeDTO
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.identity.roles_repo import RoleRepository
+from app.schemas.identity.administration_dto import CreateEmployeeDTO, EmployeeOutDTO, UpdateEmployeeDTO
 from app.utils.logger_helpers import log_method
 from app.utils.security import get_password_hash
 

@@ -2,7 +2,7 @@
 
 Reviewed October 10, 2026 on `refactor/backend-services` at `f2c35d3`, before implementation changes. This is a proposal based on the current checkout, not a description of a completed refactor.
 
-Follow-up: stage 8 identity/restaurant configuration is also implemented; see [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing is also implemented; see [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md). Alert state/recovery is also implemented; see [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). Stage 9 retirement/organization is next. Stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
+Follow-up: stage 8 identity/restaurant configuration is also implemented; see [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing is also implemented; see [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md). Alert state/recovery is also implemented; see [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). Stage 9 retirement/organization is also implemented; see [BACKEND_RETIREMENT_ORGANIZATION.md](BACKEND_RETIREMENT_ORGANIZATION.md). Stages 2–7 (purchasing, inventory/receiving, catalog/prep, sales/integrations, forecasting, replenishment and EOD) are implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) and [EOD_REFACTOR.md](EOD_REFACTOR.md); see [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md). See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md) for the catalog/prep split. The refined ownership and migration sequence are in [BACKEND_DOMAIN_PLAN.md](BACKEND_DOMAIN_PLAN.md), with all current Python modules mapped in [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv). The findings, counts, and catalog below remain the original pre-extraction snapshot; links for moved modules point to their current locations.
 
 ## Scope and evidence
 
@@ -265,21 +265,21 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/api/v1/eod_routes.py](../app/api/v1/eod_routes.py) | 56 | Retain thin supported handlers and current public contracts. |
 | [app/api/v1/inventory_routes.py](../app/api/v1/inventory_routes.py) | 582 | Split injection by workflow owner; preserve all supported URLs/responses. |
 | [app/api/v1/menu_routes.py](../app/api/v1/menu_routes.py) | 170 | Preserve URLs; inject focused catalog owners. |
-| [app/api/v1/orders_routes.py](../app/api/v1/orders_routes.py) | 92 | Dormant, unregistered HTTP surface; candidate for removal after caller review. |
-| [app/api/v1/permission_routes.py](../app/api/v1/permission_routes.py) | 15 | Dormant cross-tenant maintenance endpoint; retire and assess script replacement. |
+| [app/api/v1/orders_routes.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 92 | Dormant, unregistered HTTP surface; candidate for removal after caller review. |
+| [app/api/v1/permission_routes.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 15 | Dormant cross-tenant maintenance endpoint; retire and assess script replacement. |
 | [app/api/v1/pos_mappings_routes.py](../app/api/v1/pos_mappings_routes.py) | 225 | Fix CurrentUser mismatch separately; move repository/commit logic into mapping service. |
 | [app/api/v1/pos_webhooks.py](../app/api/v1/pos_webhooks.py) | 107 | Retain Square routing; isolate merchant resolution; review 501 provider compatibility. |
 | [app/api/v1/prep_routes.py](../app/api/v1/prep_routes.py) | 248 | Preserve URLs; inject schedule/production/definition/waste owners. |
 | [app/api/v1/profit_analytic_routes.py](../app/api/v1/profit_analytic_routes.py) | 68 | Retain thin supported handlers and current public contracts. |
 | [app/api/v1/sales_forecast_routes.py](../app/api/v1/sales_forecast_routes.py) | 322 | Preserve URLs; inject sales/forecast read owners separately. |
 | [app/api/v1/settings_routes.py](../app/api/v1/settings_routes.py) | 196 | Retain thin supported handlers and current public contracts. |
-| [app/api/v1/team_routes.py](../app/api/v1/team_routes.py) | 261 | Dormant, unregistered HTTP surface; candidate for retirement. |
+| [app/api/v1/team_routes.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 261 | Dormant, unregistered HTTP surface; candidate for retirement. |
 | [app/api/v1/waste_analytics_routes.py](../app/api/v1/waste_analytics_routes.py) | 22 | Retain thin supported handlers and current public contracts. |
 | [app/core/__init__.py](../app/core/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
 | [app/core/logging.py](../app/core/logging.py) | 23 | Retain shared application infrastructure; keep domain rules outside core. |
 | [app/core/middleware.py](../app/core/middleware.py) | 48 | Retain best-effort auth context; share decoding/claim rules while preserving dependency enforcement. |
 | [app/db/__init__.py](../app/db/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
-| [app/db/init_db.py](../app/db/init_db.py) | 56 | Remove broken obsolete sync entrypoint after verifying no supported caller. |
+| [app/db/init_db.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 56 | Remove broken obsolete sync entrypoint after verifying no supported caller. |
 | [app/db/models/__init__.py](../app/db/models/__init__.py) | 26 | Retain dynamic ORM registration; no unused-model conclusions from import counts. |
 | [app/db/models/activity_logs_orm.py](../app/db/models/activity_logs_orm.py) | 23 | Retain ORM mapping; retirement needs relationship/migration/historical-data audit. |
 | [app/db/models/alerts_orm.py](../app/db/models/alerts_orm.py) | 46 | Retain ORM mapping; retirement needs relationship/migration/historical-data audit. |
@@ -334,84 +334,84 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/db/models/weather_data_orm.py](../app/db/models/weather_data_orm.py) | 31 | Retain ORM mapping; retirement needs relationship/migration/historical-data audit. |
 | [app/db/session.py](../app/db/session.py) | 50 | Retain async session lifecycle; document transaction ownership and test setup. |
 | [app/integrations/__init__.py](../app/integrations/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
-| [app/integrations/clover_provider.py](../app/integrations/clover_provider.py) | 206 | Remove unreferenced implementation stubs; assess exposed 501 routes separately. |
+| [app/integrations/clover_provider.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 206 | Remove unreferenced implementation stubs; assess exposed 501 routes separately. |
 | [app/integrations/pos/__init__.py](../app/integrations/pos/__init__.py) | 9 | Retain minimal package boundary; review exports when modules move. |
 | [app/integrations/pos/base_provider.py](../app/integrations/pos/base_provider.py) | 196 | Retain abstraction; narrow interfaces to capabilities actually consumed. |
 | [app/integrations/pos/encryption_utils.py](../app/integrations/pos/encryption_utils.py) | 67 | Retain credential encryption primitive; keep out of business calculators. |
 | [app/integrations/pos/square_provider.py](../app/integrations/pos/square_provider.py) | 447 | Retain implemented external adapter; preserve transport/provider boundaries. |
-| [app/integrations/quickbooks/__init__.py](../app/integrations/quickbooks/__init__.py) | 1 | Remove empty integration placeholder package after reference check. |
-| [app/integrations/toast_provider.py](../app/integrations/toast_provider.py) | 162 | Remove unreferenced implementation stubs; assess exposed 501 routes separately. |
-| [app/integrations/traffic/__init__.py](../app/integrations/traffic/__init__.py) | 1 | Remove empty integration placeholder package after reference check. |
+| [app/integrations/quickbooks/__init__.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 1 | Remove empty integration placeholder package after reference check. |
+| [app/integrations/toast_provider.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 162 | Remove unreferenced implementation stubs; assess exposed 501 routes separately. |
+| [app/integrations/traffic/__init__.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 1 | Remove empty integration placeholder package after reference check. |
 | [app/integrations/weather/__init__.py](../app/integrations/weather/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
 | [app/integrations/weather/open_meteo_adapter.py](../app/integrations/weather/open_meteo_adapter.py) | 197 | Retain implemented external adapter; preserve transport/provider boundaries. |
 | [app/repositories/__init__.py](../app/repositories/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
-| [app/repositories/activity_logs_repo.py](../app/repositories/activity_logs_repo.py) | 27 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/alerts_repo.py](../app/repositories/alerts_repo.py) | 113 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/activity_logs_repo.py](../app/repositories/platform/activity_logs_repo.py) | 27 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/alerts_repo.py](../app/repositories/alerts/alerts_repo.py) | 113 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
 | [app/repositories/base_repository.py](../app/repositories/base_repository.py) | 134 | Retain CRUD core; make tenant identity immutable on updates; modernize DTO conversion. |
-| [app/repositories/batch_recipe_forecast_breakdown_repo.py](../app/repositories/batch_recipe_forecast_breakdown_repo.py) | 17 | Removal candidate: no external source imports found; keep model/table decisions separate. |
-| [app/repositories/batch_recipe_ingredients_repo.py](../app/repositories/batch_recipe_ingredients_repo.py) | 102 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/batch_recipes_repo.py](../app/repositories/batch_recipes_repo.py) | 30 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/clock_events_repo.py](../app/repositories/clock_events_repo.py) | 57 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/daily_forecast_accuracy_repo.py](../app/repositories/daily_forecast_accuracy_repo.py) | 80 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/devices_repo.py](../app/repositories/devices_repo.py) | 12 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/employees_repo.py](../app/repositories/employees_repo.py) | 50 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/eod_purchase_order_suggestion_repo.py](../app/repositories/eod_purchase_order_suggestion_repo.py) | 103 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/eod_run_ledger_repo.py](../app/repositories/eod_run_ledger_repo.py) | 83 | Retain tenant-scoped stage persistence; normalize constructor/base pattern where useful. |
-| [app/repositories/error_logs_repo.py](../app/repositories/error_logs_repo.py) | 13 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/forecast_accuracy_repo.py](../app/repositories/forecast_accuracy_repo.py) | 41 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/forecast_breakdown_repo.py](../app/repositories/forecast_breakdown_repo.py) | 158 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/forecast_run_ledger_repo.py](../app/repositories/forecast_run_ledger_repo.py) | 123 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/forecasts_repo.py](../app/repositories/forecasts_repo.py) | 119 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/ingredient_forecast_breakdown_repo.py](../app/repositories/ingredient_forecast_breakdown_repo.py) | 78 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/ingredient_supplier_repo.py](../app/repositories/ingredient_supplier_repo.py) | 135 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/ingredients_repo.py](../app/repositories/ingredients_repo.py) | 38 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/inventory_deduction_discrepancies_repo.py](../app/repositories/inventory_deduction_discrepancies_repo.py) | 186 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/inventory_lot_repo.py](../app/repositories/inventory_lot_repo.py) | 133 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/inventory_repo.py](../app/repositories/inventory_repo.py) | 104 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/inventory_usage_log_repo.py](../app/repositories/inventory_usage_log_repo.py) | 114 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/lead_time_data_repo.py](../app/repositories/lead_time_data_repo.py) | 14 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/menu_item_batch_usage_repo.py](../app/repositories/menu_item_batch_usage_repo.py) | 97 | Retain queries; remove repository-owned commits only after caller transaction audit. |
-| [app/repositories/menu_item_recipes_repo.py](../app/repositories/menu_item_recipes_repo.py) | 76 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/menu_items_repo.py](../app/repositories/menu_items_repo.py) | 58 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/order_item_modifiers_repo.py](../app/repositories/order_item_modifiers_repo.py) | 91 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/order_items_repo.py](../app/repositories/order_items_repo.py) | 97 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/orders_repo.py](../app/repositories/orders_repo.py) | 56 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/payments_repo.py](../app/repositories/payments_repo.py) | 12 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/permissions_repo.py](../app/repositories/permissions_repo.py) | 72 | Retain queries; remove repository-owned commits only after caller transaction audit. |
-| [app/repositories/pos_item_mappings_repo.py](../app/repositories/pos_item_mappings_repo.py) | 161 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/pos_merchant_mappings_repo.py](../app/repositories/pos_merchant_mappings_repo.py) | 111 | Separate global webhook tenant resolution from tenant-bound mapping operations. |
-| [app/repositories/prep_schedule_repo.py](../app/repositories/prep_schedule_repo.py) | 46 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/purchase_order_items_repo.py](../app/repositories/purchase_order_items_repo.py) | 25 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/purchase_orders_repo.py](../app/repositories/purchase_orders_repo.py) | 68 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/recipe_ingredients_repo.py](../app/repositories/recipe_ingredients_repo.py) | 56 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/recipe_modifiers_repo.py](../app/repositories/recipe_modifiers_repo.py) | 25 | Removal candidate: no external source imports found; keep model/table decisions separate. |
-| [app/repositories/recipes_repo.py](../app/repositories/recipes_repo.py) | 23 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/restaurants_repo.py](../app/repositories/restaurants_repo.py) | 67 | Retain tenant reads; isolate cross-tenant maintenance and audit commits. |
-| [app/repositories/role_permissions_repo.py](../app/repositories/role_permissions_repo.py) | 63 | Retain queries; remove repository-owned commits only after caller transaction audit. |
-| [app/repositories/roles_repo.py](../app/repositories/roles_repo.py) | 26 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/sales_repo.py](../app/repositories/sales_repo.py) | 211 | Retain queries; remove repository-owned commits only after caller transaction audit. |
-| [app/repositories/scheduled_shifts_repo.py](../app/repositories/scheduled_shifts_repo.py) | 44 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/spoilage_data_repo.py](../app/repositories/spoilage_data_repo.py) | 15 | Removal candidate: no external source imports found; keep model/table decisions separate. |
-| [app/repositories/supplier_preferences_repo.py](../app/repositories/supplier_preferences_repo.py) | 15 | Removal candidate: no external source imports found; keep model/table decisions separate. |
-| [app/repositories/supplier_repo.py](../app/repositories/supplier_repo.py) | 22 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
-| [app/repositories/traffic_data_repo.py](../app/repositories/traffic_data_repo.py) | 14 | Removal candidate: no external source imports found; keep model/table decisions separate. |
-| [app/repositories/weather_data_repo.py](../app/repositories/weather_data_repo.py) | 44 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/batch_recipe_forecast_breakdown_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 17 | Removal candidate: no external source imports found; keep model/table decisions separate. |
+| [app/repositories/batch_recipe_ingredients_repo.py](../app/repositories/catalog/batch_recipe_ingredients_repo.py) | 102 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/batch_recipes_repo.py](../app/repositories/catalog/batch_recipes_repo.py) | 30 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/clock_events_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 57 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/daily_forecast_accuracy_repo.py](../app/repositories/forecasting/daily_forecast_accuracy_repo.py) | 80 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/devices_repo.py](../app/repositories/identity/devices_repo.py) | 12 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/employees_repo.py](../app/repositories/identity/employees_repo.py) | 50 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/eod_purchase_order_suggestion_repo.py](../app/repositories/eod/eod_purchase_order_suggestion_repo.py) | 103 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/eod_run_ledger_repo.py](../app/repositories/eod/eod_run_ledger_repo.py) | 83 | Retain tenant-scoped stage persistence; normalize constructor/base pattern where useful. |
+| [app/repositories/error_logs_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 13 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/forecast_accuracy_repo.py](../app/repositories/forecasting/forecast_accuracy_repo.py) | 41 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/forecast_breakdown_repo.py](../app/repositories/forecasting/forecast_breakdown_repo.py) | 158 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/forecast_run_ledger_repo.py](../app/repositories/forecasting/forecast_run_ledger_repo.py) | 123 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/forecasts_repo.py](../app/repositories/forecasting/forecasts_repo.py) | 119 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/ingredient_forecast_breakdown_repo.py](../app/repositories/forecasting/ingredient_forecast_breakdown_repo.py) | 78 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/ingredient_supplier_repo.py](../app/repositories/purchasing/ingredient_supplier_repo.py) | 135 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/ingredients_repo.py](../app/repositories/catalog/ingredients_repo.py) | 38 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/inventory_deduction_discrepancies_repo.py](../app/repositories/inventory/inventory_deduction_discrepancies_repo.py) | 186 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/inventory_lot_repo.py](../app/repositories/inventory/inventory_lot_repo.py) | 133 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/inventory_repo.py](../app/repositories/inventory/inventory_repo.py) | 104 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/inventory_usage_log_repo.py](../app/repositories/inventory/inventory_usage_log_repo.py) | 114 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/lead_time_data_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 14 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/menu_item_batch_usage_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 97 | Retain queries; remove repository-owned commits only after caller transaction audit. |
+| [app/repositories/menu_item_recipes_repo.py](../app/repositories/catalog/menu_item_recipes_repo.py) | 76 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/menu_items_repo.py](../app/repositories/catalog/menu_items_repo.py) | 58 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/order_item_modifiers_repo.py](../app/repositories/sales/order_item_modifiers_repo.py) | 91 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/order_items_repo.py](../app/repositories/sales/order_items_repo.py) | 97 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/orders_repo.py](../app/repositories/sales/orders_repo.py) | 56 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/payments_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 12 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/permissions_repo.py](../app/repositories/identity/permissions_repo.py) | 72 | Retain queries; remove repository-owned commits only after caller transaction audit. |
+| [app/repositories/pos_item_mappings_repo.py](../app/repositories/integrations/pos_item_mappings_repo.py) | 161 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/pos_merchant_mappings_repo.py](../app/repositories/integrations/pos_merchant_mappings_repo.py) | 111 | Separate global webhook tenant resolution from tenant-bound mapping operations. |
+| [app/repositories/prep_schedule_repo.py](../app/repositories/prep/prep_schedule_repo.py) | 46 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/purchase_order_items_repo.py](../app/repositories/purchasing/purchase_order_items_repo.py) | 25 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/purchase_orders_repo.py](../app/repositories/purchasing/purchase_orders_repo.py) | 68 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/recipe_ingredients_repo.py](../app/repositories/catalog/recipe_ingredients_repo.py) | 56 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/recipe_modifiers_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 25 | Removal candidate: no external source imports found; keep model/table decisions separate. |
+| [app/repositories/recipes_repo.py](../app/repositories/catalog/recipes_repo.py) | 23 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/restaurants_repo.py](../app/repositories/restaurant/restaurants_repo.py) | 67 | Retain tenant reads; isolate cross-tenant maintenance and audit commits. |
+| [app/repositories/role_permissions_repo.py](../app/repositories/identity/role_permissions_repo.py) | 63 | Retain queries; remove repository-owned commits only after caller transaction audit. |
+| [app/repositories/roles_repo.py](../app/repositories/identity/roles_repo.py) | 26 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/sales_repo.py](../app/repositories/sales/sales_repo.py) | 211 | Retain queries; remove repository-owned commits only after caller transaction audit. |
+| [app/repositories/scheduled_shifts_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 44 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/spoilage_data_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 15 | Removal candidate: no external source imports found; keep model/table decisions separate. |
+| [app/repositories/supplier_preferences_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 15 | Removal candidate: no external source imports found; keep model/table decisions separate. |
+| [app/repositories/supplier_repo.py](../app/repositories/purchasing/supplier_repo.py) | 22 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
+| [app/repositories/traffic_data_repo.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 14 | Removal candidate: no external source imports found; keep model/table decisions separate. |
+| [app/repositories/weather_data_repo.py](../app/repositories/forecasting/weather_data_repo.py) | 44 | Retain tenant-scoped persistence; audit overrides/joins as the domain moves. |
 | [app/schemas/__init__.py](../app/schemas/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
-| [app/schemas/admin_dto.py](../app/schemas/admin_dto.py) | 334 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/alert_dto.py](../app/schemas/alert_dto.py) | 47 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/auth_dto.py](../app/schemas/auth_dto.py) | 61 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/dashboard_dto.py](../app/schemas/dashboard_dto.py) | 304 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/eod_dto.py](../app/schemas/eod_dto.py) | 87 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/inventory_dto.py](../app/schemas/inventory_dto.py) | 584 | Split stock, purchase/receipt, supplier and replenishment DTO ownership; preserve exports/contracts. |
-| [app/schemas/menu_dto.py](../app/schemas/menu_dto.py) | 311 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/order_dto.py](../app/schemas/order_dto.py) | 86 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/pos_dto.py](../app/schemas/pos_dto.py) | 472 | Separate sync/mapping DTOs from device/payment/terminal contracts; audit references before pruning. |
-| [app/schemas/prep_dto.py](../app/schemas/prep_dto.py) | 220 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/profit_analytics_dto.py](../app/schemas/profit_analytics_dto.py) | 57 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/sales_forecast_dto.py](../app/schemas/sales_forecast_dto.py) | 231 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/settings_dto.py](../app/schemas/settings_dto.py) | 86 | Retain supported contract; use consistent Pydantic style when touched. |
-| [app/schemas/team_dto.py](../app/schemas/team_dto.py) | 183 | Assess dormant workforce DTOs individually; retain any supported/shared employee contracts. |
-| [app/schemas/waste_analytics_dto.py](../app/schemas/waste_analytics_dto.py) | 38 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/admin_dto.py](../app/schemas/identity/administration_dto.py) | 334 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/alert_dto.py](../app/schemas/alerts/alert_dto.py) | 47 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/auth_dto.py](../app/schemas/identity/auth_dto.py) | 61 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/dashboard_dto.py](../app/schemas/reporting/dashboard_dto.py) | 304 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/eod_dto.py](../app/schemas/eod/eod_dto.py) | 87 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/inventory_dto.py](../app/schemas/inventory/inventory_dto.py) | 584 | Split stock, purchase/receipt, supplier and replenishment DTO ownership; preserve exports/contracts. |
+| [app/schemas/menu_dto.py](../app/schemas/catalog/menu_dto.py) | 311 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/order_dto.py](../app/schemas/sales/order_dto.py) | 86 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/pos_dto.py](../app/schemas/integrations/pos_dto.py) | 472 | Separate sync/mapping DTOs from device/payment/terminal contracts; audit references before pruning. |
+| [app/schemas/prep_dto.py](../app/schemas/prep/prep_dto.py) | 220 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/profit_analytics_dto.py](../app/schemas/reporting/profit_analytics_dto.py) | 57 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/sales_forecast_dto.py](../app/schemas/forecasting/forecast_dto.py) | 231 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/settings_dto.py](../app/schemas/restaurant/settings_dto.py) | 86 | Retain supported contract; use consistent Pydantic style when touched. |
+| [app/schemas/team_dto.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 183 | Assess dormant workforce DTOs individually; retain any supported/shared employee contracts. |
+| [app/schemas/waste_analytics_dto.py](../app/schemas/reporting/waste_analytics_dto.py) | 38 | Retain supported contract; use consistent Pydantic style when touched. |
 | [app/services/__init__.py](../app/services/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
 | [app/services/admin_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 538 | Separate supported user/tenant diagnostics as useful; retain active role APIs. |
 | [app/services/alerts_service.py](../app/services/alerts/state_service.py) | 420 | Retain records/queries; delegate repair to domain workflows; share activity recording. |
@@ -420,14 +420,14 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/eod_service.py](EOD_REFACTOR.md) | 1320 | Extract summaries/stages; retain orchestration, durable progress and retry boundaries. |
 | [app/services/forecasting_engine.py](../app/services/forecasting/pipeline.py) | 1998 | Retain canonical pipeline; extract features, strategies, accuracy and snapshot operations. |
 | [app/services/forecasting_engine_basic.py](../app/services/forecasting/basic_service.py) | 839 | Reduce to supported adapter after migrating direct method callers/tests. |
-| [app/services/helpers/__init__.py](../app/services/helpers/__init__.py) | 1 | Retain minimal package boundary; review exports when modules move. |
+| [app/services/helpers/__init__.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 1 | Retain minimal package boundary; review exports when modules move. |
 | [app/services/helpers/pos_integration_service.py](../app/services/integrations/sync_service.py) | 714 | Move to POS services; separate connection, mapping and sync orchestration. |
 | [app/services/helpers/pos_menu_matcher.py](../app/services/integrations/menu_matcher.py) | 232 | Move to POS services; retain matching behavior. |
 | [app/services/inventory_service.py](REPLENISHMENT_REFACTOR.md) | 3132 | Extract stock, purchasing, suppliers and replenishment; temporary explicit facade. |
 | [app/services/inventory_stats_service.py](../app/services/inventory/statistics_service.py) | 647 | Retain calculations; move to inventory and decouple from the forecasting engine. |
 | [app/services/menu_service.py](../app/services/catalog/menu_service.py) | 764 | Split catalog menu, ingredient and recipe owners; compose supplier operations. |
-| [app/services/order_service.py](../app/services/order_service.py) | 410 | Retain POS ingestion; separate dormant UI/status/socket responsibilities. |
-| [app/services/permission_service.py](../app/services/permission_service.py) | 125 | Bulk maintenance linked to dormant route; retire HTTP surface, assess script ownership. |
+| [app/services/order_service.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 410 | Retain POS ingestion; separate dormant UI/status/socket responsibilities. |
+| [app/services/permission_service.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 125 | Bulk maintenance linked to dormant route; retire HTTP surface, assess script ownership. |
 | [app/services/prep_planning_service.py](../app/services/prep/planning_service.py) | 184 | Retain net material planner; name nested planning steps and extract persistence reads. |
 | [app/services/prep_service.py](../app/services/prep/schedule_service.py) | 899 | Split schedule, production and waste; move definition editing to catalog. |
 | [app/services/profit_analytics_service.py](../app/services/reporting/profit_analytics_service.py) | 404 | Retain reporting; extract persistence queries; review valuation before sharing costs. |
@@ -441,8 +441,8 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/reorder_forecast_engine.py](../app/services/replenishment/engine.py) | 1443 | Retain rules; move to replenishment and narrow collaborator dependencies. |
 | [app/services/sales_forecast_service.py](../app/services/forecasting/query_service.py) | 1077 | Split sales queries/mutations, forecast views and costing responsibility. |
 | [app/services/settings_service.py](IDENTITY_RESTAURANT_REFACTOR.md) | 239 | Retain focused settings/account operations; share activity recording. |
-| [app/services/team_service.py](../app/services/team_service.py) | 413 | Dormant HTTP consumer; remove dependency wiring, then assess shared employee operations. |
-| [app/services/utils/convert.py](../app/services/utils/convert.py) | 5 | Retain/review ORM serialization usages; prefer explicit response contracts as touched. |
+| [app/services/team_service.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 413 | Dormant HTTP consumer; remove dependency wiring, then assess shared employee operations. |
+| [app/services/utils/convert.py](../app/utils/serialization.py) | 5 | Retain/review ORM serialization usages; prefer explicit response contracts as touched. |
 | [app/services/utils/demand_observations.py](../app/services/sales/observations.py) | 48 | Move to sales observation owner used by forecasts and statistics. |
 | [app/services/utils/forecast_contract.py](../app/services/forecasting/contract.py) | 89 | Move to forecasting contract owner; retain public state fields. |
 | [app/services/utils/forecast_snapshot.py](../app/services/forecasting/snapshot.py) | 37 | Move to forecasting snapshots; preserve versioned quantities/dates. |
@@ -451,13 +451,13 @@ The following inventory gives every Python file an initial disposition. “Retai
 | [app/services/utils/inventory_deduction_helper.py](../app/services/inventory/deduction_service.py) | 378 | Move to inventory consumption workflow; decouple alert recording and share coercion selectively. |
 | [app/services/utils/metrics.py](../app/services/forecasting/metrics.py) | 15 | Move to forecasting metrics; verify usages before removing legacy metrics. |
 | [app/services/utils/model_path.py](../app/services/forecasting/model_store.py) | 171 | Move to forecasting model storage; retain path/load behavior. |
-| [app/services/utils/permissions.py](../app/services/utils/permissions.py) | 82 | Retain supported admin defaults; prune legacy tier names only with callers migrated. |
+| [app/services/utils/permissions.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 82 | Retain supported admin defaults; prune legacy tier names only with callers migrated. |
 | [app/services/utils/purchase_order_note_helper.py](../app/services/purchasing/notes.py) | 88 | Move to purchasing; preserve note envelope/review context. |
 | [app/services/utils/recipe_usage.py](../app/services/catalog/recipe_usage.py) | 66 | Move shared quantity expansion to catalog; preserve units and typed references. |
-| [app/services/utils/subscription_tiers.py](../app/services/utils/subscription_tiers.py) | 17 | Retain one shared Basic/Full normalization rule. |
-| [app/services/utils/unit_conversion.py](../app/services/utils/unit_conversion.py) | 114 | Retain shared physical unit primitive; modernize imports only as touched. |
+| [app/services/utils/subscription_tiers.py](../app/utils/subscription_tiers.py) | 17 | Retain one shared Basic/Full normalization rule. |
+| [app/services/utils/unit_conversion.py](../app/utils/unit_conversion.py) | 114 | Retain shared physical unit primitive; modernize imports only as touched. |
 | [app/services/waste_analytics_service.py](../app/services/reporting/waste_analytics_service.py) | 216 | Retain reporting; narrow date queries; review units and valuation separately. |
-| [app/sockets/connection_manager.py](../app/sockets/connection_manager.py) | 32 | Retirement candidate after removing OrderService/test dependency; no mounted websocket API. |
+| [app/sockets/connection_manager.py](BACKEND_RETIREMENT_ORGANIZATION.md#retired-code) | 32 | Retirement candidate after removing OrderService/test dependency; no mounted websocket API. |
 | [app/utils/__init__.py](../app/utils/__init__.py) | 0 | Retain minimal package boundary; review exports when modules move. |
 | [app/utils/business_date.py](../app/utils/business_date.py) | 30 | Retain cross-domain primitive and supported callers. |
 | [app/utils/eod_runner.py](../app/services/eod/runner.py) | 64 | Move to EOD background area; preserve business-date scheduling and retry orchestration. |

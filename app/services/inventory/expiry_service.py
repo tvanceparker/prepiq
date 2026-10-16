@@ -2,9 +2,9 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from app.repositories.inventory_lot_repo import InventoryLotRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
 from app.db.models.inventory_lot_orm import LotStatus
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 
 
 class InventoryExpiryService:

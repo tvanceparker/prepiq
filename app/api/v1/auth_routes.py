@@ -7,9 +7,9 @@ from datetime import datetime
 from app.api.dependencies import get_auth_service, get_current_user, CurrentUser
 from app.services.identity.auth_service import AuthService
 from app.utils.security import create_access_token, create_refresh_token, SECRET_KEY, ALGORITHM
-from app.schemas.auth_dto import LoginResponse, DeviceRegistrationRequest, DeviceRegistrationResponse, MeResponse, LogoutResponse, RefreshTokenResponse
+from app.schemas.identity.auth_dto import LoginResponse, DeviceRegistrationRequest, DeviceRegistrationResponse, MeResponse, LogoutResponse, RefreshTokenResponse
 from app.utils.logger_helpers import log_route
-from app.services.utils.subscription_tiers import normalize_subscription_tier
+from app.utils.subscription_tiers import normalize_subscription_tier
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 

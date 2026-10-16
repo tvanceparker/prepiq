@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.db.models.inventory_orm import Inventory
 from app.db.models.inventory_lot_orm import InventoryLot
 from app.db.models.inventory_usage_log_orm import InventoryUsageLog
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 
 
 def remaining_quantity(lot, logs):

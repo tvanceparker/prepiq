@@ -4,14 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends
 from app.api.dependencies import get_pos_mapping_service
 from app.services.integrations.mapping_service import POSMappingService
-from app.schemas.pos_dto import (
-    POSItemMappingResponse,
-    POSItemMappingCreate,
-    POSItemMappingUpdate,
-    POSItemMappingsListResponse,
-    BatchAutoMatchRequest,
-    BatchAutoMatchResponse,
-)
+from app.schemas.integrations.pos_dto import POSItemMappingResponse, POSItemMappingCreate, POSItemMappingUpdate, POSItemMappingsListResponse, BatchAutoMatchRequest, BatchAutoMatchResponse
 from app.utils.logger_helpers import log_route
 
 router = APIRouter(prefix="/pos/mappings", tags=["POS Mappings"])

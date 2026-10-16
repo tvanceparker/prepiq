@@ -3,9 +3,9 @@ import hashlib
 from unittest.mock import AsyncMock, MagicMock, patch
 from types import SimpleNamespace
 from app.services.identity.auth_service import AuthService
-from app.repositories.employees_repo import EmployeeRepository
-from app.repositories.devices_repo import DevicesRepository
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.repositories.identity.devices_repo import DevicesRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 
 
 class TestAuthService:

@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timedelta
 import pytest
 from sqlalchemy import text
 from fastapi import HTTPException
-from app.schemas.dashboard_dto import LiveOperationsOut, QuickAnalyticsOut
+from app.schemas.reporting.dashboard_dto import LiveOperationsOut, QuickAnalyticsOut
 from app.services.reporting.dashboard_query_service import DashboardQueryService
 from app.services.reporting.quick_analytics_service import QuickAnalyticsService
 from app.services.reporting.live_operations_query_service import (

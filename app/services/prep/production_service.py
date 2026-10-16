@@ -3,14 +3,14 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.catalog_graph_repo import CatalogGraphRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
-from app.repositories.prep_schedule_repo import PrepScheduleRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.catalog_graph_repo import CatalogGraphRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
+from app.repositories.prep.prep_schedule_repo import PrepScheduleRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
 from app.services.catalog.graph_validation import normalize_batch_component_type
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 from app.services.inventory.consumption_service import InventoryConsumption
 from app.services.inventory.production_service import InventoryProductionService
 

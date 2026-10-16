@@ -23,8 +23,8 @@ from sqlalchemy import text
 
 from app.db.session import AsyncSessionLocal
 from app.integrations.weather.open_meteo_adapter import fetch_weather_for_date
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.weather_data_repo import WeatherDataRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.forecasting.weather_data_repo import WeatherDataRepository
 from scripts.generate_sales_history import CONFIG, RestaurantConfig, generate_sales_for_day
 
 

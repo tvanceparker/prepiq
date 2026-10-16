@@ -33,13 +33,13 @@ import h2o
 
 from app.core.logging import logger
 from app.services.alerts.state_service import AlertStateService
-from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
-from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-from app.repositories.forecasts_repo import ForecastRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.forecasting.forecast_breakdown_repo import ForecastBreakdownRepository
+from app.repositories.forecasting.forecast_run_ledger_repo import ForecastRunLedgerRepository
+from app.repositories.forecasting.forecasts_repo import ForecastRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.services.forecasting.metrics import derive_confidence_score
 from app.services.forecasting.accuracy_service import ForecastAccuracyService
 from app.services.forecasting.model_store import load_model

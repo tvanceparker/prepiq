@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.services.catalog.material_demand_service import MaterialDemandService
 from app.utils.business_date import sales_day
 

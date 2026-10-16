@@ -1,9 +1,9 @@
 """Restaurant operating policy, with explicit owners for shared JSON fields."""
 
 from fastapi import HTTPException
-from app.repositories.activity_logs_repo import ActivityLogRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.schemas.settings_dto import UpdateRestaurantSettingsDTO
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.schemas.restaurant.settings_dto import UpdateRestaurantSettingsDTO
 from app.services.sales.observation_settings_service import (
     OBSERVATION_SETTINGS,
     SalesObservationSettingsService,

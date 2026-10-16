@@ -3,10 +3,10 @@
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
-from app.repositories.dashboard_reporting_repo import DashboardReportingRepository
-from app.repositories.reporting_cost_repo import ReportingCostRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.reporting.dashboard_reporting_repo import DashboardReportingRepository
+from app.repositories.reporting.reporting_cost_repo import ReportingCostRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.services.forecasting.metrics import mape
 from app.services.reporting.dashboard_sections import (
     inventory_section,
@@ -14,7 +14,7 @@ from app.services.reporting.dashboard_sections import (
     menu_performance,
     delivery_section,
 )
-from app.schemas.dashboard_dto import DailyOverviewOut, ProDailyOverviewOut
+from app.schemas.reporting.dashboard_dto import DailyOverviewOut, ProDailyOverviewOut
 from app.utils.logger_helpers import log_method
 
 

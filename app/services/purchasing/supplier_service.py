@@ -2,9 +2,9 @@
 
 from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.supplier_repo import SupplierRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.ingredients_repo import IngredientRepository
+from app.repositories.purchasing.supplier_repo import SupplierRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
 from app.services.replenishment.settings_service import ReplenishmentSettingsService, SUPPLIER_CADENCE_FIELDS
 
 

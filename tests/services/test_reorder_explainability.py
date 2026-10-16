@@ -736,7 +736,7 @@ async def test_generate_purchase_order_suggestions_includes_explanation_payload(
     service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
     service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine"
@@ -865,7 +865,7 @@ async def test_generate_purchase_order_suggestions_falls_back_to_supplier_shelf_
     service.recommendations.ingredient_repo.get_by_id = AsyncMock(return_value=MagicMock(name="Tomatoes"))
     service.recommendations.inventory_repo.get_inventory_by_ingredient = AsyncMock(return_value=inventory_row)
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine"
@@ -949,7 +949,7 @@ async def test_generate_purchase_order_suggestions_includes_unspecified_supplier
         "abc_defaulted": False,
     }
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine"
@@ -1075,7 +1075,7 @@ async def test_generate_purchase_order_suggestions_uses_recent_eod_forecast_when
         }
     )
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.forecasting.pipeline.ForecastingEngine"
     ) as forecasting_engine_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine"
@@ -1187,7 +1187,7 @@ async def test_generate_purchase_order_suggestions_uses_latest_finalized_forecas
         }
     )
 
-    with patch("app.repositories.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
+    with patch("app.repositories.restaurant.restaurants_repo.RestaurantRepository") as restaurant_repo_cls, patch(
         "app.services.replenishment.engine.ReorderForecastEngine"
     ) as reorder_engine_cls:
         restaurant_repo = MagicMock()

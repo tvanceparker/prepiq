@@ -2,15 +2,11 @@
 
 from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.pos_item_mappings_repo import POSItemMappingsRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.integrations.pos_item_mappings_repo import POSItemMappingsRepository
 from app.services.integrations.menu_matcher import POSMenuMatcher
-from app.schemas.pos_dto import (
-    POSItemMappingResponse,
-    POSItemMappingsListResponse,
-    BatchAutoMatchResponse,
-)
+from app.schemas.integrations.pos_dto import POSItemMappingResponse, POSItemMappingsListResponse, BatchAutoMatchResponse
 from app.utils.logger_helpers import log_method
 
 

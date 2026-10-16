@@ -3,10 +3,10 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.services.utils.unit_conversion import convert_unit
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.utils.unit_conversion import convert_unit
 
 
 class InventoryProductionService:

@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Any, Dict
 from app.core.logging import logger
-from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
+from app.repositories.forecasting.forecast_run_ledger_repo import ForecastRunLedgerRepository
 from app.services.forecasting.pipeline import ForecastingEngine
 from app.services.forecasting.basic_service import BasicForecastService
 from app.services.forecasting.snapshot import restore

@@ -1,7 +1,7 @@
 """Lifecycle of inventory review records linked to a tenant's alert."""
 
 from datetime import datetime
-from app.repositories.inventory_deduction_discrepancies_repo import (
+from app.repositories.inventory.inventory_deduction_discrepancies_repo import (
     InventoryDeductionDiscrepancyRepository,
 )
 

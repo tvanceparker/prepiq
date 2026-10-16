@@ -7,7 +7,7 @@ from app.api.dependencies import get_recipe_service, get_ingredient_service, get
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Body
 from app.api.dependencies import get_menu_service
-from app.schemas.menu_dto import MenuItemUpdateRequest, RecipeArchiveResponseDTO, RecipeUpsertRequest
+from app.schemas.catalog.menu_dto import MenuItemUpdateRequest, RecipeArchiveResponseDTO, RecipeUpsertRequest
 
 router = APIRouter(prefix="/menu", tags=["Menu"])
 

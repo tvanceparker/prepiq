@@ -10,8 +10,6 @@ app/api/v1/dashboard_routes.py,reporting;catalog;sales,adapter-split,Stage 8: fo
 app/api/v1/eod_routes.py,eod,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/inventory_routes.py,inventory;purchasing;replenishment,implemented-adapter,"Stable URLs inject focused inventory, purchasing, preview, material forecast and stock-watch owners."
 app/api/v1/menu_routes.py,catalog;purchasing;replenishment,adapter-split,Stable catalog/purchasing adapter; ingredient policies and supplier cadence delegate to the replenishment settings owner.
-app/api/v1/orders_routes.py,sales;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
-app/api/v1/permission_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
 app/api/v1/pos_mappings_routes.py,integrations,thin-handler-refactor,Move route persistence into mapping service; address CurrentUser mismatch with focused regression.
 app/api/v1/pos_webhooks.py,integrations,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/prep_routes.py,prep;catalog;inventory,adapter-split,"Injects prep schedule/planning, catalog batch/ingredient and inventory waste owners; existing URLs preserved."
@@ -19,13 +17,11 @@ app/api/v1/profit_analytic_routes.py,reporting,retain-adapter,Preserve client UR
 app/api/v1/purchasing_routes.py,purchasing,implemented,Seventeen purchasing/supplier/status/receipt handlers preserve existing inventory URLs.
 app/api/v1/sales_forecast_routes.py,sales;forecasting;reporting,adapter-split,Preserve client URLs; inject owning operation; handlers stay thin.
 app/api/v1/settings_routes.py,restaurant;identity;sales;integrations,adapter-split,Stage 8 focused account/restaurant dependencies; observation metadata delegates to sales; supported POS APIs retain integration owners.
-app/api/v1/team_routes.py,identity;legacy,retirement-review,Unmounted surface; verify shared consumers before removal; active account/ingestion contracts remain.
 app/api/v1/waste_analytics_routes.py,reporting,retain-adapter,Preserve client URLs; inject owning operation; handlers stay thin.
 app/core/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/core/logging.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/core/middleware.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/db/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/db/init_db.py,platform,retirement-review,Obsolete initialization imports identified in audit; supported schema operations belong in scripts/migrations.
 app/db/models/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/db/models/activity_logs_orm.py,platform,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/models/alerts_orm.py,alerts,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
@@ -80,94 +76,112 @@ app/db/models/waste_report_orm.py,inventory,retain-mapping,Keep flat ORM path/re
 app/db/models/weather_data_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/session.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/integrations/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
-app/integrations/clover_provider.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
 app/integrations/pos/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/integrations/pos/base_provider.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/integrations/pos/encryption_utils.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/integrations/pos/square_provider.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
-app/integrations/quickbooks/__init__.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
-app/integrations/toast_provider.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
-app/integrations/traffic/__init__.py,integrations,retirement-review,Unsupported stub/empty placeholder; recheck references and registered webhook compatibility before deletion.
 app/integrations/weather/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/integrations/weather/open_meteo_adapter.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/repositories/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/repositories/activity_logs_repo.py,platform,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/alerts_repo.py,alerts,retain-with-owner,Tenant-scoped alert persistence and current reads; lifecycle writes moved to AlertStateService.
+app/repositories/alerts/__init__.py,alerts,implemented,Domain package boundary; direct module imports only.
+app/repositories/alerts/alerts_repo.py,alerts,implemented,Tenant-scoped alert persistence and current reads; lifecycle writes moved to AlertStateService. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
 app/repositories/base_repository.py,platform,retain-infrastructure,Tenant-scoped reads and writes; optional current locking reads shared by domain repositories; no commits.
-app/repositories/batch_recipe_forecast_breakdown_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
-app/repositories/batch_recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/batch_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/catalog_graph_repo.py,catalog;platform,implemented,Tenant row lock coordinates catalog graph edits and prep writes until caller commit.
-app/repositories/clock_events_repo.py,legacy,caller-review,Dormant workforce readers remain; dashboard uses scoped reporting reads and its obsolete clocked-staff helper is removed.
-app/repositories/daily_forecast_accuracy_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/dashboard_reporting_repo.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
-app/repositories/devices_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/employees_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/eod_purchase_order_suggestion_repo.py,replenishment,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/eod_run_ledger_repo.py,eod,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/error_logs_repo.py,platform,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/forecast_accuracy_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/forecast_breakdown_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/forecast_run_ledger_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/forecasts_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/ingredient_forecast_breakdown_repo.py,forecasting,group-and-audit,"Legacy dated material read scoped by tenant, issuance window and completion cutoff; retain all menu contributions."
-app/repositories/ingredient_supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/inventory_deduction_discrepancies_repo.py,inventory,group-and-audit,Scoped ordered current reads for inventory-owned review state; superseded alert lifecycle mutation helpers removed.
-app/repositories/inventory_lot_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/inventory_movement_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
-app/repositories/inventory_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/inventory_usage_log_repo.py,inventory,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/inventory_waste_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
-app/repositories/lead_time_data_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/menu_item_batch_usage_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/menu_item_recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/menu_items_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/order_item_modifiers_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/order_items_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/orders_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/payments_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/permissions_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/pos_item_mappings_repo.py,integrations,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/pos_merchant_mappings_repo.py,integrations,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/prep_schedule_repo.py,prep,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/purchase_order_items_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/purchase_orders_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/recipe_ingredients_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/recipe_modifiers_repo.py,catalog,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
-app/repositories/recipes_repo.py,catalog,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/reporting_cost_repo.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
-app/repositories/restaurants_repo.py,restaurant,group-and-audit,Tenant-scoped config reads/current locking; unused cross-tenant permission updater removed. Global maintenance readers still have explicit callers.
-app/repositories/role_permissions_repo.py,identity,group-and-audit,Stage 8 composite tenant/role scoping and current mapping reads; removal flushes without committing. Retained permission maintenance caller.
-app/repositories/roles_repo.py,identity,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/sales_repo.py,sales,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/scheduled_shifts_repo.py,legacy,caller-review,Dormant workforce plus existing dashboard clock-event reads; migrate supported consumers before retirement.
-app/repositories/spoilage_data_repo.py,inventory,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
-app/repositories/supplier_preferences_repo.py,purchasing,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
-app/repositories/supplier_repo.py,purchasing,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
-app/repositories/traffic_data_repo.py,forecasting,retirement-review,Earlier audit found no external imports; recheck callers; ORM/table disposition is separate.
-app/repositories/waste_reporting_repo.py,reporting,implemented-domain-owner,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes.
-app/repositories/weather_data_repo.py,forecasting,group-and-audit,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership.
+app/repositories/catalog/__init__.py,catalog,implemented,Domain package boundary; direct module imports only.
+app/repositories/catalog/batch_recipe_ingredients_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/batch_recipes_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/catalog_graph_repo.py,catalog,implemented,Tenant row lock coordinates catalog graph edits and prep writes until caller commit. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/ingredients_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/menu_item_recipes_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/menu_items_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/recipe_ingredients_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/catalog/recipes_repo.py,catalog,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/eod/__init__.py,eod,implemented,Domain package boundary; direct module imports only.
+app/repositories/eod/eod_purchase_order_suggestion_repo.py,eod,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/eod/eod_run_ledger_repo.py,eod,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/forecasting/__init__.py,forecasting,implemented,Domain package boundary; direct module imports only.
+app/repositories/forecasting/daily_forecast_accuracy_repo.py,forecasting,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/forecasting/forecast_accuracy_repo.py,forecasting,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/forecasting/forecast_breakdown_repo.py,forecasting,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/forecasting/forecast_run_ledger_repo.py,forecasting,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/forecasting/forecasts_repo.py,forecasting,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/forecasting/ingredient_forecast_breakdown_repo.py,forecasting,implemented,"Legacy dated material read scoped by tenant, issuance window and completion cutoff; retain all menu contributions. Stage 9: moved to its canonical owner path; callers migrated and old path removed."
+app/repositories/forecasting/weather_data_repo.py,forecasting,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/identity/__init__.py,identity,implemented,Domain package boundary; direct module imports only.
+app/repositories/identity/devices_repo.py,identity,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/identity/employees_repo.py,identity,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/identity/permissions_repo.py,identity,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/identity/role_permissions_repo.py,identity,implemented,Stage 8 composite tenant/role scoping and current mapping reads; removal flushes without committing. Retained permission maintenance caller. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/identity/roles_repo.py,identity,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/integrations/__init__.py,integrations,implemented,Domain package boundary; direct module imports only.
+app/repositories/integrations/pos_item_mappings_repo.py,integrations,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/integrations/pos_merchant_mappings_repo.py,integrations,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/inventory/__init__.py,inventory,implemented,Domain package boundary; direct module imports only.
+app/repositories/inventory/inventory_deduction_discrepancies_repo.py,inventory,implemented,Scoped ordered current reads for inventory-owned review state; superseded alert lifecycle mutation helpers removed. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/inventory/inventory_lot_repo.py,inventory,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/inventory/inventory_movement_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/inventory/inventory_repo.py,inventory,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/inventory/inventory_usage_log_repo.py,inventory,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/inventory/inventory_waste_repo.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/platform/__init__.py,platform,implemented,Domain package boundary; direct module imports only.
+app/repositories/platform/activity_logs_repo.py,platform,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/prep/__init__.py,prep,implemented,Domain package boundary; direct module imports only.
+app/repositories/prep/prep_schedule_repo.py,prep,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/purchasing/__init__.py,purchasing,implemented,Domain package boundary; direct module imports only.
+app/repositories/purchasing/ingredient_supplier_repo.py,purchasing,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/purchasing/purchase_order_items_repo.py,purchasing,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/purchasing/purchase_orders_repo.py,purchasing,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/purchasing/supplier_repo.py,purchasing,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/reporting/__init__.py,reporting,implemented,Domain package boundary; direct module imports only.
+app/repositories/reporting/dashboard_reporting_repo.py,reporting,implemented,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/reporting/reporting_cost_repo.py,reporting,implemented,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/reporting/waste_reporting_repo.py,reporting,implemented,Stage 8: scoped report reads and explicit valuation/pure calculation owners; no domain writes. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/restaurant/__init__.py,restaurant,implemented,Domain package boundary; direct module imports only.
+app/repositories/restaurant/restaurants_repo.py,restaurant,implemented,Tenant-scoped config reads/current locking; unused cross-tenant permission updater removed. Global maintenance readers still have explicit callers. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/sales/__init__.py,sales,implemented,Domain package boundary; direct module imports only.
+app/repositories/sales/order_item_modifiers_repo.py,sales,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/sales/order_items_repo.py,sales,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/sales/orders_repo.py,sales,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/repositories/sales/sales_repo.py,sales,implemented,Group under domain; tenant-scoped persistence and named reads; audit commits and update-field ownership. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
 app/schemas/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
-app/schemas/admin_dto.py,identity;restaurant;sales;eod;platform,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/alert_dto.py,alerts,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/auth_dto.py,identity,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/batch_recipe_dto.py,catalog,implemented,Canonical batch-definition DTOs; prep DTOs explicitly re-export supported names.
-app/schemas/dashboard_dto.py,reporting;catalog;sales,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/eod_dto.py,eod,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/inventory_dto.py,inventory;purchasing;replenishment,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/menu_dto.py,catalog;purchasing;replenishment,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/order_dto.py,sales;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/pos_dto.py,integrations;identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/prep_dto.py,prep;catalog;inventory,contract-preserving-split,Prep and waste contracts retained; explicit batch DTO aliases preserve old imports; shadowed schedule declaration removed.
-app/schemas/profit_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/purchasing_dto.py,purchasing,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
-app/schemas/replenishment_dto.py,replenishment,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
-app/schemas/sales_dto.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
-app/schemas/sales_forecast_dto.py,sales;forecasting;reporting,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/settings_dto.py,restaurant;identity;sales,contract-preserving-split,Existing wire contracts retained; domain DTO grouping is a stage 9 task. Legacy general-settings POS mode field is read compatibility only.
-app/schemas/team_dto.py,identity;legacy,contract-preserving-split,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
-app/schemas/waste_analytics_dto.py,reporting,retain-contract,Align domain DTOs as handlers migrate; preserve fields/validation/status behavior and supported imports.
+app/schemas/alerts/__init__.py,alerts,implemented,Domain package boundary; direct module imports only.
+app/schemas/alerts/alert_dto.py,alerts,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/catalog/__init__.py,catalog,implemented,Domain package boundary; direct module imports only.
+app/schemas/catalog/batch_recipe_dto.py,catalog,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/catalog/dashboard_menu_dto.py,catalog,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/catalog/menu_dto.py,catalog,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/eod/__init__.py,eod,implemented,Domain package boundary; direct module imports only.
+app/schemas/eod/diagnostics_dto.py,eod,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/eod/eod_dto.py,eod,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/forecasting/__init__.py,forecasting,implemented,Domain package boundary; direct module imports only.
+app/schemas/forecasting/forecast_dto.py,forecasting,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/identity/__init__.py,identity,implemented,Domain package boundary; direct module imports only.
+app/schemas/identity/account_dto.py,identity,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/identity/administration_dto.py,identity,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/identity/auth_dto.py,identity,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/integrations/__init__.py,integrations,implemented,Domain package boundary; direct module imports only.
+app/schemas/integrations/pos_dto.py,integrations,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/inventory/__init__.py,inventory,implemented,Domain package boundary; direct module imports only.
+app/schemas/inventory/inventory_dto.py,inventory,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/inventory/waste_dto.py,inventory,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/platform/__init__.py,platform,implemented,Domain package boundary; direct module imports only.
+app/schemas/platform/activity_dto.py,platform,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/prep/__init__.py,prep,implemented,Domain package boundary; direct module imports only.
+app/schemas/prep/prep_dto.py,prep,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/purchasing/__init__.py,purchasing,implemented,Domain package boundary; direct module imports only.
+app/schemas/purchasing/purchasing_dto.py,purchasing,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/replenishment/__init__.py,replenishment,implemented,Domain package boundary; direct module imports only.
+app/schemas/replenishment/replenishment_dto.py,replenishment,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/reporting/__init__.py,reporting,implemented,Domain package boundary; direct module imports only.
+app/schemas/reporting/dashboard_dto.py,reporting,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/reporting/profit_analytics_dto.py,reporting,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/reporting/sales_analytics_dto.py,reporting,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/reporting/waste_analytics_dto.py,reporting,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/restaurant/__init__.py,restaurant,implemented,Domain package boundary; direct module imports only.
+app/schemas/restaurant/profile_dto.py,restaurant,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/restaurant/settings_dto.py,restaurant,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/sales/__init__.py,sales,implemented,Domain package boundary; direct module imports only.
+app/schemas/sales/order_dto.py,sales,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
+app/schemas/sales/sales_dto.py,sales,implemented,"Canonical domain DTO definitions; retired mixed-file and compatibility exports, preserving all registered JSON contracts."
 app/services/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/services/alerts/__init__.py,alerts,implemented,Alert notification package boundary; no compatibility facade.
 app/services/alerts/operator_copy.py,alerts,implemented,Pure severity normalization and operator copy shared by alert reads; no persistence.
@@ -208,7 +222,6 @@ app/services/forecasting/serialization.py,forecasting,implemented-domain-owner,S
 app/services/forecasting/snapshot.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/forecasting/strategies.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
 app/services/forecasting/training.py,forecasting,implemented-domain-owner,Stage 5: focused owner; migrated consumers and removed superseded implementation.
-app/services/helpers/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/services/identity/__init__.py,identity,implemented,Domain package; explicit supported imports without forwarding facades.
 app/services/identity/account_service.py,identity,implemented,Stage 8 self-service credentials/preferences and account reads; locked verification/merges; caller-owned commit.
 app/services/identity/auth_service.py,identity,implemented,Stage 8 login/device/logout compatibility; scoped current-account reads; no credential-derived debug logging.
@@ -235,8 +248,6 @@ app/services/inventory/query_service.py,inventory,implemented,Extracted domain o
 app/services/inventory/receipt_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
 app/services/inventory/statistics_service.py,inventory,moved-decoupling-pending,Implemented inventory owner; sales material usage replaces model-training dependency. Replenishment read boundaries remain stage 6.
 app/services/inventory/waste_service.py,inventory,implemented,Extracted domain owner; supported callers and tests migrated; public API contracts retained.
-app/services/order_service.py,sales;inventory;legacy,split,Native compatibility operations remain; shared creation/sales recording call sales owners; retirement review stage 9.
-app/services/permission_service.py,identity;legacy,maintenance-review,Dormant cross-tenant bulk operation; assess explicit maintenance script before retirement.
 app/services/platform/__init__.py,platform,implemented,Domain package; explicit supported imports without forwarding facades.
 app/services/platform/activity_query_service.py,platform,implemented,Stage 8 tenant-scoped joined activity reads; system/missing employees retain Unknown name without concurrent session calls.
 app/services/prep/__init__.py,prep,implemented,"Scheduling, date-aware material planning and atomic production coordination."
@@ -294,15 +305,12 @@ app/services/sales/order_ingestion_service.py,sales,implemented-domain-owner,Sta
 app/services/sales/quality_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/query_service.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
 app/services/sales/validation.py,sales,implemented-domain-owner,Stage 4: canonical owner; migrated callers and removed superseded implementation.
-app/services/team_service.py,identity;legacy,caller-review,Separate supported user accounts from dormant workforce operations; review dashboard clock readers.
-app/services/utils/convert.py,platform,usage-review,Retain generic ORM conversion only if supported callers need it; prefer explicit domain responses.
-app/services/utils/permissions.py,identity,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
-app/services/utils/subscription_tiers.py,restaurant,move-to-owner,Use named owner from shared-code table; migrate all supported imports.
-app/services/utils/unit_conversion.py,platform,retain-shared,One canonical cross-domain physical-unit and quantity contract.
-app/sockets/connection_manager.py,legacy,caller-review,No registered websocket surface; supported order ingestion/tests still import this manager.
 app/utils/__init__.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/activity_logging.py,platform,implemented,Shared best-effort audit serialization and savepoint-isolated recording.
 app/utils/business_date.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/job_lock.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/logger_helpers.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
 app/utils/security.py,identity,move-to-owner,Auth/password/token primitives exported to middleware/dependencies as needed.
+app/utils/serialization.py,platform,implemented,Retain generic ORM conversion only if supported callers need it; prefer explicit domain responses. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/utils/subscription_tiers.py,restaurant,implemented,Use named owner from shared-code table; migrate all supported imports. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/utils/unit_conversion.py,platform,implemented,One canonical cross-domain physical-unit and quantity contract. Stage 9: moved to its canonical owner path; callers migrated and old path removed.

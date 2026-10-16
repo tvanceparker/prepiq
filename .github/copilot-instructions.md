@@ -32,6 +32,8 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 
 ### Repositories
 
+- Repositories live under `app/repositories/<domain>/`; the generic base remains at the root. Import the owner directly; do not add forwarding files under retired flat paths.
+- Repositories flush; services/request/background boundaries own commits and rollbacks.
 - New tenant-bound repositories should subclass `app/repositories/base_repository.BaseRepository`.
 - Repository constructors should receive `db` and `restaurant_id`, and set `pk_field` when the primary key is not `id`.
 - Do not bypass tenant scoping for normal application queries. If a task truly needs cross-tenant behavior, make that explicit and isolate it carefully.
@@ -39,7 +41,8 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 
 ### Services
 
-- Services belong in `app/services/`.
+- Services belong in `app/services/<domain>/`. Shared serialization, unit and tier primitives live in `app/utils/`.
+- Native order/team/bulk-permission services and HTTP source are retired; active ingestion and identity administration have canonical domain owners.
 - For tenant-aware services, use the constructor shape already used in the repo:
 
   ```python
@@ -63,7 +66,7 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 
 ### DTOs and schemas
 
-- Pydantic DTO modules live in `app/schemas/<domain>_dto.py`.
+- Pydantic DTO modules live in `app/schemas/<domain>/*_dto.py`.
 - Align DTO module names with the domain or service they support, for example `inventory_dto.py` for inventory-related contracts.
 - Prefer explicit request and response models over loose dict payloads.
 - When adding or changing backend contracts, update the corresponding frontend and mobile types in the same task unless the user explicitly scopes otherwise.

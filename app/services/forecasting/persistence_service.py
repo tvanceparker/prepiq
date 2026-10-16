@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
-from app.repositories.forecasts_repo import ForecastRepository
-from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
+from app.repositories.forecasting.forecasts_repo import ForecastRepository
+from app.repositories.forecasting.forecast_breakdown_repo import ForecastBreakdownRepository
 from app.services.forecasting.serialization import serialize_forecast_strategy_metadata
 from app.utils.logger_helpers import log_method
 

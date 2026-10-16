@@ -3,13 +3,13 @@
 from app.utils.logger_helpers import log_method
 from decimal import Decimal
 from app.core.logging import logger
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.supplier_repo import SupplierRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.purchasing.supplier_repo import SupplierRepository
 from app.services.replenishment.packs import pack_order
 from app.services.replenishment.explanation import build_explanation_payload
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 from app.services.purchasing.serialization import UNSPECIFIED_SUPPLIER_NAME
 
 

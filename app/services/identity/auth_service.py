@@ -1,8 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.employees_repo import EmployeeRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.activity_logs_repo import ActivityLogRepository
-from app.repositories.devices_repo import DevicesRepository
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
+from app.repositories.identity.devices_repo import DevicesRepository
 from app.utils.security import verify_password, create_access_token, create_device_token
 from app.utils.logger_helpers import log_method
 from app.utils.activity_logging import record_activity

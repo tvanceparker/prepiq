@@ -2,11 +2,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.db.models.pos_item_mappings_orm import POSItemMapping
-from app.schemas.pos_dto import (
-    POSItemMappingCreate,
-    POSItemMappingUpdate,
-    BatchAutoMatchRequest,
-)
+from app.schemas.integrations.pos_dto import POSItemMappingCreate, POSItemMappingUpdate, BatchAutoMatchRequest
 from app.services.integrations.mapping_service import POSMappingService
 
 

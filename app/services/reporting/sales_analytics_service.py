@@ -1,8 +1,8 @@
 """Sales reporting reads with one source loader and an explicit valuation policy."""
 
 from fastapi import HTTPException
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
 from app.services.reporting.costing import CurrentSupplierRecipeValuation
 from app.services.reporting import sales_summaries, sales_patterns, sales_margins
 from app.utils.logger_helpers import log_method

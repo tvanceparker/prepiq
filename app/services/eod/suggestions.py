@@ -1,7 +1,7 @@
 """Persist and restore complete recommendation snapshots, including review constraints."""
 
 from app.core.logging import logger
-from app.repositories.eod_purchase_order_suggestion_repo import (
+from app.repositories.eod.eod_purchase_order_suggestion_repo import (
     EODPurchaseOrderSuggestionRepository,
 )
 from app.services.forecasting.snapshot import decode

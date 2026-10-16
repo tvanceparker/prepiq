@@ -2,16 +2,16 @@
 
 from datetime import date
 from typing import Any, Dict, Optional
-from app.repositories.eod_run_ledger_repo import EODRunLedgerRepository
-from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-from app.repositories.eod_purchase_order_suggestion_repo import (
+from app.repositories.eod.eod_run_ledger_repo import EODRunLedgerRepository
+from app.repositories.forecasting.forecast_run_ledger_repo import ForecastRunLedgerRepository
+from app.repositories.eod.eod_purchase_order_suggestion_repo import (
     EODPurchaseOrderSuggestionRepository,
 )
-from app.repositories.inventory_deduction_discrepancies_repo import (
+from app.repositories.inventory.inventory_deduction_discrepancies_repo import (
     InventoryDeductionDiscrepancyRepository,
 )
-from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
-from app.repositories.purchase_orders_repo import PurchaseOrderRepository
+from app.repositories.inventory.inventory_usage_log_repo import InventoryUsageLogRepository
+from app.repositories.purchasing.purchase_orders_repo import PurchaseOrderRepository
 from app.services.eod.summary import (
     build_run_status,
     build_forecast_summary,

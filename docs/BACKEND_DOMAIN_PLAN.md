@@ -8,9 +8,9 @@ The backend remains one FastAPI application and one database. Keep the existing 
 
 Stages 1 and 2 are implemented for the purchasing and stock workflows formerly in `InventoryService`, including supplier management, physical receiving, stock queries/counts/adjustments, discrepancies and manual waste. EOD draft creation now calls purchasing. Canonical consumption, deduction, statistics and PO notes moved to their owners, with all supported imports migrated. See [PURCHASING_REFACTOR.md](PURCHASING_REFACTOR.md) and [INVENTORY_RECEIVING_REFACTOR.md](INVENTORY_RECEIVING_REFACTOR.md) for behavior, validation and remaining coupling. Stage 3 is also implemented: catalog owns definitions, shared graph/expansion rules and menu imports; prep owns scheduling/planning/completion; inventory receives produced stock. The mixed ingredient/supplier adapter now delegates offer writes to purchasing. See [CATALOG_PREP_REFACTOR.md](CATALOG_PREP_REFACTOR.md). Stage 5 is implemented: forecast queries, scoring, persistence, strategies, calendar features and model support have focused owners; inventory statistics reads sales-derived material usage without constructing the pipeline. See [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md).
 
-The original [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md) remains the pre-extraction audit and removal evidence. This document refines its broad proposal into named owners, boundaries, and an execution order. [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps all **307 current Python modules** in `app/`, including persistence models, route/schema adapters, infrastructure, and retirement candidates. Mixed files have multiple destinations; that is a signal to split their responsibilities, not permission for multiple services to write the same business state.
+The original [BACKEND_REFACTOR_PLAN.md](BACKEND_REFACTOR_PLAN.md) remains the pre-extraction audit and removal evidence. This document refines its broad proposal into named owners, boundaries, and an execution order. [BACKEND_DOMAIN_OWNERSHIP.csv](BACKEND_DOMAIN_OWNERSHIP.csv) maps all **315 current Python modules** in `app/`, including persistence models, route/schema adapters, infrastructure, and retirement candidates. Mixed files have multiple destinations; that is a signal to split their responsibilities, not permission for multiple services to write the same business state.
 
-Stage 7 is implemented: EOD composes focused stages, owns durable checkpoints and background sessions, and reads summaries separately from job execution. Root EOD source and the utility runner are retired. See [EOD_REFACTOR.md](EOD_REFACTOR.md). Stage 8 is implemented: identity/account/role administration, restaurant configuration, activity reads and EOD diagnostics now have focused owners. Root Admin, Settings and Auth services are retired. See [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing is also implemented: focused read owners and pure calculators preserve distinct valuations; root Dashboard/Profit/Waste files are retired. See [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md). Alert state and recovery dispatch are also implemented, with terminal lifecycle transitions and canonical sales/count repairs. Root Alerts source is retired. See [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). Stage 9 retirement and layer grouping is next.
+Stage 7 is implemented: EOD composes focused stages, owns durable checkpoints and background sessions, and reads summaries separately from job execution. Root EOD source and the utility runner are retired. See [EOD_REFACTOR.md](EOD_REFACTOR.md). Stage 8 is implemented: identity/account/role administration, restaurant configuration, activity reads and EOD diagnostics now have focused owners. Root Admin, Settings and Auth services are retired. See [IDENTITY_RESTAURANT_REFACTOR.md](IDENTITY_RESTAURANT_REFACTOR.md). Reporting/costing is also implemented: focused read owners and pure calculators preserve distinct valuations; root Dashboard/Profit/Waste files are retired. See [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md). Alert state and recovery dispatch are also implemented, with terminal lifecycle transitions and canonical sales/count repairs. Root Alerts source is retired. See [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). Stage 9 is implemented: repositories and DTOs have domain packages, supported imports are direct, proven-unused native services/wrappers/stubs are retired, and historical notes/exports are archived. See [BACKEND_RETIREMENT_ORGANIZATION.md](BACKEND_RETIREMENT_ORGANIZATION.md).
 
 ## The domain map
 
@@ -68,9 +68,9 @@ app/
 │   ├── inventory/
 │   └── ...                             # Matching domain groups
 ├── schemas/
-│   ├── purchasing_dto.py
-│   ├── inventory_dto.py
-│   └── ...                             # Public domain contracts
+│   ├── purchasing/purchasing_dto.py
+│   ├── inventory/inventory_dto.py
+│   └── ...                             # Matching domain groups and focused contracts
 ├── integrations/                       # Transport/provider adapters
 ├── db/
 │   ├── session.py
@@ -83,13 +83,13 @@ Services coordinate business work. Repositories own persistence and named tenant
 
 ORM modules initially keep their flat `*_orm.py` paths. The current model loader imports immediate modules, and string relationships require a populated registry. Grouping models later requires a separately tested registration/import migration. Domain ownership of a model does not require renaming its SQL table or changing its schema.
 
-Split DTO files only when their contracts migrate, and use explicit temporary re-exports for supported old imports. Small domain DTOs can remain one file. Keep legacy `/dashboard`, `/admin`, `/settings`, `/sales`, and `/inventory` URLs as adapters while moving their implementation to the proper owner. Frontend pages do not determine the backend package names.
+Split DTO files only when their contracts migrate, and use explicit temporary re-exports for supported old imports. Small domain DTOs remain one file inside their domain package. Stage 9 removes the temporary re-exports after migrating every supported caller. Keep legacy `/dashboard`, `/admin`, `/settings`, `/sales`, and `/inventory` URLs as adapters while moving their implementation to the proper owner. Frontend pages do not determine the backend package names.
 
-## Proposed classes and files
+## Domain owners and extraction origins
 
 Create a class for a cohesive workflow with dependencies or state. Use a plain function/module for pure calculations. The following names define responsibilities; create each file when its behavior is migrated, not as empty scaffolding.
 
-| Domain | Proposed implementations | First source to split or move |
+| Domain | Owners and implementations | Original extraction boundary |
 | --- | --- | --- |
 | Catalog | `MenuService` (`menu_service.py`), `IngredientService`, `RecipeService`, `BatchRecipeService`, `recipe_usage.py`, `graph_validation.py` | `menu_service.py`, definition methods in prep, menu mutations in dashboard, existing recipe helpers |
 | Inventory | `InventoryQueryService`, `InventoryAdjustmentService`, `InventoryReceiptService`, canonical `InventoryConsumption`, `InventoryDiscrepancyService`, `InventoryDiscrepancyStateService`, `InventoryStatsService`, `InventoryWasteService` | Remaining stock methods in inventory, stats service, consumption/deduction helpers, manual waste methods in prep |
@@ -100,8 +100,8 @@ Create a class for a cohesive workflow with dependencies or state. Use a plain f
 | Forecasting | Canonical pipeline, strategy selection, features, `ForecastQueryService`, `ForecastAccuracyService`, snapshot reader, model store | Forecasting engines, forecast methods in sales/forecast service, snapshot/metric/model helpers |
 | Reporting | `DashboardQueryService`, `QuickAnalyticsService`, `LiveOperationsQueryService`, `SalesAnalyticsService`, `ProfitAnalyticsService`, `WasteAnalyticsService`, explicit costing policies | Dashboard, report methods in sales/forecast service, existing analytics services |
 | Integrations | POS connection service, mapping service, sync service, menu matcher; current provider/weather adapters | `services/helpers/pos_*`, settings POS operations, mapping/webhook routes |
-| Identity | `AuthService`, `AccountService`, `UserAdministrationService`, `RoleAdministrationService` | Implemented identity owners extracted from auth/settings/admin; dormant workforce compatibility remains in team |
-| Restaurant | `RestaurantSettingsService`, `RestaurantProfileService`, tier normalization | Implemented restaurant settings and contact/hours owners; tier primitive grouping remains for stage 9 |
+| Identity | `AuthService`, `AccountService`, `UserAdministrationService`, `RoleAdministrationService` | Implemented identity owners extracted from auth/settings/admin; workforce service/HTTP source is retired; historical models remain for reporting and account relationships |
+| Restaurant | `RestaurantSettingsService`, `RestaurantProfileService`, tier normalization | Implemented restaurant settings and contact/hours owners; tier primitives now live in app/utils/subscription_tiers.py |
 | Alerts | `AlertStateService`, `AlertRecoveryService`, pure operator copy; linked review state in inventory | Implemented canonical recording/lifecycle and sales/count dispatch; shared platform activity recording |
 | EOD | `EODService` coordinator, focused stage runners, summary formatter, runner | Implemented `services/eod/` and inventory expiry; PO writing and suggestion math call their owners |
 
@@ -192,25 +192,21 @@ Complete the ownership map before the next extraction. Then migrate one coherent
 | 6 — Replenishment (implemented) | Move pure policies/context/projections/pack rules; share EOD/on-demand recommendation assembly and explanation context. | Quantity contracts, confirmed inbound, FEFO expiry projection, cadence/lead times, pack rounding and forecast recovery. |
 | 7 — EOD (implemented) | Reduce EOD to stage orchestration using the migrated owners; keep explicit checkpoints/commits. | Retry after failures at each stage, movement/order identities, planning-lock behavior, date/timezone edges, summaries. |
 | 8 — Reporting and configuration (implemented) | Remove remaining writes from reporting; choose costing definitions before consolidation. Identity/restaurant/admin/settings, reporting/costing and alert state/recovery extractions are implemented. | Stable response contracts, valuation fixtures, supported auth/role/account operations, field whitelists, no repair bypasses. |
-| 9 — Retirement and organization | Remove proven-unused facades/wrappers/stubs; group repositories/DTOs consistently; consolidate current docs and archive historical notes. | Supported-caller search, dynamic model/relationship review, full backend checks, valid documentation links, no accidental database drops. |
+| 9 — Retirement and organization (implemented) | Remove proven-unused facades/wrappers/stubs; group repositories/DTOs consistently; consolidate current docs and archive historical notes. | Supported-caller search, dynamic model/relationship review, full backend checks, valid documentation links, no accidental database drops. |
 
 At each extraction, first list its inputs, outputs, invariants, dependencies, transaction owner, and supported callers. Add meaningful behavior tests where coverage is missing, move implementation, update callers, and remove superseded code. Use a small branch/reviewable change per coherent slice; do not mix broad renames, new business policies, and schema migrations.
 
 Repository/DTO grouping can accompany the corresponding slice once its imports are understood; stage 9 removes leftovers rather than postponing all organization to the end. The order prioritizes physical correctness and stable data producers before changing forecast/replenishment orchestration. EOD can call an extracted purchasing operation earlier without requiring the entire EOD package split.
 
-## Retirement and notes plan
+## Retirement and notes outcome
 
-Use the existing audit's evidence and recheck consumers at removal time:
+Stage 9 rechecked application, scripts, tests, provider construction and dynamic ORM registration before removal. Root native order/team/bulk-permission services and their unmounted routes, socket broadcasting, unsupported provider classes, empty integration/helper placeholders, obsolete DB initialization and eleven unused repository wrappers are retired. Six tests covering retired native operations are removed; shared sales recording retains a canonical replay regression.
 
-- Retire unmounted native orders, team, and bulk-permission HTTP surfaces after their shared consumers are separated. Preserve active POS ingestion, admin users/roles, and auth-device compatibility.
-- Remove unsupported Toast/Clover provider stubs, empty integration packages, unused repository wrappers, and obsolete DB initialization only after source/script/tests and dynamic registration checks. Decide the compatibility behavior of registered unsupported webhooks separately.
-- Remove redundant Basic forecast methods after replacing stale skipped tests with relevant canonical-pipeline coverage. Existing skips are work items, not proof that a function works.
-- Keep models/tables and migration history separate from Python-code retirement. Review relationships and historical-data requirements before proposing a database migration.
-- Keep the current reorder guide and launch gates. Move benchmark artifacts together into a reporting/tooling area with their assumptions and links.
-- Consolidate useful auth instructions into current auth docs and migration instructions beside scripts. Archive incident reports, the old pipeline audit, seed/tier blueprints, and implementation summaries with provenance.
-- Review the small POS scratch note for unique requirements before deleting it. Retire stale SQL exports as architecture references; decide the historical/private-backup disposition of exported rows separately.
+Repositories and DTOs now use matching domain packages. Mixed Admin/Settings/Dashboard/Sales-Forecast DTO definitions and inventory/prep forwarding exports are removed after callers migrate. Small truly shared serialization, unit and tier primitives live under `app/utils/`. The frozen OpenAPI comparison preserves all 138 paths and schema definitions. All 51 ORM mappings/table contracts and relationships remain intact; Python retirement does not authorize database drops.
 
-No removal in this plan is already performed or authorized as a database deletion. The earlier audit inventories all 17 original notes files and their individual dispositions.
+The current reorder guide and launch gates stay in `notes/`. Benchmark evidence already lives together in `scripts/benchmarks/`. Twelve historical notes/exports are archived with provenance and repaired links; the three SQL exports retain identical bytes as investigation/seed evidence. The obsolete POS scratch note is removed. Useful auth behavior/manual checks are consolidated in current auth docs; migration context lives beside the SQL scripts. See [notes](../notes/README.md), [the archive](../notes/archive/README.md), and [the implementation/validation record](BACKEND_RETIREMENT_ORGANIZATION.md).
+
+The original audit's 17-note and 211-module counts remain historical snapshots. The ownership CSV tracks the current 315 application modules exactly.
 
 ## Definition of done
 
@@ -220,4 +216,4 @@ Test pure rules with concrete cases; test persistence with real repositories; te
 
 During migration, add focused architecture checks for route-to-repository shortcuts, repository-owned commits, and specific prohibited imports once those boundaries are implemented. Use explicit temporary exceptions for remaining legacy callers. Documentation states what is implemented versus planned and records remaining skips/validation limits.
 
-Stage 4 is implemented: actual-sales imports, mutations, queries, quality checks and order ingestion have canonical sales owners; POS connections, mappings, sync and webhook dispatch have focused integrations owners. Superseded helper files and root methods are removed. See [SALES_INTEGRATIONS_REFACTOR.md](SALES_INTEGRATIONS_REFACTOR.md). Stage 5 is also implemented; see [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md). Stage 6 is implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md). `InventoryService` and the root reorder engine are deleted. Stages 7 and 8 are also implemented. Alert recording, lifecycle, copy and recovery have focused owners; see [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). The next slice is stage 9 retirement/organization.
+Stage 4 is implemented: actual-sales imports, mutations, queries, quality checks and order ingestion have canonical sales owners; POS connections, mappings, sync and webhook dispatch have focused integrations owners. Superseded helper files and root methods are removed. See [SALES_INTEGRATIONS_REFACTOR.md](SALES_INTEGRATIONS_REFACTOR.md). Stage 5 is also implemented; see [FORECASTING_REFACTOR.md](FORECASTING_REFACTOR.md). Stage 6 is implemented; see [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md). `InventoryService` and the root reorder engine are deleted. Stages 7 and 8 are also implemented. Alert recording, lifecycle, copy and recovery have focused owners; see [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). Stage 9 is also implemented; all stages of this structural domain plan are complete. See [BACKEND_RETIREMENT_ORGANIZATION.md](BACKEND_RETIREMENT_ORGANIZATION.md) for validation, removal evidence and retained persistence.

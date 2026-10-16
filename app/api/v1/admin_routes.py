@@ -2,11 +2,10 @@ from app.services.sales.quality_service import SalesQualityService
 from app.api.dependencies import get_sales_quality_service
 # app/routes/admin_routes.py
 from fastapi import APIRouter, Depends, HTTPException, Query, Body, Path
-from app.schemas.admin_dto import (TenantInfoResponse, TenantInfoUpdateRequest,
-                                   ActivityLogResponse,EndOfDayCheckResponse,
-                                     PermissionOut, RoleWithPermissionsDTO,
-                                      CreateEmployeeDTO, UpdateEmployeeDTO,EmployeeOutDTO, RoleOutDTO,
-                                      RolesSyncRequestDTO, DeleteRoleResponseDTO )
+from app.schemas.restaurant.profile_dto import TenantInfoResponse, TenantInfoUpdateRequest
+from app.schemas.platform.activity_dto import ActivityLogResponse
+from app.schemas.eod.diagnostics_dto import EndOfDayCheckResponse
+from app.schemas.identity.administration_dto import PermissionOut, RoleWithPermissionsDTO, CreateEmployeeDTO, UpdateEmployeeDTO, EmployeeOutDTO, RoleOutDTO, RolesSyncRequestDTO, DeleteRoleResponseDTO
 
 from app.services.identity.role_administration_service import RoleAdministrationService
 from app.services.identity.user_administration_service import UserAdministrationService

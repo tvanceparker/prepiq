@@ -4,9 +4,9 @@ from app.utils.logger_helpers import log_method
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Union
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
 from app.services.replenishment.material_forecast import MaterialForecastReader
 
 
@@ -58,7 +58,7 @@ class StockWatchService:
         Get all ingredients with current stock levels and forecast-backed stock-watch thresholds.
         """
         from app.core.logging import logger
-        from app.repositories.restaurants_repo import RestaurantRepository
+        from app.repositories.restaurant.restaurants_repo import RestaurantRepository
         from app.services.replenishment.engine import ReorderForecastEngine
 
         restaurant_repo = RestaurantRepository(self.db, self.restaurant_id)

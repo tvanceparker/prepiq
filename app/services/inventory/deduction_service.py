@@ -11,17 +11,17 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from app.core.logging import logger
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
-from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
-from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
-from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.recipes_repo import RecipeRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.inventory.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
+from app.repositories.inventory.inventory_usage_log_repo import InventoryUsageLogRepository
+from app.repositories.catalog.menu_item_recipes_repo import MenuItemRecipeRepository
+from app.repositories.catalog.recipe_ingredients_repo import RecipeIngredientRepository
+from app.repositories.catalog.recipes_repo import RecipeRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.services.alerts.state_service import AlertStateService
 
 

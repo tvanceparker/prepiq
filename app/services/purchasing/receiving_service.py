@@ -4,10 +4,10 @@ from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Union
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.purchase_orders_repo import PurchaseOrderRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.purchasing.purchase_orders_repo import PurchaseOrderRepository
+from app.repositories.purchasing.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.services.inventory.receipt_service import InventoryReceiptService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.purchasing.serialization import classify_receipt_variance

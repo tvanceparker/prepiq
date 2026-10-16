@@ -3,13 +3,13 @@ from datetime import datetime, timedelta
 from uuid import uuid4
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.services.integrations.providers import provider_for_restaurant
 from app.services.integrations.sync_summary import build_sync_summary
 from app.services.integrations.mapping_service import POSMappingService
 from app.services.sales.order_ingestion_service import OrderIngestionService
-from app.schemas.order_dto import OrderCreate, OrderItemCreate
-from app.schemas.pos_dto import POSSyncSummaryOut
+from app.schemas.sales.order_dto import OrderCreate, OrderItemCreate
+from app.schemas.integrations.pos_dto import POSSyncSummaryOut
 
 
 class POSSyncService:

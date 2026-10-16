@@ -2,13 +2,13 @@
 
 from datetime import date
 from typing import Any, Dict
-from app.repositories.forecast_accuracy_repo import ForecastAccuracyRepository
-from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
-from app.repositories.forecasts_repo import ForecastRepository
-from app.repositories.daily_forecast_accuracy_repo import (
+from app.repositories.forecasting.forecast_accuracy_repo import ForecastAccuracyRepository
+from app.repositories.forecasting.forecast_breakdown_repo import ForecastBreakdownRepository
+from app.repositories.forecasting.forecasts_repo import ForecastRepository
+from app.repositories.forecasting.daily_forecast_accuracy_repo import (
     DailyForecastAccuracyRepository,
 )
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.utils.logger_helpers import log_method
 
 

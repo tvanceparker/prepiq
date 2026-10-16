@@ -1,0 +1,1 @@
+"""Alerts persistence queries."""

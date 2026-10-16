@@ -64,12 +64,9 @@ Purpose:
 - forecast table, totals, top items, and accuracy views
 - explicit forecast-state output including status, source, freshness, and confidence
 
-### MenuService
+### Catalog owners
 
-Purpose:
-
-- menu items, recipes, ingredients, supplier-linked ingredient data
-- recipe usage and editor-backed CRUD flows
+`MenuService` owns menu-item definitions; `IngredientService`, `RecipeService` and `BatchRecipeService` own their respective definitions and usage views. `MenuImportService` handles file imports. Shared recipe expansion, material demand and graph validation live beside those owners under `catalog/`. Both menu and dashboard writes use the same canonical services.
 
 ### Inventory owners
 
@@ -122,35 +119,11 @@ Mutations use savepoints and tenant-scoped locks; the caller owns the final comm
 
 Inventory owns linked review records through `InventoryDiscrepancyStateService`; callers own commits. Superseded root Alerts source is removed. See [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md).
 
-### TeamService
+### Sales ingestion and integration owners
 
-Purpose:
+`OrderIngestionService` persists normalized external orders and uses `SalesMutationService` for recorded sales and replay markers. POS connection, mapping, sync and webhook services compose those owners. No root order service or websocket manager is required.
 
-- employee management
-- shifts, schedule views, schedule updates
-- clock events and staffing insights
-
-### OrderService
-
-Purpose:
-
-- order orchestration beyond raw POS routing
-- shared order logic used by POS-oriented workflows
-
-### InternalPOSService
-
-Purpose:
-
-- internal POS operations
-- device registration and settings
-- order creation and completion
-- cash drawer and terminal-related flows
-
-### KitchenService
-
-Purpose:
-
-- kitchen-oriented operational flows and realtime support
+Native-order, team and bulk-permission services are retired; identity owns supported employee/account/role operations. Reporting retains current read-only order and staffing metrics. See [the retirement record](BACKEND_RETIREMENT_ORGANIZATION.md).
 
 ## Forecasting And EOD Engines
 
@@ -205,7 +178,6 @@ If a future assistant needs live operational answers, the first retrieval target
 - `InventoryQueryService` and focused stock/purchasing owners
 - `MenuService`
 - `PrepScheduleService` and `PrepPlanningService`
-- `TeamService`
 - `AlertStateService`
 - `RestaurantSettingsService` and `AccountService`
 
@@ -217,3 +189,8 @@ For deeper analytics or pipeline introspection, it may also need:
 - `InventoryStatsService`
 
 The assistant should prefer normalized service outputs over direct interpretation of arbitrary backend code.
+
+
+## Repository and DTO locations
+
+Repositories live under `app/repositories/<domain>/`; the generic `base_repository.py` stays at the layer root. Public DTOs live under `app/schemas/<domain>/`. Routes with older screen-oriented prefixes compose those explicit owners. Mixed Admin/Settings/Dashboard/Sales-Forecast DTO files and inventory/prep compatibility exports are retired after their callers migrated. Shared cross-domain serialization, units and tiers are in `app/utils/`.

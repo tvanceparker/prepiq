@@ -6,7 +6,7 @@ These are the existing report definitions, not acquisition-cost accounting.
 
 from collections import defaultdict
 from decimal import Decimal
-from app.repositories.reporting_cost_repo import ReportingCostRepository
+from app.repositories.reporting.reporting_cost_repo import ReportingCostRepository
 
 
 def current_recipe_price(offers):

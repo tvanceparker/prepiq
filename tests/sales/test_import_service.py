@@ -7,7 +7,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy import select
 from app.db.models.sales_orm import Sales
 from app.db.models.restaurants_orm import Restaurant
-from app.schemas.sales_dto import EodSalesEntriesIn, SalesEntryIn
+from app.schemas.sales.sales_dto import EodSalesEntriesIn, SalesEntryIn
 from app.services.sales.import_service import SalesImportService
 from app.services.sales.query_service import SalesQueryService
 

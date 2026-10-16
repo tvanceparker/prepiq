@@ -8,13 +8,13 @@ import openpyxl
 from openpyxl.styles import Protection
 from openpyxl.utils import get_column_letter
 from fastapi import UploadFile, HTTPException
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.activity_logs_repo import ActivityLogRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
 from app.utils.activity_logging import record_activity
 from app.utils.logger_helpers import log_method
-from app.schemas.sales_dto import EodSalesEntriesIn, SaleOut, SalesUploadResponse
+from app.schemas.sales.sales_dto import EodSalesEntriesIn, SaleOut, SalesUploadResponse
 
 
 class SalesImportService:

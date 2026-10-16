@@ -1,10 +1,10 @@
 """Restaurant contact details and operating hours, without subscription writes."""
 
 from fastapi import HTTPException
-from app.repositories.activity_logs_repo import ActivityLogRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.schemas.admin_dto import TenantInfoResponse, TenantInfoUpdateRequest
-from app.services.utils.subscription_tiers import normalize_subscription_tier
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.schemas.restaurant.profile_dto import TenantInfoResponse, TenantInfoUpdateRequest
+from app.utils.subscription_tiers import normalize_subscription_tier
 from app.utils.activity_logging import record_activity
 from app.utils.logger_helpers import log_method
 

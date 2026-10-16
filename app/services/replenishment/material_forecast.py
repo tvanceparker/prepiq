@@ -4,12 +4,12 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Dict, Optional
 from app.services.forecasting.snapshot import restore
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.ingredient_forecast_breakdown_repo import (
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.forecasting.ingredient_forecast_breakdown_repo import (
     IngredientForecastBreakdownRepository,
 )
-from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
-from app.repositories.forecasts_repo import ForecastRepository
+from app.repositories.forecasting.forecast_run_ledger_repo import ForecastRunLedgerRepository
+from app.repositories.forecasting.forecasts_repo import ForecastRepository
 
 
 class MaterialForecastReader:
@@ -168,7 +168,7 @@ class MaterialForecastReader:
         return ingredient_forecast
 
     async def get_last_eod_date(self) -> dict:
-        from app.repositories.restaurants_repo import RestaurantRepository
+        from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 
         restaurant = await RestaurantRepository(self.db, self.restaurant_id).get_by_id(
             self.restaurant_id

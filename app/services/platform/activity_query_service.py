@@ -1,7 +1,7 @@
 """Activity reads with tenant-scoped employee names and system-entry support."""
 
-from app.repositories.activity_logs_repo import ActivityLogRepository
-from app.schemas.admin_dto import ActivityLogResponse
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
+from app.schemas.platform.activity_dto import ActivityLogResponse
 from app.utils.logger_helpers import log_method
 
 

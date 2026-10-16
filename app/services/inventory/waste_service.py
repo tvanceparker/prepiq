@@ -4,14 +4,14 @@ from decimal import Decimal
 from typing import List, Optional
 from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.schemas.prep_dto import WasteLogResponse
-from app.repositories.inventory_waste_repo import InventoryWasteRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
+from app.schemas.inventory.waste_dto import WasteLogResponse
+from app.repositories.inventory.inventory_waste_repo import InventoryWasteRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.inventory.inventory_usage_log_repo import InventoryUsageLogRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
 from app.services.inventory.consumption_service import InventoryConsumption
-from app.services.utils.unit_conversion import convert_unit, normalize_unit
+from app.utils.unit_conversion import convert_unit, normalize_unit
 
 
 class InventoryWasteService:
@@ -79,7 +79,7 @@ class InventoryWasteService:
             if log.lot_id:
                 lot = await self.inventory_lot_repo.get_by_id(log.lot_id)
                 if lot and lot.purchase_order_item_id:
-                    from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
+                    from app.repositories.purchasing.purchase_order_items_repo import PurchaseOrderItemRepository
                     line = await PurchaseOrderItemRepository(self.db, self.restaurant_id).get_by_id(lot.purchase_order_item_id)
                     if line and line.unit_price is not None:
                         cost_impact = convert_unit(log.used_quantity, log.unit, line.unit) * Decimal(str(line.unit_price))
@@ -138,7 +138,7 @@ class InventoryWasteService:
                     raise ValueError("Waste retry key was already used with different values")
                 return report.result
             report = await self.waste_repo.create({"request_key": key, "payload": payload})
-            from app.repositories.restaurants_repo import RestaurantRepository
+            from app.repositories.restaurant.restaurants_repo import RestaurantRepository
             from app.utils.business_date import trading_date
             restaurant = await RestaurantRepository(self.db, self.restaurant_id).get_by_id(self.restaurant_id)
             movements = await InventoryConsumption(self.db, self.restaurant_id).consume(

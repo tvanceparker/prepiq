@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List
 from app.services.alerts.state_service import AlertStateService
 from app.services.alerts.recovery_service import AlertRecoveryService
-from app.schemas.alert_dto import AlertCreate, AlertResponse, FixAlertRequest
+from app.schemas.alerts.alert_dto import AlertCreate, AlertResponse, FixAlertRequest
 from app.api.dependencies import get_alert_service, get_alert_recovery_service, check_permissions
 from app.utils.logger_helpers import log_route
 

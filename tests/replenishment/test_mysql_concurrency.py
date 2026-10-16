@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models.alerts_orm import Alert
 from app.db.models.ingredients_orm import Ingredient
-from app.repositories.ingredients_repo import IngredientRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
 from app.services.replenishment.engine import ReorderForecastEngine
 from tests.food_waste.test_mysql_concurrency import mysql_engine
 

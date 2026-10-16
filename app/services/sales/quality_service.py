@@ -3,11 +3,11 @@
 from datetime import datetime, timedelta
 from collections import defaultdict
 from scipy.stats import zscore
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.alerts_repo import AlertRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.alerts.alerts_repo import AlertRepository
 from app.services.alerts.state_service import AlertStateService
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.utils.logger_helpers import log_method
 
 

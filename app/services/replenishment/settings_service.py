@@ -1,7 +1,7 @@
 """Field-specific policy and supplier cadence writes in the caller's transaction."""
 
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
 from app.services.replenishment.policy import (
     normalize_ingredient_policy_settings,
     normalize_supplier_cadence_settings,

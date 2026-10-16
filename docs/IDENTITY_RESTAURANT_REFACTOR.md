@@ -52,7 +52,7 @@ Removed `app/services/admin_service.py`, `app/services/settings_service.py` and 
 
 ## Validation and continuation
 
-Behavioral tests live in [tests/configuration](../tests/configuration/): tenant/field guards, verified credential changes, caller rollback, role-batch/deletion failures, safe account responses, legacy tiers/hours, sales observation ownership, failed audit writes, system activity entries and existing HTTP endpoints. Existing auth/admin and route-contract tests target the new owners.
+Behavioral tests live in [tests/configuration](../tests/configuration): tenant/field guards, verified credential changes, caller rollback, role-batch/deletion failures, safe account responses, legacy tiers/hours, sales observation ownership, failed audit writes, system activity entries and existing HTTP endpoints. Existing auth/admin and route-contract tests target the new owners.
 
 Five database tests exercise simultaneous settings/preferences merges, competing password changes, same-name role sync and deletion of accounts/roles committed after an earlier snapshot. The disposable server uses MariaDB 12.2.2/InnoDB with repeatable read and `innodb_snapshot_isolation=OFF`; CI uses MySQL 8. Test DDL omits foreign-key constraints: these checks verify service invariants and row locking, rather than production schema enforcement. No live application database is used.
 
@@ -61,3 +61,5 @@ Full backend validation: **723 passed, no skips**, including **27 database-enabl
 Historical next step at this extraction: finish reporting ownership while preserving the distinct current-supplier recipe valuation and latest-PO profitability policies; then split alert recovery dispatch from alert state. Stage 9 covers remaining repository/DTO/helper grouping, dormant workforce/native-POS/permission callers and historical notes. The ownership map covers all 289 current application Python modules. Earlier extraction documents and active notes remain linked; their historical test counts are not rewritten.
 
 Reporting/costing is now implemented; see [REPORTING_COSTING_REFACTOR.md](REPORTING_COSTING_REFACTOR.md). Alert recovery is the next stage 8 slice.
+
+Stage 9 continuation: [backend retirement and organization](BACKEND_RETIREMENT_ORGANIZATION.md) completes domain repository/DTO grouping and the verified source/notes cleanup. Earlier counts and remaining-work descriptions above record that slice’s original snapshot.

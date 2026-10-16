@@ -5,7 +5,7 @@ from starlette.requests import Request
 from app.core.logging import logger
 from jose import jwt, JWTError
 from app.utils.security import SECRET_KEY, ALGORITHM
-from app.services.utils.subscription_tiers import normalize_subscription_tier
+from app.utils.subscription_tiers import normalize_subscription_tier
 
 
 class AuthExtractionMiddleware(BaseHTTPMiddleware):

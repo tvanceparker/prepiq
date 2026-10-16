@@ -5,7 +5,7 @@ from sqlalchemy import select, func
 from app.db.models.orders_orm import Order
 from app.db.models.sales_orm import Sales
 from app.db.models.restaurants_orm import Restaurant
-from app.schemas.pos_dto import POSItemMappingCreate
+from app.schemas.integrations.pos_dto import POSItemMappingCreate
 from app.services.integrations.sync_service import POSSyncService
 
 

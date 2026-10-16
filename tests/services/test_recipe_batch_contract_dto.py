@@ -3,11 +3,8 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.menu_dto import RecipeArchiveResponseDTO, RecipeUpsertRequest
-from app.schemas.prep_dto import (
-    BatchRecipeArchiveResponseDTO,
-    CreateBatchRecipeRequest,
-)
+from app.schemas.catalog.menu_dto import RecipeArchiveResponseDTO, RecipeUpsertRequest
+from app.schemas.catalog.batch_recipe_dto import BatchRecipeArchiveResponseDTO, CreateBatchRecipeRequest
 
 
 def test_recipe_upsert_request_accepts_legacy_type_and_quantity_aliases():

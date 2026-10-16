@@ -1,7 +1,7 @@
 """PO quantities are physical amounts in supplier units; packs are metadata."""
 
 from decimal import Decimal, ROUND_CEILING
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 
 
 def pack_order(

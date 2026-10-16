@@ -8,7 +8,7 @@ It is a practical catalog, not a generated OpenAPI replacement.
 
 ## Registration Model
 
-Supported HTTP routers are mounted from `main.py` under `/api/v1`. Internal POS/order-entry/kitchen/waiter and websocket modules remain dormant source.
+Supported HTTP routers are mounted from `main.py` under `/api/v1`. Native order-entry, workforce/team and bulk-permission HTTP modules are retired; no native POS/kitchen/waiter or websocket surface is mounted.
 
 Current route modules include:
 
@@ -28,12 +28,7 @@ Current route modules include:
 - `alert_routes`
 - `auth_routes`
 
-Route files currently present in the repo but not mounted in `main.py` include:
-
-- `orders_routes`, internal `pos_routes` and kitchen routes
-- `team_routes`
-- `permission_routes`
-- `waiter_routes`
+The 138 registered OpenAPI paths and their request/response schemas are unchanged by stage 9. Removed unmounted modules do not remove a supported endpoint. See [the retirement record](BACKEND_RETIREMENT_ORGANIZATION.md).
 
 ## Core Route Groups
 
@@ -76,28 +71,7 @@ Primary capabilities:
 - PO suggestion generation and order creation from suggestions
 - discrepancy and deduction history endpoints
 
-Stock handlers inject inventory query, adjustment and discrepancy services. Purchasing handlers inject order, supplier and receiving services; no client URL rename is required. `/prep/waste-logs` injects `InventoryWasteService`. Purchasing/replenishment DTO modules preserve JSON fields through explicit inventory DTO re-exports.
-
-### `/orders` (dormant native order entry)
-
-Primary capabilities:
-
-- menu access for order entry
-- list orders
-- retrieve one order
-- create, update, complete, cancel, and send orders
-- update order status
-- sales-channel lookup for order flows
-
-This native order-entry route module is dormant. External POS integrations use `OrderService` directly.
-
-### `/kitchen` (dormant)
-
-Primary capabilities:
-
-- mark kitchen orders done
-
-This route and its realtime modules are dormant in the supported v1 application.
+Stock handlers inject inventory query, adjustment and discrepancy services. Purchasing handlers inject order, supplier and receiving services; no client URL rename is required. `/prep/waste-logs` injects `InventoryWasteService`. Routes import purchasing, inventory and replenishment DTOs directly from their canonical domain packages; JSON fields remain unchanged.
 
 ### `/menu`
 
@@ -173,19 +147,6 @@ Primary capabilities:
 - EOD write validation
 - role and permission views
 
-### `/pos` (dormant native POS)
-
-Primary capabilities:
-
-- device registration and settings
-- order creation and updates
-- payment intents and confirmations
-- cash drawer session lifecycle and transactions
-- Stripe terminal location and reader management
-- terminal payment processing
-- device token refresh
-- POS mode settings
-
 ### `/pos/mappings`
 
 Primary capabilities:
@@ -194,27 +155,15 @@ Primary capabilities:
 - auto-match helper
 - unmapped view
 
-### Route Files Not Currently Mounted
+### Webhooks and compatibility
 
-The following route modules exist in `app/api/v1`, but are not currently included in `main.py` and therefore should not be documented as active API surfaces:
-
-- native order-entry, POS and kitchen routes
-- `/team`
-- `/permissions`
-- waiter-specific route surfaces
-
-### Webhook And Realtime Surfaces
-
-Current special transport surfaces include:
-
-- POS webhooks under `/api/v1/webhooks/pos/*`
-- kitchen/POS websocket modules remain dormant and are not registered in `main.py`
+POS webhooks remain under `/api/v1/webhooks/pos/*`. Square uses `POSWebhookService` and canonical sales ingestion. The existing Toast/Clover compatibility URLs still return `not_implemented`; their unused adapter classes are retired. `/auth/register-device` retains its current compatibility contract. There is no registered websocket API.
 
 ## Contract Alignment
 
 The backend contract should stay aligned with:
 
-- `app/schemas/*_dto.py`
+- `app/schemas/<domain>/*_dto.py`
 - `frontend/src/interfaces/`
 - `mobile/src/interfaces/`
 
@@ -228,7 +177,6 @@ For a future operator assistant, the most useful existing API-backed surfaces ar
 - `/inventory`
 - `/menu`
 - `/prep`
-- `/team`
 - `/alerts`
 - `/settings`
 

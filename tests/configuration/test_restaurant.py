@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, func
 from app.db.models.restaurants_orm import Restaurant
 from app.db.models.activity_logs_orm import ActivityLog
-from app.schemas.admin_dto import TenantInfoUpdateRequest
+from app.schemas.restaurant.profile_dto import TenantInfoUpdateRequest
 from app.services.restaurant.profile_service import RestaurantProfileService
 from app.services.restaurant.settings_service import RestaurantSettingsService
 from app.services.sales.observation_settings_service import (

@@ -1,8 +1,8 @@
 """Ingredient definitions; supplier offer writes delegate to purchasing."""
 from typing import List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.schemas.menu_dto import IngredientUpdate
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.schemas.catalog.menu_dto import IngredientUpdate
 from app.services.replenishment.settings_service import ReplenishmentSettingsService, INGREDIENT_POLICY_FIELDS
 from app.services.purchasing.supplier_service import SupplierService
 

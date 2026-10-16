@@ -3,14 +3,14 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.prep_schedule_repo import PrepScheduleRepository
-from app.repositories.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.batch_recipe_ingredients_repo import BatchRecipeIngredientRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.prep.prep_schedule_repo import PrepScheduleRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
 from app.services.inventory.statistics_service import InventoryStatsService
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 
 
 class PrepPlanningService:
@@ -181,14 +181,14 @@ class PrepPlanningService:
                 'review_required': bool(incomplete) or any(row['review_required'] for row in recommendations)}
 
     async def get_prep_recommendations(self):
-        from app.repositories.forecast_run_ledger_repo import ForecastRunLedgerRepository
+        from app.repositories.forecasting.forecast_run_ledger_repo import ForecastRunLedgerRepository
         from app.services.forecasting.snapshot import restore
         ledger = await ForecastRunLedgerRepository(self.db, self.restaurant_id).get_latest_finalized()
         snapshot = getattr(ledger, "result_snapshot", None)
         if not isinstance(snapshot, dict):
             return {"run_date": None, "batches": [], "status": "missing"}
         stored = restore(snapshot)
-        from app.repositories.restaurants_repo import RestaurantRepository
+        from app.repositories.restaurant.restaurants_repo import RestaurantRepository
         from app.utils.business_date import trading_date
         restaurant = await RestaurantRepository(self.db, self.restaurant_id).get_by_id(self.restaurant_id)
         today = trading_date(datetime.utcnow(), restaurant)

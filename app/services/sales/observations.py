@@ -7,7 +7,7 @@ assertion; a sale row alone never proves a full business day was imported.
 """
 
 from datetime import date, timedelta
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 
 
 class DemandObservations:

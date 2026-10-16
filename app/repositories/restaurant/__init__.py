@@ -1,0 +1,1 @@
+"""Restaurant persistence queries."""

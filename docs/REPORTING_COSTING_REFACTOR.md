@@ -14,7 +14,7 @@ Implemented October 11, 2026 on `refactor/reporting-costing`, based on configura
 | [WasteAnalyticsService](../app/services/reporting/waste_analytics_service.py) | Bounded waste/spoilage reads, explicit valuation and summary assembly. |
 | [Costing policies](../app/services/reporting/costing.py) | Separate current recipe, latest purchase and current lot-offer price-selection rules. |
 
-Pure summary, pattern, margin, dashboard-section, profitability and waste calculations live beside these owners. They receive report values rather than a service/engine/session. The margin reports share cost aggregation and financial formatting. Query composition lives in [ReportingCostRepository](../app/repositories/reporting_cost_repo.py), [DashboardReportingRepository](../app/repositories/dashboard_reporting_repo.py) and [WasteReportingRepository](../app/repositories/waste_reporting_repo.py). These repositories extend the existing tenant repository pattern; reporting queries never repair catalog, forecast, purchasing or inventory state.
+Pure summary, pattern, margin, dashboard-section, profitability and waste calculations live beside these owners. They receive report values rather than a service/engine/session. The margin reports share cost aggregation and financial formatting. Query composition lives in [ReportingCostRepository](../app/repositories/reporting/reporting_cost_repo.py), [DashboardReportingRepository](../app/repositories/reporting/dashboard_reporting_repo.py) and [WasteReportingRepository](../app/repositories/reporting/waste_reporting_repo.py). These repositories extend the existing tenant repository pattern; reporting queries never repair catalog, forecast, purchasing or inventory state.
 
 ## Cost definitions retained separately
 
@@ -41,7 +41,7 @@ Quick analytics uses canonical sales business dates, including overnight sales. 
 
 ## Validation and continuation
 
-[tests/reporting](../tests/reporting/) covers populated/empty responses, exact valuation differences, zero/missing prices, deterministic PO ties, inactive fallback eligibility, direct/prepared/malformed references, weighted spend buckets, unit-aware dashboard estimates, overnight dates, multi-day normalization, aggregation rounding/order, current/previous windows and optional-source failure recovery. HTTP tests exercise all existing report URLs and reject invalid inputs. SQL observation verifies report reads emit no application writes or service commits.
+[tests/reporting](../tests/reporting) covers populated/empty responses, exact valuation differences, zero/missing prices, deterministic PO ties, inactive fallback eligibility, direct/prepared/malformed references, weighted spend buckets, unit-aware dashboard estimates, overnight dates, multi-day normalization, aggregation rounding/order, current/previous windows and optional-source failure recovery. HTTP tests exercise all existing report URLs and reject invalid inputs. SQL observation verifies report reads emit no application writes or service commits.
 
 The production-dialect check exercises window ranking, ownership joins, purchase-spend aggregation and populated profitability alongside dashboard/waste reads. Local validation uses disposable MariaDB 12.2.2/InnoDB; CI uses MySQL 8. Test DDL omits foreign-key constraints, deliberately allowing malformed-reference tests; this verifies query ownership, not production schema enforcement. No live application database is used.
 
@@ -49,3 +49,5 @@ The production-dialect check exercises window ranking, ownership joins, purchase
 
 
 Continuation: alert state and recovery dispatch are now extracted; see [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md). Its validation totals and ownership count supersede this slice’s snapshot. Stage 9 retirement/organization is next.
+
+Stage 9 continuation: [backend retirement and organization](BACKEND_RETIREMENT_ORGANIZATION.md) completes domain repository/DTO grouping and the verified source/notes cleanup. Earlier counts and remaining-work descriptions above record that slice’s original snapshot.

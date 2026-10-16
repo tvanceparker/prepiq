@@ -2,10 +2,10 @@ from typing import Dict, Any
 from fastapi import HTTPException
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.services.integrations.providers import provider_for_restaurant
 from app.services.integrations.sync_service import POSSyncService
-from app.repositories.pos_merchant_mappings_repo import POSMerchantMappingsRepository
+from app.repositories.integrations.pos_merchant_mappings_repo import POSMerchantMappingsRepository
 
 
 class POSWebhookService:

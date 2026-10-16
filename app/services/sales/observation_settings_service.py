@@ -2,7 +2,7 @@
 
 from datetime import date
 from fastapi import HTTPException
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.utils.logger_helpers import log_method
 
 OBSERVATION_SETTINGS = frozenset({"sales_history_coverage", "sales_observations"})

@@ -28,8 +28,8 @@ from app.services.prep.planning_service import PrepPlanningService
 from app.services.replenishment.engine import ReorderForecastEngine
 from app.services.replenishment.packs import pack_order
 from app.services.forecasting.snapshot import encode, restore
-from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
+from app.repositories.inventory.inventory_usage_log_repo import InventoryUsageLogRepository
+from app.repositories.purchasing.purchase_order_items_repo import PurchaseOrderItemRepository
 from app.services.eod.runner import due_business_dates
 from app.services.replenishment.policy import resolve_cadence
 

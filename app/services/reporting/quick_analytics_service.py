@@ -2,8 +2,8 @@
 
 from datetime import date, timedelta
 from fastapi import HTTPException
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
 from app.services.reporting.quick_analytics import build_quick_analytics
 from app.utils.logger_helpers import log_method
 

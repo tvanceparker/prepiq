@@ -5,9 +5,9 @@ from typing import List, Optional, Tuple, Dict
 
 from app.db.session import AsyncSessionLocal
 
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.integrations.weather.open_meteo_adapter import fetch_weather_for_date
-from app.repositories.weather_data_repo import WeatherDataRepository
+from app.repositories.forecasting.weather_data_repo import WeatherDataRepository
 
 
 async def _fetch_and_upsert(

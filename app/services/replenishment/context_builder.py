@@ -14,7 +14,7 @@ from statistics import NormalDist
 from typing import Any, Dict, List, Optional
 
 from app.services.replenishment.policy import resolve_cadence
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 
 
 class ReorderContextBuilder:

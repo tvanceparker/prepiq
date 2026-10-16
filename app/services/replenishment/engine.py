@@ -3,21 +3,21 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.purchase_order_items_repo import PurchaseOrderItemRepository
-from app.services.utils.unit_conversion import convert_unit
-from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.batch_recipe_ingredients_repo import (
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.purchasing.purchase_order_items_repo import PurchaseOrderItemRepository
+from app.utils.unit_conversion import convert_unit
+from app.repositories.catalog.recipe_ingredients_repo import RecipeIngredientRepository
+from app.repositories.catalog.batch_recipe_ingredients_repo import (
     BatchRecipeIngredientRepository,
 )
-from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
+from app.repositories.catalog.menu_item_recipes_repo import MenuItemRecipeRepository
 from app.services.inventory.statistics_service import InventoryStatsService
 from app.services.replenishment.context_builder import ReorderContextBuilder
 from app.services.replenishment.policy_bootstrap import PolicyBootstrapService
 from app.services.replenishment.policy_math import PolicyCalculator
-from app.repositories.alerts_repo import AlertRepository
+from app.repositories.alerts.alerts_repo import AlertRepository
 from app.services.alerts.state_service import AlertStateService
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method

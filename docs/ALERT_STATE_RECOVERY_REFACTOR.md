@@ -40,3 +40,5 @@ Disposable database checks exercise stale acknowledgment, concurrent sale/count 
 ## Next slice
 
 Stage 9 audits proven-unused facades/wrappers/stubs, groups repositories and DTOs where useful, and consolidates active docs versus historical notes. The ownership CSV remains an exact map of current `app/` Python modules. Dormant ORM mappings need a separate relationship/history/migration audit before any schema retirement.
+
+Stage 9 continuation: [backend retirement and organization](BACKEND_RETIREMENT_ORGANIZATION.md) completes domain repository/DTO grouping and the verified source/notes cleanup. Earlier counts and remaining-work descriptions above record that slice’s original snapshot.

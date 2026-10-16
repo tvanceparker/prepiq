@@ -29,6 +29,7 @@ The files listed below are now the primary docs set for this repository.
 - `REPLENISHMENT_POLICY_ENGINE.md`
 - [REPLENISHMENT_REFACTOR.md](REPLENISHMENT_REFACTOR.md) — shared recommendations, forecast reads, stock watch and retired root services
 - `ALERTS_AND_DIAGNOSTICS.md`
+- [BACKEND_RETIREMENT_ORGANIZATION.md](BACKEND_RETIREMENT_ORGANIZATION.md) — domain repositories/DTOs, retired source, notes archive and architecture checks
 - [ALERT_STATE_RECOVERY_REFACTOR.md](ALERT_STATE_RECOVERY_REFACTOR.md) — alert lifecycle, domain recovery, atomic repair and retry checks
 - `INTEGRATIONS.md`
 
@@ -52,3 +53,5 @@ Suggested reading order:
 ## Cleanup Status
 
 The prior legacy implementation notes have been retired from `docs/` and replaced by the files listed in this index.
+
+Stage 9 completes the structural domain plan. Current operational notes are indexed in [notes/README.md](../notes/README.md); historical records live in [the archive](../notes/archive/README.md).

@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
-from app.services.utils.unit_conversion import convert_unit, normalize_unit
+from app.utils.unit_conversion import convert_unit, normalize_unit
 
 
 VALID_COMPONENT_TYPES = {"ingredient", "batch", "recipe"}

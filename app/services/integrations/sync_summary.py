@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Dict, List, Optional
-from app.schemas.pos_dto import POSSyncSummaryOut
+from app.schemas.integrations.pos_dto import POSSyncSummaryOut
 
 
 def build_sync_message(

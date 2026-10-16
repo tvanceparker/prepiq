@@ -1,13 +1,13 @@
 """Recipe definitions and history-preserving lifecycle operations."""
 from typing import Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.recipes_repo import RecipeRepository
-from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
-from app.repositories.catalog_graph_repo import CatalogGraphRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.recipes_repo import RecipeRepository
+from app.repositories.catalog.recipe_ingredients_repo import RecipeIngredientRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.catalog.menu_item_recipes_repo import MenuItemRecipeRepository
+from app.repositories.catalog.catalog_graph_repo import CatalogGraphRepository
 from app.services.catalog.graph_validation import active_reference_unit, reference_creates_cycle, validate_quantity, normalize_component_type, units_are_compatible
 
 

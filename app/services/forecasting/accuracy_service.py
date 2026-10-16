@@ -12,13 +12,13 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from app.core.logging import logger
-from app.repositories.forecast_accuracy_repo import ForecastAccuracyRepository
-from app.repositories.daily_forecast_accuracy_repo import (
+from app.repositories.forecasting.forecast_accuracy_repo import ForecastAccuracyRepository
+from app.repositories.forecasting.daily_forecast_accuracy_repo import (
     DailyForecastAccuracyRepository,
 )
-from app.repositories.forecasts_repo import ForecastRepository
-from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.forecasting.forecasts_repo import ForecastRepository
+from app.repositories.forecasting.forecast_breakdown_repo import ForecastBreakdownRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.services.sales.observations import DemandObservations
 from app.services.forecasting.metrics import mape
 from app.utils.business_date import sales_day

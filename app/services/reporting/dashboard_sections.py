@@ -3,7 +3,7 @@
 from collections import defaultdict
 from decimal import Decimal
 from app.services.reporting.costing import preferred_offer
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 from app.core.logging import logger
 
 

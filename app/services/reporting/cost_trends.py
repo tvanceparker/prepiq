@@ -4,11 +4,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Dict
-from app.schemas.profit_analytics_dto import (
-    IngredientCostTrendSeries,
-    IngredientCostTrendPoint,
-    IngredientCostTrendsResponse,
-)
+from app.schemas.reporting.profit_analytics_dto import IngredientCostTrendSeries, IngredientCostTrendPoint, IngredientCostTrendsResponse
 
 
 def normalize_bucket(bucket_date, granularity):

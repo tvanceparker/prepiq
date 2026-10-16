@@ -4,16 +4,16 @@ from datetime import date
 from decimal import Decimal
 from typing import List
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.inventory_movement_repo import InventoryMovementRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.supplier_repo import SupplierRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.services.utils.unit_conversion import convert_unit, round_decimal
-from app.services.utils.subscription_tiers import is_full_service_tier
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.inventory.inventory_movement_repo import InventoryMovementRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.purchasing.supplier_repo import SupplierRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_usage_log_repo import InventoryUsageLogRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.utils.unit_conversion import convert_unit, round_decimal
+from app.utils.subscription_tiers import is_full_service_tier
 from app.core.logging import logger
 from app.services.inventory.quantities import split_manual_adjustment_quantity
 

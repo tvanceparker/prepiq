@@ -4,8 +4,8 @@ from difflib import SequenceMatcher
 from typing import List, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models.menu_items_orm import MenuItem
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.pos_item_mappings_repo import POSItemMappingsRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.integrations.pos_item_mappings_repo import POSItemMappingsRepository
 import logging
 
 logger = logging.getLogger(__name__)

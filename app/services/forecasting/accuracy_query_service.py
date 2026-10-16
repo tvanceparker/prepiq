@@ -1,10 +1,10 @@
 """Read accuracy charts and the existing raw-data diagnostic; no training or scoring writes."""
 
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.forecast_accuracy_repo import ForecastAccuracyRepository
-from app.repositories.forecast_breakdown_repo import ForecastBreakdownRepository
-from app.repositories.daily_forecast_accuracy_repo import (
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.forecasting.forecast_accuracy_repo import ForecastAccuracyRepository
+from app.repositories.forecasting.forecast_breakdown_repo import ForecastBreakdownRepository
+from app.repositories.forecasting.daily_forecast_accuracy_repo import (
     DailyForecastAccuracyRepository,
 )
 from typing import List

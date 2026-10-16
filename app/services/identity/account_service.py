@@ -1,10 +1,10 @@
 """Self-service credentials, preferences and account information."""
 
 from fastapi import HTTPException
-from app.repositories.activity_logs_repo import ActivityLogRepository
-from app.repositories.employees_repo import EmployeeRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.repositories.roles_repo import RoleRepository
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.repositories.identity.roles_repo import RoleRepository
 from app.utils.activity_logging import record_activity
 from app.utils.logger_helpers import log_method
 from app.utils.security import get_password_hash, verify_password

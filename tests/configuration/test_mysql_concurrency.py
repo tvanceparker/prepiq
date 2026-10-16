@@ -11,7 +11,7 @@ from app.db.models.employees_orm import Employee
 from app.db.models.roles_orm import Role
 from app.db.models.permissions_orm import Permission
 from app.db.models.role_permissions_orm import RolePermission
-from app.schemas.admin_dto import RoleSyncDTO, UpdateEmployeeDTO, CreateEmployeeDTO
+from app.schemas.identity.administration_dto import RoleSyncDTO, UpdateEmployeeDTO, CreateEmployeeDTO
 from app.services.identity.account_service import AccountService
 from app.services.identity.role_administration_service import RoleAdministrationService
 from app.services.identity.user_administration_service import UserAdministrationService

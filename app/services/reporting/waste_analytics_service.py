@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 from fastapi import HTTPException
-from app.repositories.waste_reporting_repo import WasteReportingRepository
+from app.repositories.reporting.waste_reporting_repo import WasteReportingRepository
 from app.services.reporting.costing import CurrentOfferWasteValuation
 from app.services.reporting.waste_summary import build_waste_summary
 from app.utils.logger_helpers import log_method

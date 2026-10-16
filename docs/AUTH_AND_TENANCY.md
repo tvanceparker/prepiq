@@ -123,18 +123,24 @@ Current stored state includes:
 
 Mobile also normalizes backend tiers into `basic` versus `full` for client access behavior.
 
-## Device And POS Auth Context
+## Device registration compatibility
 
-The backend also supports device-token extraction for POS-oriented flows.
+`/auth/register-device` still uses the identity service and auth DTOs. Registration persists a SHA-256 fingerprint hash and returns a device token. Native device/POS HTTP modules and their unused device-context extraction dependency are retired; token utilities and ORM mappings remain for the supported registration contract.
 
-This device context includes values such as:
+## Current authentication behavior and checks
 
-- `device_id`
-- `device_type`
-- `restaurant_id`
-- `fingerprint`
+Login accepts the existing form username/password fields, trims the username, verifies the stored password and rejects disabled accounts. Successful responses include access-token expiry, normalized tier and preferences. The refresh token is an HttpOnly, SameSite=Lax cookie; the current route sets `secure=False`. `/auth/refresh` uses that cookie, and `/auth/me`/`whoami` read current tenant-scoped account and role state. Logout records activity and deletes the refresh cookie. A JWT `jti` is present for future use; current auth does not enforce a token blacklist or MFA.
 
-This is separate from normal user JWT context and is used for device-bound POS flows.
+Useful manual regression checks from the old auth testing notes are retained here:
+
+1. Verify successful login, bad credentials, blank/trimmed usernames and a disabled account using a disposable test account.
+2. Reload each client and check its restored token, user, tier and preferences; verify Basic/Full normalization for legacy tier values.
+3. Check `/auth/me` with valid, missing, expired and foreign-tenant account context. Shared-access accounts without a role retain their existing behavior.
+4. Exercise password/email/phone and preference updates through the current settings routes; verify credential checks and unchanged fields.
+5. Exercise refresh with and without its cookie, then logout and check cookie/client-state clearing. Logout does not promise immediate revocation of an already issued access token.
+6. Check device registration against the current request/response DTO when that compatibility path is used.
+
+Automated coverage lives in `tests/configuration/`, with concurrency and tenant/reference guards. The original manual testing and implementation narratives remain [archived](../notes/archive/auth/AUTH_V1_TESTING_GUIDE.md). Migration context now lives [beside the SQL scripts](../scripts/migrations/README.md). Historical MFA/blacklist preparation is not an implemented authentication feature.
 
 ## Documentation Rule
 

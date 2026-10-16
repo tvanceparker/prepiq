@@ -5,7 +5,7 @@ from app.services.eod.runner import run_manual_eod
 from app.api.dependencies import get_eod_query_service, get_current_user, CurrentUser
 from datetime import date
 from app.core.logging import logger
-from app.schemas.eod_dto import EODLaunchSummaryDTO, EODRunSummaryDTO
+from app.schemas.eod.eod_dto import EODLaunchSummaryDTO, EODRunSummaryDTO
 
 router = APIRouter(prefix="/eod", tags=["End of Day"])
 

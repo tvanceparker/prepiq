@@ -9,20 +9,8 @@ from app.api.dependencies import (
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.purchasing.receiving_service import PurchaseOrderReceivingService
 from app.services.purchasing.supplier_service import SupplierService
-from app.schemas.inventory_dto import InventoryLotIn
-from app.schemas.purchasing_dto import (
-    PurchaseOrderDTO,
-    PurchaseOrderCreateDTO,
-    PurchaseOrderCreateResultDTO,
-    PurchaseOrderItemAddResultDTO,
-    PurchaseOrderItemUpdateResultDTO,
-    PurchaseOrderItemDeleteResultDTO,
-    PurchaseOrderDeleteResultDTO,
-    PurchaseOrderItemUpdateDTO,
-    PurchaseOrderStatusUpdateResultDTO,
-    PurchaseOrderReceiptDTO,
-    PurchaseOrderReceiptSummaryDTO,
-)
+from app.schemas.inventory.inventory_dto import InventoryLotIn
+from app.schemas.purchasing.purchasing_dto import PurchaseOrderDTO, PurchaseOrderCreateDTO, PurchaseOrderCreateResultDTO, PurchaseOrderItemAddResultDTO, PurchaseOrderItemUpdateResultDTO, PurchaseOrderItemDeleteResultDTO, PurchaseOrderDeleteResultDTO, PurchaseOrderItemUpdateDTO, PurchaseOrderStatusUpdateResultDTO, PurchaseOrderReceiptDTO, PurchaseOrderReceiptSummaryDTO
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 

@@ -2,14 +2,14 @@
 
 from datetime import datetime
 from fastapi import HTTPException
-from app.repositories.alerts_repo import AlertRepository
-from app.repositories.employees_repo import EmployeeRepository
-from app.repositories.activity_logs_repo import ActivityLogRepository
+from app.repositories.alerts.alerts_repo import AlertRepository
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
 from app.services.inventory.discrepancy_state_service import (
     InventoryDiscrepancyStateService,
 )
 from app.services.alerts.operator_copy import normalize_alert, normalize_severity
-from app.services.utils.convert import to_dict
+from app.utils.serialization import to_dict
 from app.utils.activity_logging import record_activity
 from app.utils.logger_helpers import log_method
 

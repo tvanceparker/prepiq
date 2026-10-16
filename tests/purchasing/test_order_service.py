@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from app.db.models.inventory_lot_orm import InventoryLot
 from app.db.models.purchase_order_items_orm import PurchaseOrderItem
 from app.db.models.purchase_orders_orm import PurchaseOrder
-from app.schemas.inventory_dto import PurchaseOrderDTO
+from app.schemas.purchasing.purchasing_dto import PurchaseOrderDTO
 from app.services.purchasing.suggestion_order_service import SuggestionOrderService
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.purchasing.notes import parse_purchase_order_notes

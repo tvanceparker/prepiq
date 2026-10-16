@@ -3,8 +3,8 @@
 from datetime import date, datetime
 from typing import Optional, List, Sequence
 from fastapi import HTTPException
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.menu_items_repo import MenuItemRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
 from app.utils.logger_helpers import log_method
 
 

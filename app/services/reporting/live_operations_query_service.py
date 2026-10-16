@@ -2,8 +2,8 @@
 
 from datetime import date
 from sqlalchemy.exc import SQLAlchemyError
-from app.repositories.dashboard_reporting_repo import DashboardReportingRepository
-from app.repositories.orders_repo import OrdersRepository
+from app.repositories.reporting.dashboard_reporting_repo import DashboardReportingRepository
+from app.repositories.sales.orders_repo import OrdersRepository
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
 

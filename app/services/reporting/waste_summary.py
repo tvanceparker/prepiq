@@ -2,12 +2,7 @@
 
 from datetime import date, timedelta
 from typing import Dict, List
-from app.schemas.waste_analytics_dto import (
-    WasteAnalyticsResponse,
-    WasteBreakdownItem,
-    WasteInsight,
-    WasteTrendPoint,
-)
+from app.schemas.reporting.waste_analytics_dto import WasteAnalyticsResponse, WasteBreakdownItem, WasteInsight, WasteTrendPoint
 
 
 def bucket_dates(start_date, end_date):

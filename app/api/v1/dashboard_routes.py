@@ -6,7 +6,9 @@ from app.services.catalog.menu_import_service import MenuImportService
 from app.api.dependencies import get_menu_service, get_menu_import_service
 from fastapi import APIRouter, Depends, Query, UploadFile, HTTPException, File, Form
 from fastapi.responses import StreamingResponse
-from app.schemas.dashboard_dto import MenuItemCreate, MenuItemOut, MenuItemUpdate, EodSalesEntriesIn, SalesConflictOut, SalesUploadResponse, DailyOverviewOut, LiveOperationsOut, QuickAnalyticsOut, ProDailyOverviewOut
+from app.schemas.catalog.dashboard_menu_dto import MenuItemCreate, MenuItemOut, MenuItemUpdate
+from app.schemas.sales.sales_dto import EodSalesEntriesIn, SalesConflictOut, SalesUploadResponse
+from app.schemas.reporting.dashboard_dto import DailyOverviewOut, LiveOperationsOut, QuickAnalyticsOut, ProDailyOverviewOut
 from app.services.reporting.dashboard_query_service import DashboardQueryService
 from app.services.reporting.quick_analytics_service import QuickAnalyticsService
 from app.services.reporting.live_operations_query_service import LiveOperationsQueryService

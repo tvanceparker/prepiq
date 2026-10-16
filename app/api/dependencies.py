@@ -5,12 +5,12 @@ from sqlalchemy import select
 from typing import List, Optional
 from app.core.logging import logger
 from jose import JWTError, jwt
-from app.utils.security import SECRET_KEY, ALGORITHM, verify_device_token
+from app.utils.security import SECRET_KEY, ALGORITHM
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.db.models.role_permissions_orm import RolePermission
 from app.db.models.permissions_orm import Permission
-from app.services.utils.subscription_tiers import normalize_subscription_tier
+from app.utils.subscription_tiers import normalize_subscription_tier
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -51,51 +51,9 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
     return CurrentUser(username, restaurant_id, subscription_tier, employee_id, name, role_id)
 
 
-async def get_device_context(token: str = Depends(oauth2_scheme)):
-    """Extract device info from device token"""
-    credentials_exception = HTTPException(status_code=401, detail="Invalid device token")
-
-    logger.info("[Dependency] Validating device token")
-    try:
-        payload = verify_device_token(token)
-        if not payload:
-            logger.warning("[Dependency] Invalid device token format")
-            raise credentials_exception
-
-        device_id = payload.get("device_id")
-        device_type = payload.get("device_type")
-        restaurant_id = payload.get("restaurant_id")
-        fingerprint = payload.get("fingerprint")
-
-        if not all([device_id, device_type, restaurant_id]):
-            logger.warning("[Dependency] Missing required device claims")
-            raise credentials_exception
-
-        logger.info(f"[Dependency] Validated device {device_id} ({device_type}) for restaurant {restaurant_id}")
-        return {
-            "device_id": device_id,
-            "device_type": device_type,
-            "restaurant_id": restaurant_id,
-            "fingerprint": fingerprint
-        }
-    except Exception as e:
-        logger.error(f"[Dependency] Device token validation error: {e}")
-        raise credentials_exception
 
 
-def get_restaurant_id(current_user: CurrentUser = Depends(get_current_user)) -> int:
-    logger.debug(f"[Dependency]Extracting restaurant_id {current_user.restaurant_id} from current_user")
-    return current_user.restaurant_id
 
-def check_roles(required_roles: List[str]):
-    async def _check_roles(current_user: CurrentUser = Depends(get_current_user)):
-        if current_user.role not in required_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Access denied: Required one of the roles: {', '.join(required_roles)}"
-            )
-    logger.info(f"[Dependency]Check Roles: {required_roles}")
-    return _check_roles
 
 def check_permissions(required_permissions: List[str]):
     async def _check_permissions(
@@ -174,8 +132,6 @@ from app.services.reporting.profit_analytics_service import ProfitAnalyticsServi
 from app.services.eod.query_service import EODQueryService
 from app.services.alerts.state_service import AlertStateService
 from app.services.alerts.recovery_service import AlertRecoveryService
-from app.services.team_service import TeamService
-from app.services.order_service import OrderService
 
 
 get_menu_service = build_service(MenuService)
@@ -192,8 +148,6 @@ get_profit_analytics_service = build_service(ProfitAnalyticsService)
 get_eod_query_service = build_service(EODQueryService)
 get_alert_service = build_service(AlertStateService)
 get_alert_recovery_service = build_service(AlertRecoveryService)
-get_team_service = build_service(TeamService)
-get_order_service = build_service(OrderService)
 
 # Focused domain dependencies.
 from app.services.purchasing.receiving_service import PurchaseOrderReceivingService

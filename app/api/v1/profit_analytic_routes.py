@@ -6,7 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import get_profit_analytics_service
-from app.schemas.profit_analytics_dto import IngredientCostTrendsResponse, DishProfitabilityResponse
+from app.schemas.reporting.profit_analytics_dto import IngredientCostTrendsResponse, DishProfitabilityResponse
 from app.services.reporting.profit_analytics_service import ProfitAnalyticsService
 from app.utils.logger_helpers import log_route
 

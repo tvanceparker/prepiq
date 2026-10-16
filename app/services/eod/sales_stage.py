@@ -4,8 +4,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List
 from app.core.logging import logger
-from app.repositories.sales_repo import SalesRepository
-from app.repositories.orders_repo import OrdersRepository
+from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.sales.orders_repo import OrdersRepository
 from app.services.inventory.deduction_service import InventoryDeductionHelper
 
 

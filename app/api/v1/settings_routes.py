@@ -5,11 +5,9 @@ from app.services.integrations.connection_service import POSConnectionService
 from app.services.integrations.sync_service import POSSyncService
 from app.api.dependencies import get_pos_connection_service, get_pos_sync_service
 from app.api.dependencies import get_account_service, get_restaurant_settings_service, check_permissions
-from app.schemas.pos_dto import POSSyncSummaryOut
-from app.schemas.settings_dto import (RestaurantSettingsDTO, UpdateRestaurantSettingsDTO,
-                                      ChangePasswordDTO, ChangeEmailDTO, ChangePhoneDTO,
-                                        PreferencesDTO, UpdatePreferencesDTO, AccountInfoDTO,
-                                         )
+from app.schemas.integrations.pos_dto import POSSyncSummaryOut
+from app.schemas.restaurant.settings_dto import RestaurantSettingsDTO, UpdateRestaurantSettingsDTO
+from app.schemas.identity.account_dto import ChangePasswordDTO, ChangeEmailDTO, ChangePhoneDTO, PreferencesDTO, UpdatePreferencesDTO, AccountInfoDTO
 from app.utils.logger_helpers import log_route
 from app.core.logging import logger
 

@@ -1,9 +1,9 @@
 """Profit reports compose scoped reads and their explicit valuation policy."""
 
 from fastapi import HTTPException
-from app.repositories.reporting_cost_repo import ReportingCostRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.sales_repo import SalesRepository
+from app.repositories.reporting.reporting_cost_repo import ReportingCostRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.sales.sales_repo import SalesRepository
 from app.services.reporting.costing import latest_purchase_prices
 from app.services.reporting.cost_trends import build_cost_trends
 from app.services.reporting.dish_profitability import (

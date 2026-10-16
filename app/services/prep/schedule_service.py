@@ -3,12 +3,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.catalog_graph_repo import CatalogGraphRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.prep_schedule_repo import PrepScheduleRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.employees_repo import EmployeeRepository
-from app.schemas.prep_dto import PrepLogResponse
+from app.repositories.catalog.catalog_graph_repo import CatalogGraphRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.prep.prep_schedule_repo import PrepScheduleRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.identity.employees_repo import EmployeeRepository
+from app.schemas.prep.prep_dto import PrepLogResponse
 from app.services.prep.production_service import PrepProductionService
 
 

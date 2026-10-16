@@ -8,34 +8,10 @@ from app.api.dependencies import get_sales_query_service, get_sales_mutation_ser
 from fastapi import APIRouter, Depends, Query, HTTPException
 from typing import List, Union, Optional
 from datetime import date
-from app.schemas.sales_forecast_dto import (
-    ForecastTableRow,
-    ForecastTotalPerDay,
-    ForecastTotalAggregate,
-    TopForecastedItem,
-    ForecastStateDTO,
-    SalesBreakdownItem,
-    SalesOverTimeItem,
-    TopBottomItem,
-    ForecastAccuracyChartRow,
-    ForecastAccuracyTableRow,
-    ComputedForecastAccuracyRow,
-    SalesChannelBreakdown,
-    SalesOverTimeByItem,
-    WeekdaySalesAverage,
-    SalesHeatmapData,
-    SalesExplorerFilters,
-    SalesExplorerRow,
-    SaleUpdateDTO,
-    StandardResponse,
-    SaleCreateDTO,
-    SaleReadDTO,
-    SalesBreakdownProItem,
-    SalesOverTimeProItem,
-    TopBottomProItem,
-    SalesDateRange,
-)
-from app.services.utils.subscription_tiers import is_full_service_tier
+from app.schemas.forecasting.forecast_dto import ForecastTableRow, ForecastTotalPerDay, ForecastTotalAggregate, TopForecastedItem, ForecastStateDTO, ForecastAccuracyChartRow, ForecastAccuracyTableRow, ComputedForecastAccuracyRow
+from app.schemas.reporting.sales_analytics_dto import SalesBreakdownItem, SalesOverTimeItem, TopBottomItem, SalesChannelBreakdown, SalesOverTimeByItem, WeekdaySalesAverage, SalesHeatmapData, StandardResponse, SalesBreakdownProItem, SalesOverTimeProItem, TopBottomProItem
+from app.schemas.sales.sales_dto import SalesExplorerRow, SaleUpdateDTO, SaleCreateDTO, SaleReadDTO, SalesDateRange
+from app.utils.subscription_tiers import is_full_service_tier
 from app.utils.logger_helpers import log_route
 
 router = APIRouter(prefix="/sales_forecast", tags=["Sales & Forecast"])

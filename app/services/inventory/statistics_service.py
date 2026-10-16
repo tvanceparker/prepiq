@@ -6,14 +6,14 @@ from typing import Any, Dict, List, Optional
 from statistics import mean, pstdev
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.repositories.inventory_usage_log_repo import InventoryUsageLogRepository
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
-from app.repositories.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.repositories.inventory.inventory_usage_log_repo import InventoryUsageLogRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
 from app.services.replenishment.lot_projection import ReorderLotProjectionHelper
 from app.services.sales.material_usage_service import SalesMaterialUsageService
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 from app.services.inventory.consumption_service import remaining_quantity
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method

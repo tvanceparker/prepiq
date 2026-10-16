@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
 from app.api.dependencies import get_current_user, get_waste_analytics_service
-from app.schemas.waste_analytics_dto import WasteAnalyticsResponse
+from app.schemas.reporting.waste_analytics_dto import WasteAnalyticsResponse
 from app.services.reporting.waste_analytics_service import WasteAnalyticsService
 from app.utils.logger_helpers import log_route
 

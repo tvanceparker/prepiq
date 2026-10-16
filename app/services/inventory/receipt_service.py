@@ -5,10 +5,10 @@ from typing import Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.inventory_lot_repo import InventoryLotRepository
-from app.services.utils.unit_conversion import convert_unit
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.inventory.inventory_lot_repo import InventoryLotRepository
+from app.utils.unit_conversion import convert_unit
 
 
 class InventoryReceiptService:

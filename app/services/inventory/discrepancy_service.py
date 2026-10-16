@@ -4,12 +4,12 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.alerts_repo import AlertRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.alerts.alerts_repo import AlertRepository
 from app.services.alerts.state_service import AlertStateService
-from app.repositories.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
-from app.services.utils.subscription_tiers import is_full_service_tier
+from app.repositories.inventory.inventory_deduction_discrepancies_repo import InventoryDeductionDiscrepancyRepository
+from app.utils.subscription_tiers import is_full_service_tier
 
 
 class InventoryDiscrepancyService:

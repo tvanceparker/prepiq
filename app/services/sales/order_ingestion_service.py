@@ -1,15 +1,15 @@
 """Order persistence and actual demand ingestion in caller-owned transactions."""
 
 from decimal import Decimal
-from app.repositories.orders_repo import OrdersRepository
-from app.repositories.order_items_repo import OrderItemsRepository
-from app.repositories.order_item_modifiers_repo import OrderItemModifiersRepository
-from app.repositories.menu_items_repo import MenuItemRepository
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.sales.orders_repo import OrdersRepository
+from app.repositories.sales.order_items_repo import OrderItemsRepository
+from app.repositories.sales.order_item_modifiers_repo import OrderItemModifiersRepository
+from app.repositories.catalog.menu_items_repo import MenuItemRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.services.sales.mutation_service import SalesMutationService
 from app.services.sales.validation import sales_timestamp, sales_quantity, sales_channel
 from app.services.inventory.deduction_service import InventoryDeductionHelper
-from app.services.utils.subscription_tiers import is_full_service_tier
+from app.utils.subscription_tiers import is_full_service_tier
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
 

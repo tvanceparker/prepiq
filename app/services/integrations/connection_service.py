@@ -2,11 +2,11 @@ from typing import Dict, Any
 from fastapi import HTTPException
 from app.core.logging import logger
 from app.utils.logger_helpers import log_method
-from app.repositories.restaurants_repo import RestaurantRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.integrations.pos.encryption_utils import encrypt_token
 from app.services.integrations.providers import PROVIDERS, provider_for_restaurant
-from app.repositories.pos_merchant_mappings_repo import POSMerchantMappingsRepository
-from app.repositories.activity_logs_repo import ActivityLogRepository
+from app.repositories.integrations.pos_merchant_mappings_repo import POSMerchantMappingsRepository
+from app.repositories.platform.activity_logs_repo import ActivityLogRepository
 from app.utils.activity_logging import record_activity
 
 

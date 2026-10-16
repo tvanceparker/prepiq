@@ -34,7 +34,7 @@ class ReplenishmentPreviewService:
         Returns:
             dict with 'suggestions' grouped by supplier, 'last_eod_run_date', and 'forecast_source'
         """
-        from app.repositories.restaurants_repo import RestaurantRepository
+        from app.repositories.restaurant.restaurants_repo import RestaurantRepository
         from app.services.replenishment.engine import ReorderForecastEngine
         from app.services.forecasting.pipeline import ForecastingEngine
         from app.core.logging import logger

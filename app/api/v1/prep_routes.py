@@ -8,16 +8,9 @@ from app.services.inventory.waste_service import InventoryWasteService
 # app/api/v1/prep_routes.py
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Path
-from app.schemas.prep_dto import (
-    BatchRecipeArchiveResponseDTO,
-    BatchRecipeUpdateRequest,
-    CreateBatchRecipeRequest,
-    PrepScheduleUpdate,
-    PrepScheduleCreate,
-    PrepLogResponse,
-    WasteLogResponse,
-    CreateWasteLogRequest,
-)
+from app.schemas.catalog.batch_recipe_dto import BatchRecipeArchiveResponseDTO, BatchRecipeUpdateRequest, CreateBatchRecipeRequest
+from app.schemas.prep.prep_dto import PrepScheduleUpdate, PrepScheduleCreate, PrepLogResponse
+from app.schemas.inventory.waste_dto import WasteLogResponse, CreateWasteLogRequest
 from typing import Dict, List, Optional
 from datetime import date
 

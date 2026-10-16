@@ -34,11 +34,11 @@ route -> dependency -> service -> repository -> ORM model -> database
 
 The main implementation points are:
 
-- `main.py` registers middleware, routers, websocket routes, and the scheduler.
+- `main.py` registers middleware, supported HTTP routers, and the hourly EOD scheduler.
 - `app/api/v1/*_routes.py` exposes domain endpoints.
 - `app/api/dependencies.py` builds tenant-aware services.
-- `app/services/*_service.py` contains business logic and orchestration.
-- `app/repositories/*_repo.py` contains tenant-scoped persistence logic.
+- `app/services/<domain>/*_service.py` contains business logic and orchestration.
+- `app/repositories/<domain>/*_repo.py` contains tenant-scoped persistence logic.
 - `app/db/models/*_orm.py` defines ORM models.
 
 ## Tenant Model
@@ -76,9 +76,8 @@ The current backend is organized around these major operational domains:
 - Inventory, suppliers, and purchase orders
 - Prep schedules and waste logging
 - Alerts and diagnostics
-- Team scheduling and clock events
 - Admin and tenant configuration
-- Internal POS, cash drawer, terminal readers, and external POS integration
+- External POS integration and canonical sales ingestion
 - End-of-day orchestration and forecasting pipelines
 
 ## Current Service Layer
@@ -96,17 +95,15 @@ The current service layer includes:
 - `SalesAnalyticsService`, `ProfitAnalyticsService` (`reporting/`)
 - `WasteAnalyticsService` and explicit costing policies (`reporting/`)
 - `AlertStateService`, `AlertRecoveryService` (`alerts/`); inventory owns linked discrepancy state
-- `TeamService`
 - `AccountService`, `UserAdministrationService`, `RoleAdministrationService` (`identity/`)
 - `RestaurantSettingsService`, `RestaurantProfileService` (`restaurant/`)
 - `ActivityQueryService` (`platform/`) and `EODDiagnosticsService` (`eod/`)
-- `OrderService`
-- `InternalPOSService`
-- `KitchenService`
 - `EODService`
 - `ForecastingEngine`
 - `BasicForecastService`
 - `ReorderForecastEngine`
+- `OrderIngestionService`, `SalesMutationService` (`sales/`)
+- POS connection/mapping/sync/webhook owners (`integrations/`)
 
 ## Runtime Composition
 
@@ -116,7 +113,6 @@ The current service layer includes:
 - CORS configuration
 - auth extraction middleware
 - router registration under `/api/v1`
-- websocket registration for kitchen and POS surfaces
 - `AsyncIOScheduler` startup for EOD execution
 
 ## Scheduler And Background Processing
@@ -166,20 +162,14 @@ Current integration surfaces include:
 - Square external POS support
 - provider abstraction for future POS integrations
 - weather and forecast-supporting operational data
-- Stripe terminal and cash drawer flows for internal POS mode
 
-## Legacy And Internal Surfaces
+## Retired surfaces and retained persistence
 
-Some subsystems still exist in the repo but should not be treated as the default v1 product direction unless a task explicitly targets them.
+Native orders, workforce/team and cross-tenant bulk-permission HTTP source is retired after its active consumers were separated. The old root services, socket manager, unsupported provider adapters and unused repository wrappers are removed. Active sales ingestion, identity administration, device registration compatibility and report reads use their domain owners.
 
-These include:
+Historical ORM mappings and database rows remain intact. Reports still read order, shift and clock data where their public contract requires it. Device/payment/terminal tables are persistence history, not evidence of mounted native POS endpoints. See [the retirement record](BACKEND_RETIREMENT_ORGANIZATION.md).
 
-- internal POS and device-bound terminal flows
-- kitchen realtime and waiter-oriented operational flows
-- granular permission expansion beyond the shared-access v1 model
-- older tier naming and broader internal-ops assumptions left in legacy code paths
-
-These surfaces are still real parts of the codebase, but retrieval and documentation should prioritize the current v1 restaurant operations model first.
+Repositories and DTOs now mirror the service domains. Small shared serialization, unit and tier primitives live under `app/utils/`; `BaseRepository` remains at the repository root. No compatibility files forward imports through the retired paths.
 
 ## Documentation Boundaries
 

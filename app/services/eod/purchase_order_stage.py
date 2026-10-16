@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from app.core.logging import logger
-from app.repositories.ingredient_supplier_repo import IngredientSupplierRepository
+from app.repositories.purchasing.ingredient_supplier_repo import IngredientSupplierRepository
 from app.services.purchasing.order_service import PurchaseOrderService
 from app.services.purchasing.notes import (
     build_purchase_order_explanation_item,

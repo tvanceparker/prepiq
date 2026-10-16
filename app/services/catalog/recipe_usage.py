@@ -6,7 +6,7 @@ production batch. Prepared batch references remain leaves for sales consumption.
 from collections import defaultdict
 from decimal import Decimal
 
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 
 
 def reference_unit(reference, field='unit', fallback='count'):

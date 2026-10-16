@@ -2,16 +2,16 @@
 
 from decimal import Decimal, InvalidOperation
 from fastapi import HTTPException
-from app.repositories.alerts_repo import AlertRepository
-from app.repositories.inventory_repo import InventoryRepository
-from app.repositories.ingredients_repo import IngredientRepository
-from app.repositories.restaurants_repo import RestaurantRepository
-from app.schemas.sales_dto import SaleUpdateDTO
+from app.repositories.alerts.alerts_repo import AlertRepository
+from app.repositories.inventory.inventory_repo import InventoryRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
+from app.schemas.sales.sales_dto import SaleUpdateDTO
 from app.services.sales.mutation_service import SalesMutationService
 from app.services.sales.validation import sales_quantity, sales_channel
 from app.services.inventory.adjustment_service import InventoryAdjustmentService
 from app.services.alerts.state_service import AlertStateService
-from app.services.utils.unit_conversion import convert_unit
+from app.utils.unit_conversion import convert_unit
 from app.utils.logger_helpers import log_method
 
 

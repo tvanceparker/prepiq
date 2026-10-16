@@ -10,15 +10,15 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.repositories.menu_item_recipes_repo import MenuItemRecipeRepository
-from app.repositories.recipe_ingredients_repo import RecipeIngredientRepository
-from app.repositories.batch_recipes_repo import BatchRecipeRepository
-from app.repositories.batch_recipe_ingredients_repo import (
+from app.repositories.catalog.menu_item_recipes_repo import MenuItemRecipeRepository
+from app.repositories.catalog.recipe_ingredients_repo import RecipeIngredientRepository
+from app.repositories.catalog.batch_recipes_repo import BatchRecipeRepository
+from app.repositories.catalog.batch_recipe_ingredients_repo import (
     BatchRecipeIngredientRepository,
 )
-from app.repositories.ingredients_repo import IngredientRepository
+from app.repositories.catalog.ingredients_repo import IngredientRepository
 from app.services.catalog.recipe_usage import RecipeUsageExpander
-from app.services.utils.unit_conversion import convert_unit, normalize_unit
+from app.utils.unit_conversion import convert_unit, normalize_unit
 
 
 class MaterialDemandService:
