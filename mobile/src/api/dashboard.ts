@@ -1,12 +1,11 @@
-import { get, post, put, del } from './index';
-import client from './index';
 import type {
   DailyOverviewDTO,
-  MenuItemDTO,
   EodSalesEntriesInDTO,
+  MenuItemDTO,
   SalesConflictOutDTO,
   SalesUploadResponseDTO,
 } from '../interfaces/dashboard';
+import client, { del, get, post } from './index';
 
 export const getDailyOverview = () => get<DailyOverviewDTO>('/dashboard/daily_overview');
 export const getMenuItems = () => get<MenuItemDTO[]>('/dashboard/list_menu_items');
@@ -30,32 +29,17 @@ export const deleteMenuItem = (menuItemId: string | number) =>
 export const uploadMenuCSV = async (file: any) => {
   const formData = new FormData();
   formData.append('file', file);
-  const res = await fetch(
-    `${process.env.API_BASE_URL || 'http://10.0.2.2:8000/api/v1'}/dashboard/upload-csv`,
-    {
-      method: 'POST',
-      body: formData,
-    }
-  );
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`CSV Upload Error: ${res.status} ${err}`);
-  }
-  return res.json();
+  const res = await client.post('/dashboard/upload-csv', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data;
 };
 
 export const downloadSalesTemplate = async (defaultDate?: string) => {
-  let url = `${
-    process.env.API_BASE_URL || 'http://10.0.2.2:8000/api/v1'
-  }/dashboard/sales-upload-template`;
+  let url = '/dashboard/sales-upload-template';
   if (defaultDate) url += `?default_date=${encodeURIComponent(defaultDate)}`;
-  const res = await fetch(url, { method: 'GET' });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Download template failed: ${res.status} ${err}`);
-  }
-  const contentDisposition =
-    res.headers.get('content-disposition') || res.headers.get('Content-Disposition');
+  const res = await client.get(url, { responseType: 'blob' });
+  const contentDisposition = res.headers['content-disposition'];
   const defaultFileDate = defaultDate
     ? defaultDate.split('T')[0]
     : new Date().toISOString().slice(0, 10);
@@ -73,7 +57,7 @@ export const downloadSalesTemplate = async (defaultDate?: string) => {
       filename = filenameMatch[1];
     }
   }
-  const blob = await res.blob();
+  const blob = res.data;
   return { blob, filename };
 };
 
@@ -84,15 +68,10 @@ export const uploadSalesData = async (
   const formData = new FormData();
   formData.append('file', file);
   formData.append('overwrite', overwrite ? 'true' : 'false');
-  const res = await fetch(
-    `${process.env.API_BASE_URL || 'http://10.0.2.2:8000/api/v1'}/dashboard/upload-sales-data`,
-    { method: 'POST', body: formData }
-  );
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`${res.status}: ${err}`);
-  }
-  return res.json();
+  const res = await client.post<SalesUploadResponseDTO>('/dashboard/upload-sales-data', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data;
 };
 
 export const uploadSalesManual = async (payload: EodSalesEntriesInDTO) =>

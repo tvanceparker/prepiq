@@ -22,6 +22,7 @@ import type {
   IngredientSupplierOption,
 } from '../../../../interfaces/inventory';
 import type { IngredientCartItem } from './types';
+import { physicalPackQuantity, supplierPackQuantity } from './quantities';
 
 // Status color mapping
 const statusColors: Record<string, 'error' | 'warning' | 'info' | 'success'> = {
@@ -315,8 +316,8 @@ export default function POIngredientBrowser({
                                   {supplier.min_order_quantity} {supplier.pack_unit}
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
-                                  Pack: {supplier.pack_size} {supplier.pack_unit} • Supplier
-                                  priority: {supplier.supplier_priority}
+                                  Pack: {supplierPackQuantity(supplier)} {supplier.pack_unit} •
+                                  Supplier priority: {supplier.supplier_priority}
                                 </Typography>
                               </Box>
                               <Box sx={{ textAlign: 'right' }}>
@@ -357,7 +358,7 @@ export default function POIngredientBrowser({
                                         onClick={event => event.stopPropagation()}
                                         onChange={event =>
                                           setIngredientQty(
-                                            Math.max(1, Number(event.target.value) || 1)
+                                            Math.max(1, Math.floor(Number(event.target.value)) || 1)
                                           )
                                         }
                                         sx={{ width: 92 }}
@@ -376,19 +377,24 @@ export default function POIngredientBrowser({
                                     <Box sx={{ flex: 1 }}>
                                       <Typography variant="body2" color="text.secondary">
                                         {ingredientQty} pack{ingredientQty === 1 ? '' : 's'} ×{' '}
-                                        {supplier.pack_size} {supplier.pack_unit}
+                                        {supplierPackQuantity(supplier)} {supplier.pack_unit}
                                       </Typography>
                                       <Typography variant="caption" color="text.secondary">
-                                        Total units: {ingredientQty * supplier.pack_size}{' '}
+                                        Total units:{' '}
+                                        {physicalPackQuantity({
+                                          qtyPacks: ingredientQty,
+                                          supplier,
+                                        })}{' '}
                                         {supplier.pack_unit}
                                       </Typography>
                                     </Box>
                                     <Typography variant="h6" color="primary.main">
                                       $
                                       {(
-                                        ingredientQty *
-                                        supplier.pack_size *
-                                        supplier.unit_price
+                                        physicalPackQuantity({
+                                          qtyPacks: ingredientQty,
+                                          supplier,
+                                        }) * supplier.unit_price
                                       ).toFixed(2)}
                                     </Typography>
                                   </Stack>

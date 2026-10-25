@@ -49,7 +49,7 @@ export function useIngredientCostTrends() {
       }
     });
     return Array.from(seen.entries()).map(([id, name]) => ({ id, name }));
-  }, [query.data]);
+  }, [data?.series]);
 
   const availableSuppliers = useMemo(() => {
     const seen = new Map<number, string>();
@@ -59,7 +59,7 @@ export function useIngredientCostTrends() {
       }
     });
     return Array.from(seen.entries()).map(([id, name]) => ({ id, name }));
-  }, [query.data]);
+  }, [data?.series]);
 
   const selectedSeries: IngredientCostTrendSeries[] = useMemo(() => {
     const base = data?.series || [];
@@ -68,7 +68,7 @@ export function useIngredientCostTrends() {
     }
     const allowed = new Set(ingredientIds);
     return base.filter(s => allowed.has(s.ingredient_id));
-  }, [ingredientIds, query.data]);
+  }, [ingredientIds, data?.series]);
 
   const labeledSeries = useMemo(
     () =>
@@ -116,7 +116,7 @@ export function useIngredientCostTrends() {
       }))
       .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct))
       .slice(0, 3);
-  }, [query.data]);
+  }, [data?.series]);
 
   const setQuickRangeDays = (days: number) => {
     const end = new Date();

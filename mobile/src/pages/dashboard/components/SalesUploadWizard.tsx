@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import {
   Appbar,
   Button,
@@ -136,13 +136,6 @@ export default function SalesUploadWizard({ navigation }: any) {
     }
     try {
       setSubmitting(true);
-      // log payload for debugging (will appear in device/emulator logs)
-      // eslint-disable-next-line no-console
-      console.log('SalesUpload: submitting payload', {
-        sale_date,
-        payloadEntries,
-        overwrite: !!confirmOverwrite,
-      });
       if (!confirmOverwrite) {
         // check conflicts by channels present
         const result = await checkConflicts(sale_date, payloadEntries);
@@ -169,7 +162,6 @@ export default function SalesUploadWizard({ navigation }: any) {
       const msg = status ? `${status}: ${JSON.stringify(data)}` : String(data);
       setSnackbar({ visible: true, message: msg });
       // eslint-disable-next-line no-console
-      console.error('SalesUpload submit error', { e, status, data });
       setSubmitting(false);
     }
   };

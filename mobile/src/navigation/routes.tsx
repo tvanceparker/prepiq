@@ -1,47 +1,45 @@
-import React, { useContext } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import React, { useContext } from 'react';
 import AppLayout from '../components/AppLayout';
 // Dashboard
-import DailyOverview from '../pages/dashboard/DailyOverview';
 import AlertsFeed from '../pages/dashboard/AlertsFeed';
+import DailyOverview from '../pages/dashboard/DailyOverview';
 import EodSummary from '../pages/dashboard/EodSummary';
 import MenuItemQuickEntry from '../pages/dashboard/MenuItemQuickEntry';
 import QuickAnalytics from '../pages/dashboard/QuickAnalytics';
 // Sales
-import UpcomingForecast from '../pages/sales/UpcomingForecast';
+import SalesUploadWizard from '../pages/dashboard/components/SalesUploadWizard';
 import ForecastAccuracy from '../pages/sales/ForecastAccuracy';
 import MenuMixInsights from '../pages/sales/MenuMixInsights';
 import SalesExplorer from '../pages/sales/SalesExplorer';
 import SalesPatterns from '../pages/sales/SalesPatterns';
-import SalesUploadWizard from '../pages/dashboard/components/SalesUploadWizard';
+import UpcomingForecast from '../pages/sales/UpcomingForecast';
 // Settings
 import AccountSettings from '../pages/settings/AccountSettings';
 import RestaurantSettings from '../pages/settings/RestaurantSettings';
 // Admin
-import { TenantInfoBasic, UserManagementBasic } from '../pages/admin/components'; // still used elsewhere if needed
 import TenantInfo from '../pages/admin/TenantInfo';
 import UserManagement from '../pages/admin/UserManagement';
 // Analytics
-import IngredientTrends from '../pages/analytics/IngredientTrends';
-import DishProfitability from '../pages/analytics/DishProfitability';
-import WasteDashboard from '../pages/analytics/WasteDashboard';
-import InsightsOptimization from '../pages/analytics/InsightsOptimization';
-// Auth
-import LoginScreen from '../pages/auth/LoginScreen';
 import { AuthContext } from '../contexts/AuthContext';
+import DishProfitability from '../pages/analytics/DishProfitability';
+import IngredientTrends from '../pages/analytics/IngredientTrends';
+import InsightsOptimization from '../pages/analytics/InsightsOptimization';
+import WasteDashboard from '../pages/analytics/WasteDashboard';
+import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
+import { AppRouteName, AppStackParamList, availableScreenNames } from './routePolicy';
 // Inventory
-import { InventoryList, Suppliers, PurchaseOrders, StockMovements } from '../pages/inventory';
+import { InventoryList, PurchaseOrders, StockMovements, Suppliers } from '../pages/inventory';
 // Menu
-import { MenuBuilder, RecipeEditor, PrepBatches, IngredientCatalog } from '../pages/menu';
+import { IngredientCatalog, MenuBuilder, PrepBatches, RecipeEditor } from '../pages/menu';
 // Prep
-import { PrepSchedule, WasteLogs, PrepLogs, BatchRecipes } from '../pages/prep';
+import { BatchRecipes, PrepLogs, PrepSchedule, WasteLogs } from '../pages/prep';
 // Settings extras
 import IntegrationSettings from '../pages/settings/IntegrationSettings';
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<AppStackParamList>();
 
-const routeComponents: Record<string, React.ComponentType<any>> = {
-  auth_login: LoginScreen,
+const routeComponents: Record<AppRouteName, React.ComponentType<any>> = {
   // Dashboard
   'dashboard_daily-overview': DailyOverview,
   dashboard_alerts: AlertsFeed,
@@ -85,24 +83,36 @@ const routeComponents: Record<string, React.ComponentType<any>> = {
   settings_integrations: IntegrationSettings,
 };
 
+function withAppLayout(Component: React.ComponentType<any>) {
+  return function AppScreen(props: any) {
+    return (
+      <AppLayout>
+        <Component {...props} />
+      </AppLayout>
+    );
+  };
+}
+
+// Component identities remain stable across auth/context rerenders.
+const screens = (Object.entries(routeComponents) as [AppRouteName, React.ComponentType<any>][]).map(
+  ([name, Component]) => ({ name, component: withAppLayout(Component) })
+);
+
 export function AppRoutes() {
-  const { token } = useContext(AuthContext);
+  const { tier } = useContext(AuthContext);
+  const normalizedTier = normalizeSubscriptionTier(tier) || 'basic';
+  const available = availableScreenNames(normalizedTier);
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {Object.entries(routeComponents).map(([name, Comp]) => {
-        const isAuthScreen = name.startsWith('auth_');
-        if (!token && !isAuthScreen) return null; // hide protected when not logged in
-        if (token && isAuthScreen) return null; // hide auth screens when logged
-        const Wrapper = (props: any) =>
-          isAuthScreen ? (
-            <Comp {...props} />
-          ) : (
-            <AppLayout>
-              <Comp {...props} />
-            </AppLayout>
-          );
-        return <Stack.Screen key={name} name={name} component={Wrapper} />;
-      })}
+    <Stack.Navigator
+      key={normalizedTier}
+      initialRouteName="dashboard_daily-overview"
+      screenOptions={{ headerShown: false }}
+    >
+      {screens
+        .filter(screen => available.has(screen.name))
+        .map(screen => (
+          <Stack.Screen key={screen.name} name={screen.name} component={screen.component} />
+        ))}
     </Stack.Navigator>
   );
 }

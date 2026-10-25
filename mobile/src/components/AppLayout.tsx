@@ -1,12 +1,12 @@
-import React, { useState, useContext } from 'react';
-import { View, StyleSheet, useWindowDimensions, Pressable } from 'react-native';
-import { Surface, IconButton, Text } from 'react-native-paper';
+import React, { useContext, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { IconButton, Surface, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Sidebar from './Sidebar';
-import { HEADER_HEIGHT } from './Layout';
 import { AuthContext } from '../contexts/AuthContext';
+import Sidebar from './Sidebar';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const theme = useTheme();
   const { tier, user } = useContext(AuthContext);
   const [open, setOpen] = useState(true); // desktop sidebar expanded
   const [drawerVisible, setDrawerVisible] = useState(false); // mobile drawer
@@ -20,7 +20,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Sidebar tier={tier || 'basic'} />
         </Surface>
       )}
-      <View style={styles.main}>
+      <View style={[styles.main, { backgroundColor: theme.colors.background }]}>
         <Surface
           style={[
             styles.header,
@@ -28,7 +28,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               // ensure header appears below the status bar on phones
               paddingTop: (insets.top || 0) + 6,
               paddingBottom: 8,
-              minHeight: (HEADER_HEIGHT || 56) + (insets.top || 0),
+              minHeight: 56 + (insets.top || 0),
             },
           ]}
           elevation={1}
@@ -51,7 +51,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <View style={styles.drawerOverlay} pointerEvents="box-none">
           {/* Render the panel first so it appears from the left, then the flexible backdrop */}
           <Surface
-            style={[styles.drawerPanel, { paddingTop: (insets.top || 0) + 8 }]}
+            style={[
+              styles.drawerPanel,
+              { paddingTop: (insets.top || 0) + 8, backgroundColor: theme.colors.surface },
+            ]}
             elevation={4}
           >
             <View style={styles.drawerHeader}>
@@ -72,7 +75,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
   sidebar: { width: 260 },
-  main: { flex: 1, backgroundColor: '#f5f6f7' },
+  main: { flex: 1 },
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   content: { flex: 1, padding: 12 },
   drawerOverlay: {
@@ -88,7 +91,6 @@ const styles = StyleSheet.create({
   drawerPanel: {
     width: 280,
     height: '100%',
-    backgroundColor: '#fff',
   },
   drawerHeader: {
     flexDirection: 'row',

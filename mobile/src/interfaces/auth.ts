@@ -29,6 +29,4 @@ export interface AuthContextType {
     preferences?: Preferences;
   }) => Promise<void> | void;
   logout: () => Promise<void> | void;
-  permissions: string[];
-  refetchPermissions: () => Promise<unknown> | void;
 }

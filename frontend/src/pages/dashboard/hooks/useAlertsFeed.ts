@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   fetchActiveAlerts,
   fetchAllAlerts,
@@ -19,23 +20,18 @@ export interface NormalizedAlert extends AlertDto {
 
 const coerceNullableValue = (value: unknown): string | number | null => {
   if (value == null) return null;
-  if (typeof value === 'string' || typeof value === 'number') return value;
-  return String(value);
+  return typeof value === 'string' || typeof value === 'number' ? value : String(value);
 };
 
 function normalizeAlert(alert: AlertDto): NormalizedAlert {
   return {
     ...alert,
     created_at: alert.date_created ?? alert.created_at,
-    status:
-      typeof alert.status === 'string'
-        ? alert.status.toLowerCase()
-        : String(alert.status ?? '').toLowerCase(),
+    status: String(alert.status ?? '').toLowerCase(),
     is_acknowledged: alert.is_acknowledged ?? false,
     severity: alert.severity ? String(alert.severity).toLowerCase() : 'info',
     employee_id: coerceNullableValue(alert.employee_id),
-    role:
-      alert.role == null ? null : typeof alert.role === 'string' ? alert.role : String(alert.role),
+    role: alert.role == null ? null : String(alert.role),
   };
 }
 
@@ -45,102 +41,76 @@ const fixableAlertTypes: readonly string[] = [
   'DataQuality:QuantityOutlier',
   'Inventory:DeductionFailed',
 ];
+const isFixable = (alert: AlertDto) => fixableAlertTypes.includes(alert.alert_type);
 
 interface UseAlertsFeedOptions {
   pageSize?: number;
 }
 
 export default function useAlertsFeed({ pageSize = 20 }: UseAlertsFeedOptions = {}) {
-  const [alerts, setAlerts] = useState<NormalizedAlert[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [skip, setSkip] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
+  const queryClient = useQueryClient();
   const [feedMode, setFeedMode] = useState<'active' | 'all'>('active');
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const query = useInfiniteQuery({
+    queryKey: ['alerts', 'feed', feedMode, pageSize],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const fetchAlerts = feedMode === 'all' ? fetchAllAlerts : fetchActiveAlerts;
+      return (await fetchAlerts(pageParam, pageSize)).map(normalizeAlert);
+    },
+    getNextPageParam: (lastPage, _pages, lastPageParam) =>
+      lastPage.length === pageSize ? lastPageParam + pageSize : undefined,
+  });
 
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const refresh = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+      queryClient.invalidateQueries({ queryKey: ['activeAlertCount'] }),
+    ]);
+  };
+
+  const acknowledgeMutation = useMutation({ mutationFn: acknowledgeAlert, onSuccess: refresh });
+  const resolveMutation = useMutation({ mutationFn: resolveAlert, onSuccess: refresh });
+  const fixMutation = useMutation({
+    mutationFn: ({ alertId, data }: { alertId: string | number; data: FixAlertPayload }) =>
+      fixAlert(alertId, data),
+    onSuccess: async () => {
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: ['inventory'] }),
+        queryClient.invalidateQueries({ queryKey: ['ingredients_stock_levels'] }),
+        queryClient.invalidateQueries({ queryKey: ['prep', 'recommendations'] }),
+      ]);
+    },
+  });
+
+  // Failed requests retain the feed and reject so callers show success only
+  // after the server has accepted the change.
+  const runMutation = async (operation: () => Promise<unknown>, fallback: string) => {
+    setMutationError(null);
     try {
-      const fetchFn = feedMode === 'all' ? fetchAllAlerts : fetchActiveAlerts;
-      const dataRaw = await fetchFn(skip, pageSize);
-      const data = (dataRaw || []).map(normalizeAlert);
-      setAlerts(prev => (skip === 0 ? data : [...prev, ...data]));
-      setHasMore(data.length === pageSize);
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to fetch alerts');
-    } finally {
-      setLoading(false);
-    }
-  }, [feedMode, skip, pageSize]);
-
-  useEffect(() => {
-    fetchAlerts();
-  }, [fetchAlerts]);
-
-  useEffect(() => {
-    setSkip(0);
-  }, [feedMode]);
-
-  const refresh = useCallback(async () => {
-    setHasMore(true);
-    if (skip === 0) {
-      await fetchAlerts();
-      return;
-    }
-    setSkip(0);
-  }, [fetchAlerts, skip]);
-
-  const loadMore = () => {
-    if (!loading && hasMore) setSkip(prev => prev + pageSize);
-  };
-
-  const remove = (alertId: string | number) => {
-    setAlerts(prev => prev.filter(a => a.alert_id !== alertId));
-  };
-
-  const acknowledge = async (alertId: string | number) => {
-    try {
-      const updatedRaw = await acknowledgeAlert(alertId);
-      const updated = normalizeAlert(updatedRaw);
-      setAlerts(prev => prev.map(a => (a.alert_id === alertId ? updated : a)));
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to acknowledge alert');
+      await operation();
+    } catch (error) {
+      setMutationError(error instanceof Error ? error.message : fallback);
+      throw error;
     }
   };
-
-  const resolve = async (alertId: string | number) => {
-    try {
-      const updatedRaw = await resolveAlert(alertId);
-      const updated = normalizeAlert(updatedRaw);
-      setAlerts(prev => prev.map(a => (a.alert_id === alertId ? updated : a)));
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to resolve alert');
-    }
-  };
-
-  const fix = async (alertId: string | number, fixData: FixAlertPayload) => {
-    try {
-      await fixAlert(alertId, fixData);
-      await refresh();
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to fix alert');
-    }
-  };
-
-  const isFixable = (alert: AlertDto) => fixableAlertTypes.includes(alert.alert_type);
 
   return {
-    alerts,
-    loading,
-    error,
-    hasMore,
-    loadMore,
-    acknowledge,
-    resolve,
-    fix,
+    alerts: query.data?.pages.flat() ?? [],
+    loading: query.isFetching,
+    error: mutationError ?? query.error?.message ?? null,
+    hasMore: query.hasNextPage,
+    loadMore: () => {
+      if (!query.isFetching && query.hasNextPage) void query.fetchNextPage();
+    },
+    acknowledge: (alertId: string | number) =>
+      runMutation(() => acknowledgeMutation.mutateAsync(alertId), 'Failed to acknowledge alert'),
+    resolve: (alertId: string | number) =>
+      runMutation(() => resolveMutation.mutateAsync(alertId), 'Failed to resolve alert'),
+    fix: (alertId: string | number, data: FixAlertPayload) =>
+      runMutation(() => fixMutation.mutateAsync({ alertId, data }), 'Failed to fix alert'),
     isFixable,
     setFeedMode,
-    remove,
   } as const;
 }

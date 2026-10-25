@@ -1,20 +1,6 @@
 // src/interfaces/components.ts
 import type React from 'react';
 
-export type Elevation = 'sm' | 'md' | 'lg' | 'xl';
-export type Lighting = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
-
-export interface CardShellProps {
-  title: string;
-  subtitle?: string;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
-  elevation?: Elevation;
-  hoverEffect?: boolean;
-  lighting?: Lighting;
-  className?: string;
-}
-
 export interface ModalBaseProps {
   visible: boolean;
   onClose: () => void;
@@ -30,4 +16,6 @@ export interface ModalBaseProps {
 
 export interface SidebarProps {
   tier: string | null;
+  onNavigate?: () => void;
+  navigationLabel?: string;
 }

@@ -217,7 +217,6 @@ export default function SalesExplorerBasic() {
             onClick={handleOpenDialog}
             variant="confirm"
             showIcon={false}
-            requiredPermission="sales"
             sx={{ whiteSpace: 'nowrap' }}
           >
             Create New Sale

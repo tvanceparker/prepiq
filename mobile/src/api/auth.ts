@@ -1,6 +1,7 @@
 import { BASE_URL } from './config';
-import { post } from './index';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const pendingLogouts = new Set<Promise<void>>();
+const LOGOUT_TIMEOUT_MS = 15_000;
 
 interface LoginResponse {
   access_token: string;
@@ -13,22 +14,10 @@ interface LoginResponse {
   expires_in: number;
 }
 
-interface UserInfo {
-  user_id: number;
-  username: string;
-  name: string;
-  email?: string;
-  restaurant_id: number;
-  role_id?: number | null;
-  subscription_tier: string;
-}
-
-interface MeResponse {
-  user: UserInfo;
-  permissions: string[];
-}
-
 export const login = async (username: string, password: string): Promise<LoginResponse> => {
+  // A late logout response clears the shared refresh cookie. Finish it before
+  // requesting a new login, including any logout registered while we waited.
+  while (pendingLogouts.size) await Promise.all([...pendingLogouts]);
   const formData = new URLSearchParams();
   formData.append('username', username);
   formData.append('password', password);
@@ -53,9 +42,7 @@ export const login = async (username: string, password: string): Promise<LoginRe
   }
 
   const data = await res.json();
-  if (data.access_token) {
-    await AsyncStorage.setItem('token', data.access_token);
-  }
+  if (!data.access_token) throw new Error('Login did not return an access token');
 
   return {
     access_token: data.access_token,
@@ -69,44 +56,30 @@ export const login = async (username: string, password: string): Promise<LoginRe
   };
 };
 
-export const logout = async (): Promise<void> => {
-  try {
-    const token = await AsyncStorage.getItem('token');
-    if (!token) return;
+export const logout = (token: string): Promise<void> => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT_MS);
+  const request = (async () => {
+    try {
+      const res = await fetch(`${BASE_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        signal: controller.signal,
+      });
 
-    const res = await fetch(`${BASE_URL}/auth/logout`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    if (!res.ok) {
-      console.warn(`Logout API failed: ${res.status}`);
+      if (!res.ok) {
+        console.warn(`Logout API failed: ${res.status}`);
+      }
+    } catch (err) {
+      console.warn('Logout request failed:', err);
+    } finally {
+      clearTimeout(timeout);
     }
-  } catch (err) {
-    console.warn('Logout request failed:', err);
-  }
-};
-
-export const me = async (): Promise<MeResponse> => {
-  const token = await AsyncStorage.getItem('token');
-  if (!token) {
-    throw new Error('No token found');
-  }
-
-  const res = await fetch(`${BASE_URL}/auth/me`, {
-    method: 'GET',
-    credentials: 'include',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch current user: ${res.status}`);
-  }
-
-  return res.json();
+  })();
+  pendingLogouts.add(request);
+  void request.finally(() => pendingLogouts.delete(request));
+  return request;
 };

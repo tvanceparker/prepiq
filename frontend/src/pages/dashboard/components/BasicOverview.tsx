@@ -315,7 +315,6 @@ export default function BasicOverview({ data }) {
               <Button
                 variant="file"
                 onClick={handleOpenUploadModal}
-                requiredPermission="upload_sales"
                 disabled={uploading}
                 startIcon={uploading ? <CircularProgress size={20} /> : <UploadFileIcon />}
               >

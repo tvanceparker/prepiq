@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useForecastAccuracy } from '../hooks/useForecastAccuracy';
 import AccuracyChart from './AccuracyChart';
 import AccuracyTable from './AccuracyTable';
-import ComputedAccuracy from './ComputedAccuracy';
 import FilterButtons from '../../../components/FilterButtons'; // Keep your existing component
 import DateSelector from '../../../components/DateSelector';
 import { PageHeader } from '../../../components/PageHeader';
@@ -54,7 +53,6 @@ const ForecastAccuracyBasic = () => {
   const {
     filteredChartData,
     filteredTableData,
-    filteredComputedData,
     chartData,
     tableData,
     computedData,

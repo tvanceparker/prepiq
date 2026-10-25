@@ -3,7 +3,6 @@ import React, { useContext } from 'react';
 import { AuthContext } from '../../contexts/AuthContext';
 import { useDailyOverview } from './hooks/useDailyOverview';
 import BasicOverview from './components/BasicOverview';
-import ProOverview from './components/ProOverview';
 import MasterOverview from './components/MasterOverview';
 
 export default function DailyOverview() {
@@ -12,8 +11,6 @@ export default function DailyOverview() {
 
   if (loading) return <p>Loading dashboard...</p>;
   if (error) return <p>Error loading dashboard: {error.message}</p>;
-
-  console.log('📊 Tier detected:', tier);
 
   switch (tier) {
     case 'basic':

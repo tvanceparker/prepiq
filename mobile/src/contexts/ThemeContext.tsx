@@ -1,4 +1,5 @@
-import React, { createContext, useState, useContext, useMemo } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
+import { AuthContext } from './AuthContext';
 
 type ThemeName = 'light' | 'dark';
 
@@ -10,10 +11,10 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [themeName, setThemeName] = useState<ThemeName>('light');
-  const toggleTheme = () => setThemeName(t => (t === 'light' ? 'dark' : 'light'));
+  const { theme: themeName, setTheme } = useContext(AuthContext);
+  const toggleTheme = () => setTheme(themeName === 'light' ? 'dark' : 'light');
 
-  const value = useMemo(() => ({ themeName, toggleTheme }), [themeName]);
+  const value = useMemo(() => ({ themeName, toggleTheme }), [themeName, setTheme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

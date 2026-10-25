@@ -1,7 +1,9 @@
 // src/components/TierGatedRoute.tsx
 import { useContext } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Link, Navigate, Outlet } from 'react-router-dom';
 import { AuthContext } from '../contexts/AuthContext';
+import type { AuthContextType } from '../interfaces/auth';
+import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
 import { Box, Typography, Paper, Button } from '@mui/material';
 import LockIcon from '@mui/icons-material/Lock';
 
@@ -10,7 +12,7 @@ interface TierGatedRouteProps {
 }
 
 export default function TierGatedRoute({ requiredTiers }: TierGatedRouteProps): JSX.Element {
-  const { user, tier, loading } = useContext(AuthContext) as any;
+  const { user, tier, loading } = useContext(AuthContext) as AuthContextType;
 
   if (loading) {
     return (
@@ -27,7 +29,10 @@ export default function TierGatedRoute({ requiredTiers }: TierGatedRouteProps): 
   }
 
   // Check if user's tier is in the required tiers list
-  const hasAccess = tier && requiredTiers.map(t => t.toLowerCase()).includes(tier.toLowerCase());
+  const normalizedTier = normalizeSubscriptionTier(tier);
+  const hasAccess =
+    normalizedTier !== null &&
+    requiredTiers.some(required => normalizeSubscriptionTier(required) === normalizedTier);
 
   if (!hasAccess) {
     return (
@@ -59,8 +64,14 @@ export default function TierGatedRoute({ requiredTiers }: TierGatedRouteProps): 
           <Typography variant="body2" color="text.secondary" paragraph>
             Your current tier: <strong>{tier || 'Basic'}</strong>
           </Typography>
-          <Button variant="contained" color="primary" sx={{ mt: 2 }} href="/admin/tenant">
-            Upgrade Subscription
+          <Button
+            component={Link}
+            variant="contained"
+            color="primary"
+            sx={{ mt: 2 }}
+            to="/admin/tenant-info"
+          >
+            View Subscription
           </Button>
         </Paper>
       </Box>

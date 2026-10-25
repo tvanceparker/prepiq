@@ -175,7 +175,6 @@ export default function ProRestaurantSettings() {
         <Button
           variant="edit"
           onClick={() => settings && openEditModal(applyDefaults(settings))}
-          requiredPermission="restaurant_settings"
           showIcon={false}
         >
           Edit Settings

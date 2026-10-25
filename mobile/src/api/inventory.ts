@@ -1,29 +1,29 @@
-import { get, patch, post, del } from './index';
 import type {
-  InventoryItemDTO,
-  SupplierDTO,
-  PurchaseOrderCreate,
-  PurchaseOrderCreateResult,
-  PurchaseOrder,
-  PurchaseOrderItem,
-  PurchaseOrderItemAddResult,
-  PurchaseOrderItemDeleteResult,
-  PurchaseOrderReceiptRequest,
-  PurchaseOrderItemUpdateResult,
-  PurchaseOrderReceiptSummary,
-  PurchaseOrderStatus,
-  PurchaseOrderStatusUpdateResult,
-  StockMovement,
   IngredientName,
-  POSuggestionsResponse,
-  POSuggestionItem,
   IngredientStockLevel,
   IngredientSupplierOption,
   InventoryAdjustmentResult,
   InventoryDeductionDiscrepancy,
+  InventoryItemDTO,
   InventorySetCurrentStockRequest,
   LastEodDateResponse,
+  POSuggestionItem,
+  POSuggestionsResponse,
+  PurchaseOrder,
+  PurchaseOrderCreate,
+  PurchaseOrderCreateResult,
+  PurchaseOrderItem,
+  PurchaseOrderItemAddResult,
+  PurchaseOrderItemDeleteResult,
+  PurchaseOrderItemUpdateResult,
+  PurchaseOrderReceiptRequest,
+  PurchaseOrderReceiptSummary,
+  PurchaseOrderStatus,
+  PurchaseOrderStatusUpdateResult,
+  StockMovement,
+  SupplierDTO,
 } from '../interfaces/inventory';
+import { del, get, patch, post } from './index';
 
 // =============================================================================
 // Inventory View
@@ -74,8 +74,8 @@ export const createSupplier = async (supplierData: any) =>
 export const updateSupplier = async (supplierData: any) =>
   patch('/inventory/update-supplier', supplierData);
 
-export const deleteSupplier = async (supplierId: number) =>
-  del(`/inventory/suppliers/${supplierId}`);
+export const archiveSupplier = async (supplierId: number) =>
+  updateSupplier({ supplier_id: supplierId, is_active: false });
 
 // =============================================================================
 // Ingredient Suppliers

@@ -94,7 +94,6 @@ export default function AlertsFeedBasic(): JSX.Element {
     isFixable,
     hasMore,
     setFeedMode,
-    remove,
   } = useAlertsFeed();
 
   useEffect(() => {
@@ -147,7 +146,6 @@ export default function AlertsFeedBasic(): JSX.Element {
   };
 
   const handleResolve = async (alertId: string | number) => {
-    if (!viewAll) remove(alertId);
     try {
       await resolve(alertId);
       showSnackbar('Alert resolved', 'success');
@@ -167,8 +165,8 @@ export default function AlertsFeedBasic(): JSX.Element {
       case 'DataQuality:NullOrZeroQuantity':
       case 'DataQuality:QuantityOutlier': {
         const quantity = Number(rawValue);
-        if (isNaN(quantity) || quantity < 0) {
-          showSnackbar('Please enter a valid non-negative number for quantity', 'error');
+        if (!Number.isFinite(quantity) || !Number.isInteger(quantity) || quantity < 0) {
+          showSnackbar('Please enter a valid non-negative whole number for quantity', 'error');
           return;
         }
         fixData = { quantity_sold: quantity };
@@ -179,7 +177,7 @@ export default function AlertsFeedBasic(): JSX.Element {
         break;
       case 'Inventory:DeductionFailed': {
         const targetQuantity = Number(rawValue);
-        if (isNaN(targetQuantity) || targetQuantity < 0) {
+        if (!Number.isFinite(targetQuantity) || targetQuantity < 0) {
           showSnackbar('Please enter a valid non-negative inventory quantity', 'error');
           return;
         }
@@ -316,7 +314,7 @@ export default function AlertsFeedBasic(): JSX.Element {
       dataQualityCount,
       reviewCount,
     };
-  }, [alerts]);
+  }, [alerts, isFixable]);
 
   const spotlightAlerts = filteredAlerts.filter(alert => isHighSignalAlert(alert)).slice(0, 3);
   const visibleSpotlightAlerts =

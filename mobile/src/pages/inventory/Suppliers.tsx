@@ -1,28 +1,28 @@
 // src/pages/inventory/Suppliers.tsx
-import React, { useState, useCallback, useContext, useMemo } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ScrollView } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
-  Surface,
-  Text,
-  Searchbar,
-  Card,
-  Button,
-  Chip,
   ActivityIndicator,
-  Portal,
+  Button,
+  Card,
+  Chip,
   Dialog,
-  TextInput,
+  Divider,
   FAB,
   IconButton,
-  useTheme,
   List,
-  Divider,
+  Portal,
+  Searchbar,
+  Surface,
   Switch,
+  Text,
+  TextInput,
+  useTheme,
 } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useSuppliers } from '../../hooks/useSuppliers';
 import { updateIngredientSupplier } from '../../api/inventory';
 import { AuthContext } from '../../contexts/AuthContext';
+import { useSuppliers } from '../../hooks/useSuppliers';
 import type { SupplierDTO, SupplierIngredient } from '../../interfaces/inventory';
 
 interface SnackbarState {
@@ -56,7 +56,7 @@ export default function Suppliers(): React.JSX.Element {
   // Dialog states
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierDTO | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<SupplierDTO | null>(null);
+  const [archiveConfirm, setArchiveConfirm] = useState<SupplierDTO | null>(null);
 
   // Detail view state
   const [expandedSupplierId, setExpandedSupplierId] = useState<number | null>(null);
@@ -110,10 +110,10 @@ export default function Suppliers(): React.JSX.Element {
     refresh,
     createSupplier,
     updateSupplier,
-    deleteSupplier,
+    archiveSupplier,
     creating,
     updating,
-    deleting,
+    archiving,
   } = useSuppliers();
 
   // Pull to refresh
@@ -226,17 +226,18 @@ export default function Suppliers(): React.JSX.Element {
     }
   };
 
-  // Handle delete
-  const handleDelete = async () => {
-    if (!deleteConfirm) return;
+  // Archive through the supported supplier update workflow
+  const handleArchive = async () => {
+    if (!archiveConfirm) return;
     try {
-      await deleteSupplier(deleteConfirm.supplier_id);
-      setDeleteConfirm(null);
-      setSnackbar({ visible: true, message: 'Supplier deleted successfully', type: 'success' });
+      await archiveSupplier(archiveConfirm.supplier_id);
+      setEditingSupplier(null);
+      setArchiveConfirm(null);
+      setSnackbar({ visible: true, message: 'Supplier archived successfully', type: 'success' });
     } catch (e: any) {
       setSnackbar({
         visible: true,
-        message: e.message || 'Failed to delete supplier',
+        message: e.message || 'Failed to archive supplier',
         type: 'error',
       });
     }
@@ -860,8 +861,8 @@ export default function Suppliers(): React.JSX.Element {
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button textColor="#f44336" onPress={() => setDeleteConfirm(editingSupplier)}>
-              Delete
+            <Button textColor="#f44336" onPress={() => setArchiveConfirm(editingSupplier)}>
+              Archive
             </Button>
             <Button onPress={() => setEditingSupplier(null)}>Cancel</Button>
             <Button
@@ -875,24 +876,25 @@ export default function Suppliers(): React.JSX.Element {
           </Dialog.Actions>
         </Dialog>
 
-        {/* Delete Confirmation */}
-        <Dialog visible={!!deleteConfirm} onDismiss={() => setDeleteConfirm(null)}>
-          <Dialog.Title>Delete Supplier</Dialog.Title>
+        {/* Archive Confirmation */}
+        <Dialog visible={!!archiveConfirm} onDismiss={() => setArchiveConfirm(null)}>
+          <Dialog.Title>Archive Supplier</Dialog.Title>
           <Dialog.Content>
-            <Text>Are you sure you want to delete "{deleteConfirm?.name}"?</Text>
+            <Text>Are you sure you want to archive "{archiveConfirm?.name}"?</Text>
             <Text variant="bodySmall" style={{ color: theme.colors.error, marginTop: 8 }}>
-              This will also remove all ingredient-supplier associations.
+              The supplier will move to the inactive list. Existing orders and ingredient links are
+              retained.
             </Text>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setDeleteConfirm(null)}>Cancel</Button>
+            <Button onPress={() => setArchiveConfirm(null)}>Cancel</Button>
             <Button
               mode="contained"
               buttonColor="#f44336"
-              onPress={handleDelete}
-              loading={deleting}
+              onPress={handleArchive}
+              loading={archiving}
             >
-              Delete
+              Archive
             </Button>
           </Dialog.Actions>
         </Dialog>

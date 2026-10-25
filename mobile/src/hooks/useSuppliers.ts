@@ -1,10 +1,10 @@
 // src/hooks/useSuppliers.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  fetchAllSuppliers,
+  archiveSupplier,
   createSupplier,
+  fetchAllSuppliers,
   updateSupplier,
-  deleteSupplier,
 } from '../api/inventory';
 import type { SupplierDTO } from '../interfaces/inventory';
 
@@ -33,9 +33,8 @@ export function useSuppliers() {
     },
   });
 
-  // Delete supplier mutation
-  const deleteMutation = useMutation({
-    mutationFn: (supplierId: number) => deleteSupplier(supplierId),
+  const archiveMutation = useMutation({
+    mutationFn: archiveSupplier,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['suppliers'] });
     },
@@ -57,8 +56,8 @@ export function useSuppliers() {
     updateSupplier: updateMutation.mutateAsync,
     updating: updateMutation.isPending,
 
-    deleteSupplier: deleteMutation.mutateAsync,
-    deleting: deleteMutation.isPending,
+    archiveSupplier: archiveMutation.mutateAsync,
+    archiving: archiveMutation.isPending,
 
     refresh,
   };

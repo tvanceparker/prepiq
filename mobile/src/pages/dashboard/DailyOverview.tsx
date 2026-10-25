@@ -1,10 +1,10 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { useContext, useEffect, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { Snackbar } from 'react-native-paper';
 import { AuthContext } from '../../contexts/AuthContext';
-import { useDailyOverview } from './hooks/useDailyOverview';
 import BasicOverviewMobile from './components/BasicOverviewMobile';
-import MasterOverviewMobile from './components/MasterOverviewMobile';
+import FullOverviewMobile from './components/FullOverviewMobile';
+import { useDailyOverview } from './hooks/useDailyOverview';
 
 export default function DailyOverview(props: any) {
   const { tier } = useContext(AuthContext);
@@ -57,7 +57,7 @@ export default function DailyOverview(props: any) {
     case 'full':
       return (
         <>
-          <MasterOverviewMobile data={data} navigation={props?.navigation} />
+          <FullOverviewMobile data={data} navigation={props?.navigation} />
           <Snackbar
             visible={snack.visible}
             onDismiss={() => setSnack({ visible: false, message: '' })}

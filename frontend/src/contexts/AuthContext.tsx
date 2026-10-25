@@ -1,156 +1,148 @@
-import React, { createContext, useState, useEffect, useMemo } from 'react';
-import { api } from '../api/index';
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { logout as logoutRequest } from '../api/auth';
+import {
+  clearAuthSession,
+  getAccessToken,
+  getStoredAuthSession,
+  storeAuthSession,
+  subscribeSessionChange,
+} from '../api/session';
 import useApplyTheme from '../hooks/useApplyTheme';
-import type { AuthContextType, Preferences, ThemeMode, UserInfo } from '../interfaces/auth';
+import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
+import type { AuthContextType, Preferences, ThemeMode } from '../interfaces/auth';
 
-const SHARED_ACCESS_PERMISSIONS: string[] = [];
+const DEFAULT_PREFERENCES: Preferences = { theme: 'light', auto_logout_minutes: 30 };
 
-const refetchSharedAccessPermissions = async () => SHARED_ACCESS_PERMISSIONS;
+function normalizePreferences(value: Partial<Preferences> | null): Preferences {
+  const minutes = value?.auto_logout_minutes;
+  return {
+    theme: ['light', 'dark', 'system'].includes(value?.theme ?? '') ? value!.theme! : 'light',
+    auto_logout_minutes:
+      typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 120
+        ? minutes
+        : 30,
+  };
+}
 
-const normalizeTier = (tier: string | null): string | null => {
-  if (!tier) return null;
-  return tier.toLowerCase() === 'basic' ? 'basic' : 'full';
-};
+function readStoredSession() {
+  let preferences = DEFAULT_PREFERENCES;
+  try {
+    preferences = normalizePreferences(JSON.parse(localStorage.getItem('preferences') || 'null'));
+  } catch {
+    /* Invalid preferences use safe defaults. */
+  }
+  const { token, tier, user } = getStoredAuthSession();
+  return { token, tier, user, preferences };
+}
 
 export const AuthContext = createContext<AuthContextType>({
   user: null,
   token: null,
   tier: null,
   loading: true,
-  preferences: { theme: 'light', auto_logout_minutes: 30 },
+  preferences: DEFAULT_PREFERENCES,
   setPreferences: () => {},
   theme: 'light',
   setTheme: () => {},
   login: async () => {},
   logout: async () => {},
-  permissions: [],
-  refetchPermissions: async () => {},
 });
 
-const defaultPreferences: Preferences = {
-  theme: 'light',
-  auto_logout_minutes: 30,
-};
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserInfo | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [tier, setTier] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState(readStoredSession);
+  const [loading, setLoading] = useState(true);
+  const [preferences, updatePreferences] = useState(session.preferences);
+  const identity = useRef(session.user);
+  const theme = useApplyTheme(preferences.theme);
 
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('preferences');
-    if (saved) {
-      try {
-        const prefs = JSON.parse(saved) as Preferences;
-        return (prefs?.theme && prefs.theme !== 'system' ? prefs.theme : 'light') as ThemeMode;
-      } catch {}
-    }
-    return 'light';
-  });
+  const clearCachedData = useCallback(() => {
+    // Cancellation happens before clearing so old requests cannot repopulate another account's cache.
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient]);
 
-  // Theme sync
   useEffect(() => {
-    const themeToUse =
-      preferences?.theme && preferences.theme !== 'system'
-        ? (preferences.theme as ThemeMode)
-        : 'light';
-    setTheme(themeToUse);
-    localStorage.setItem('theme', themeToUse);
-  }, [preferences]);
-
-  useApplyTheme(theme);
-
-  // Load local storage state on mount
-  useEffect(() => {
-    const storedToken = localStorage.getItem('token');
-    const storedUser = localStorage.getItem('user');
-    const storedTier = localStorage.getItem('tier');
-    const storedPrefs = localStorage.getItem('preferences');
-
-    if (storedToken) setToken(storedToken);
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch {
-        localStorage.removeItem('user');
+    const unsubscribe = subscribeSessionChange(nextToken => {
+      const next = nextToken
+        ? readStoredSession()
+        : {
+            token: null,
+            tier: null,
+            user: null,
+            preferences: DEFAULT_PREFERENCES,
+          };
+      const previous = identity.current;
+      if (
+        !next.user ||
+        previous?.restaurant_id !== next.user.restaurant_id ||
+        previous?.employee_id !== next.user.employee_id
+      ) {
+        clearCachedData();
       }
-    }
-    if (storedTier) setTier(normalizeTier(storedTier));
-    if (storedPrefs) {
-      try {
-        setPreferences(JSON.parse(storedPrefs));
-      } catch {
-        localStorage.removeItem('preferences');
-      }
-    }
-
+      identity.current = next.user;
+      setSession(next);
+      updatePreferences(next.preferences);
+    });
+    if (!session.user) clearAuthSession();
     setLoading(false);
+    return unsubscribe;
+    // Session changes are delivered by the subscription, not by re-registering it on refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clearCachedData]);
+
+  const setPreferences = useCallback((next: Preferences) => {
+    const normalized = normalizePreferences(next);
+    localStorage.setItem('preferences', JSON.stringify(normalized));
+    updatePreferences(normalized);
   }, []);
 
-  const permissions = SHARED_ACCESS_PERMISSIONS;
-  const refetchPermissions = refetchSharedAccessPermissions;
+  const setTheme = useCallback((mode: ThemeMode) => {
+    updatePreferences(previous => {
+      const next = { ...previous, theme: mode };
+      localStorage.setItem('preferences', JSON.stringify(next));
+      return next;
+    });
+  }, []);
 
-  // Login logic
-  const login = async ({
-    token,
-    tier,
-    user,
-    preferences: prefs,
-  }: {
-    token: string;
-    tier: string;
-    user: UserInfo;
-    preferences?: Preferences;
-  }) => {
-    setToken(token);
-    const normalizedTier = normalizeTier(tier);
-    setTier(normalizedTier);
-    setUser(user);
+  const login = useCallback<AuthContextType['login']>(
+    async ({ token, tier, user, preferences: prefs }) => {
+      const normalizedTier = normalizeSubscriptionTier(tier);
+      if (
+        !token ||
+        !normalizedTier ||
+        typeof user.restaurant_id !== 'number' ||
+        typeof user.employee_id !== 'number'
+      ) {
+        throw new Error('Invalid login response');
+      }
+      clearCachedData();
+      const nextPreferences = normalizePreferences(prefs);
+      localStorage.setItem('preferences', JSON.stringify(nextPreferences));
+      storeAuthSession(token, normalizedTier, user);
+    },
+    [clearCachedData]
+  );
 
-    const newPrefs = prefs || defaultPreferences;
-    setPreferences(newPrefs);
-
-    localStorage.setItem('token', token);
-    if (normalizedTier) {
-      localStorage.setItem('tier', normalizedTier);
-    }
-    localStorage.setItem('user', JSON.stringify(user));
-    localStorage.setItem('preferences', JSON.stringify(newPrefs));
-
-    const themePref =
-      newPrefs?.theme && newPrefs.theme !== 'system' ? (newPrefs.theme as ThemeMode) : 'light';
-    setTheme(themePref);
-    localStorage.setItem('theme', themePref);
-  };
-
-  // Logout logic
-  const logout = async () => {
+  const logout = useCallback(async () => {
+    const token = getAccessToken();
+    // Local logout completes immediately even if the server is unavailable.
+    const pendingLogout = logoutRequest(token);
+    clearAuthSession();
+    localStorage.setItem('preferences', JSON.stringify(DEFAULT_PREFERENCES));
     try {
-      await api.post('/auth/logout');
-    } catch (err) {
-      console.warn('Logout failed', err);
+      await pendingLogout;
+    } catch {
+      /* Local state is already cleared. */
     }
+  }, []);
 
-    setToken(null);
-    setTier(null);
-    setUser(null);
-    setPreferences(defaultPreferences);
-    setTheme('light');
-
-    localStorage.removeItem('token');
-    localStorage.removeItem('tier');
-    localStorage.removeItem('user');
-    localStorage.setItem('preferences', JSON.stringify(defaultPreferences));
-    localStorage.setItem('theme', 'light');
-  };
-
-  const contextValue = useMemo<AuthContextType>(
+  const value = useMemo<AuthContextType>(
     () => ({
-      user,
-      token,
-      tier,
+      user: session.user,
+      token: session.token,
+      tier: session.tier,
       loading,
       preferences,
       setPreferences,
@@ -158,11 +150,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTheme,
       login,
       logout,
-      permissions,
-      refetchPermissions,
     }),
-    [user, token, tier, loading, preferences, theme, permissions, refetchPermissions]
+    [session, loading, preferences, setPreferences, theme, setTheme, login, logout]
   );
 
-  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
+  const identityKey = session.user
+    ? `${session.user.restaurant_id}:${session.user.employee_id}`
+    : 'anonymous';
+  return (
+    <AuthContext.Provider value={value}>
+      <React.Fragment key={identityKey}>{children}</React.Fragment>
+    </AuthContext.Provider>
+  );
 }

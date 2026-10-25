@@ -1,19 +1,40 @@
 // src/interfaces/auth.ts
 
-export type ThemeMode = "light" | "dark";
+export type ThemeMode = 'light' | 'dark';
 
 export interface Preferences {
-  theme: ThemeMode | "system";
+  theme: ThemeMode | 'system';
   auto_logout_minutes: number;
 }
 
 export interface UserInfo {
   user_id?: number;
   email?: string;
-  role_id?: number;
+  role_id?: number | null;
   name?: string;
   // Extend as needed per backend schemas
   [key: string]: unknown;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  restaurant_id: number;
+  subscription_tier: string;
+  name: string;
+  employee_id: number;
+  role_id?: number | null;
+  preferences: Partial<Preferences>;
+  expires_in: number;
+}
+
+export interface MeResponse {
+  user: UserInfo & {
+    user_id: number;
+    username: string;
+    restaurant_id: number;
+    subscription_tier: string;
+  };
+  permissions: string[];
 }
 
 export interface AuthContextType {
@@ -32,6 +53,4 @@ export interface AuthContextType {
     preferences?: Preferences;
   }) => Promise<void> | void;
   logout: () => Promise<void> | void;
-  permissions: string[];
-  refetchPermissions: () => Promise<unknown> | void;
 }

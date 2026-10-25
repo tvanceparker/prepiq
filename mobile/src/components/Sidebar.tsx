@@ -1,18 +1,16 @@
-import React, { useState, useContext, useEffect, useMemo } from 'react';
-import { View, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
-import { Text, useTheme, IconButton, Button, Switch } from 'react-native-paper';
-import { useAppTheme } from '../contexts/ThemeContext';
-import { sidebarDataByTier, SidebarSection } from '../navigation/sidebarData';
-import { AuthContext } from '../contexts/AuthContext';
 import { useNavigation, useNavigationState } from '@react-navigation/native';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Button, IconButton, Switch, Text, useTheme } from 'react-native-paper';
+import { AuthContext } from '../contexts/AuthContext';
+import { useAppTheme } from '../contexts/ThemeContext';
+import { screenNameFromPath as normalizePathToScreenName } from '../navigation/routePolicy';
+import { SidebarSection, sidebarDataByTier } from '../navigation/sidebarData';
+import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
 
 interface Props {
   tier?: string;
   onNavigate?: () => void;
-}
-
-function normalizePathToScreenName(path: string) {
-  return path.replace(/^\//, '').replace(/\//g, '_');
 }
 
 function getActiveRouteNames(state: any): string[] {
@@ -31,8 +29,7 @@ export default function Sidebar({ tier, onNavigate }: Props) {
   const nav = useNavigation<any>();
   const [openSectionLabel, setOpenSectionLabel] = useState<string | null>(null);
   const activeRouteNames = useNavigationState(state => getActiveRouteNames(state));
-  if (!tier) return null;
-  const normalizedTier = tier === 'basic' ? 'basic' : 'full';
+  const normalizedTier = normalizeSubscriptionTier(tier) || 'basic';
   const sections: SidebarSection[] = sidebarDataByTier[normalizedTier] || [];
 
   const activeSectionLabel = useMemo(() => {

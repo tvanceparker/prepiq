@@ -1,7 +1,6 @@
-import { useState, useContext } from 'react';
-import { AuthContext } from '../../../contexts/AuthContext';
+import { useContext, useState } from 'react';
 import { login as apiLogin } from '../../../api/auth';
-import { BASE_URL } from '../../../api/config';
+import { AuthContext } from '../../../contexts/AuthContext';
 
 export function useLogin() {
   const { login } = useContext(AuthContext);
@@ -14,8 +13,6 @@ export function useLogin() {
     try {
       const normUser = username.trim();
       const normPass = password; // do not trim or alter password to preserve exact characters
-      // Basic debug log (will show in Metro console) – remove for prod
-      console.log('[login] Attempt', { BASE_URL, username: normUser });
       const data = await apiLogin(normUser, normPass);
       await login({
         token: data.access_token,
@@ -28,13 +25,14 @@ export function useLogin() {
           role_id: data.role_id ?? undefined,
         },
         preferences: {
-          theme: ['light', 'dark', 'system'].includes(data.preferences?.theme) ? data.preferences.theme : 'light',
+          theme: ['light', 'dark', 'system'].includes(data.preferences?.theme)
+            ? data.preferences.theme
+            : 'light',
           auto_logout_minutes: Number(data.preferences?.auto_logout_minutes) || 30,
         },
       });
       return true;
     } catch (e: any) {
-      console.log('[login] Error', e);
       setError(e.message || 'Login failed');
       return false;
     } finally {

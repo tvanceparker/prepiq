@@ -7,7 +7,7 @@ export interface SidebarSection {
   children: SidebarChildItem[];
 }
 
-export const sidebarDataByTier: Record<string, SidebarSection[]> = {
+export const sidebarDataByTier: Record<SubscriptionTier, SidebarSection[]> = {
   basic: [
     {
       label: 'Dashboard',
@@ -120,6 +120,9 @@ export const sidebarDataByTier: Record<string, SidebarSection[]> = {
 
 export function flattenSidebarPaths(tier?: string) {
   if (!tier) return [] as string[];
-  const normalizedTier = tier === 'basic' ? 'basic' : 'full';
-  return (sidebarDataByTier[normalizedTier] || []).flatMap(s => s.children.map(c => c.path));
+  const normalizedTier = normalizeSubscriptionTier(tier);
+  return normalizedTier
+    ? sidebarDataByTier[normalizedTier].flatMap(s => s.children.map(c => c.path))
+    : [];
 }
+import { SubscriptionTier, normalizeSubscriptionTier } from '../utils/subscriptionTier';

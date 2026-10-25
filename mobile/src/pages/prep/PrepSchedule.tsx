@@ -1,26 +1,30 @@
 // src/pages/prep/PrepSchedule.tsx
-import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import {
-  Surface,
-  Text,
-  Card,
-  Button,
-  Chip,
   ActivityIndicator,
-  Portal,
+  Button,
+  Card,
+  Chip,
   Dialog,
-  TextInput,
+  Divider,
   FAB,
   IconButton,
-  Divider,
-  useTheme,
+  Portal,
   SegmentedButtons,
   Snackbar,
+  Surface,
+  Text,
+  TextInput,
+  useTheme,
 } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { usePrepSchedule, useBatchRecipesForSchedule, usePrepRecommendations } from './hooks/usePrepSchedule';
-import type { PrepScheduleItem, BatchRecipe } from '../../interfaces/prep';
+import type { BatchRecipe, PrepScheduleItem } from '../../interfaces/prep';
+import {
+  useBatchRecipesForSchedule,
+  usePrepRecommendations,
+  usePrepSchedule,
+} from './hooks/usePrepSchedule';
 export default function PrepSchedule(): React.JSX.Element {
   const { data: recommendations, error: recommendationError } = usePrepRecommendations();
   const theme = useTheme();
@@ -150,7 +154,7 @@ export default function PrepSchedule(): React.JSX.Element {
           status: 'completed',
           prep_time_minutes_actual: time,
           prep_batch_count: batchCount,
-        } as any);
+        });
         setShowUpdateDialog(false);
         setSnackbar({ visible: true, message: 'Prep schedule updated' });
       } catch (e) {
@@ -269,21 +273,52 @@ export default function PrepSchedule(): React.JSX.Element {
         <Card mode="outlined" style={{ margin: 16 }}>
           <Card.Content>
             <Text variant="titleMedium">Forecast prep plan</Text>
-            <Text variant="bodySmall">Stock and scheduled output are included. Child batches appear first.</Text>
-            {recommendationError && <Text>Reconcile batch stock and rerun the forecast to restore recommendations.</Text>}
-            {recommendations?.review_required && <Text>Review history, overdue prep, or excess output before scheduling.</Text>}
-            {recommendations?.warnings?.map(message => <Text key={message}>{message}</Text>)}
-            {recommendations?.incomplete_preps?.map(item => <Text key={item.prep_id}>Prep #{item.prep_id}: {item.message}</Text>)}
-            {!recommendations?.batches?.length && <Text>No current forecast prep plan. Run EOD to generate one.</Text>}
-            {recommendations?.batches?.filter(row => row.additional_quantity > 0).map(row => (
-              <View key={`${row.forecast_date}-${row.batch_recipe_id}`} style={{ marginTop: 12 }}>
-                <Text>{row.forecast_date}: Batch #{row.batch_recipe_id}, {Number(row.additional_quantity).toFixed(3)} {row.unit} additional ({Number(row.additional_batch_count).toFixed(3)} batches)</Text>
-                <Button disabled={recommendations.review_required || row.review_required || creating} onPress={() => {
-                  const recipe = batchRecipes.find(batch => batch.batch_recipe_id === row.batch_recipe_id);
-                  if (recipe) { openCreateDialog(recipe); setCreateQuantity(String(row.additional_quantity)); setSelectedDate(row.forecast_date); }
-                }}>Plan prep</Button>
-              </View>
+            <Text variant="bodySmall">
+              Stock and scheduled output are included. Child batches appear first.
+            </Text>
+            {recommendationError && (
+              <Text>Reconcile batch stock and rerun the forecast to restore recommendations.</Text>
+            )}
+            {recommendations?.review_required && (
+              <Text>Review history, overdue prep, or excess output before scheduling.</Text>
+            )}
+            {recommendations?.warnings?.map(message => (
+              <Text key={message}>{message}</Text>
             ))}
+            {recommendations?.incomplete_preps?.map(item => (
+              <Text key={item.prep_id}>
+                Prep #{item.prep_id}: {item.message}
+              </Text>
+            ))}
+            {!recommendations?.batches?.length && (
+              <Text>No current forecast prep plan. Run EOD to generate one.</Text>
+            )}
+            {recommendations?.batches
+              ?.filter(row => row.additional_quantity > 0)
+              .map(row => (
+                <View key={`${row.forecast_date}-${row.batch_recipe_id}`} style={{ marginTop: 12 }}>
+                  <Text>
+                    {row.forecast_date}: Batch #{row.batch_recipe_id},{' '}
+                    {Number(row.additional_quantity).toFixed(3)} {row.unit} additional (
+                    {Number(row.additional_batch_count).toFixed(3)} batches)
+                  </Text>
+                  <Button
+                    disabled={recommendations.review_required || row.review_required || creating}
+                    onPress={() => {
+                      const recipe = batchRecipes.find(
+                        batch => batch.batch_recipe_id === row.batch_recipe_id
+                      );
+                      if (recipe) {
+                        openCreateDialog(recipe);
+                        setCreateQuantity(String(row.additional_quantity));
+                        setSelectedDate(row.forecast_date);
+                      }
+                    }}
+                  >
+                    Plan prep
+                  </Button>
+                </View>
+              ))}
           </Card.Content>
         </Card>
 

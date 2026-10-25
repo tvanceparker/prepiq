@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import { WasteAnalyticsResponse, WasteInsight } from '../../../interfaces/analytics';
 import { getWasteAnalytics } from '../../../api/wasteAnalytics';
 

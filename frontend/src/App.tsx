@@ -7,12 +7,10 @@ import type { AuthContextType } from './interfaces/auth';
 import GlobalSnackbar from './components/GlobalSnackbar';
 
 export default function App(): JSX.Element {
-  const { tier, loading } = useContext(AuthContext) as AuthContextType;
+  const { user, tier, loading } = useContext(AuthContext) as AuthContextType;
   const location = useLocation();
 
-  const isAuthPage = ['/login', '/register', '/forgot-password'].some(path =>
-    location.pathname.startsWith(path)
-  );
+  const showShell = Boolean(user) && location.pathname !== '/login';
 
   if (loading) {
     return (
@@ -24,12 +22,12 @@ export default function App(): JSX.Element {
 
   return (
     <>
-      {isAuthPage ? (
-        <AppRoutes />
-      ) : (
-        <Layout tier={tier as any}>
+      {showShell ? (
+        <Layout tier={tier}>
           <AppRoutes />
         </Layout>
+      ) : (
+        <AppRoutes />
       )}
       <GlobalSnackbar />
     </>

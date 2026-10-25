@@ -19,7 +19,7 @@ export function useEmployees() {
 
     // Fetch roles
     const rolesQuery = useQuery({
-        queryKey: ['roles'],
+        queryKey: ['roles', 'list'],
         queryFn: getRoles,
         staleTime: 1000 * 60 * 5,
     });
@@ -28,7 +28,7 @@ export function useEmployees() {
     const addEmployeeMutation = useMutation({
         mutationFn: createEmployee,
         onSuccess: () => {
-            queryClient.invalidateQueries(['employees']);
+            queryClient.invalidateQueries({ queryKey: ['employees'] });
         },
     });
 
@@ -36,7 +36,7 @@ export function useEmployees() {
     const editEmployeeMutation = useMutation({
         mutationFn: ({ employeeId, data }) => updateEmployee(employeeId, data),
         onSuccess: () => {
-            queryClient.invalidateQueries(['employees']);
+            queryClient.invalidateQueries({ queryKey: ['employees'] });
         },
     });
 
@@ -44,7 +44,7 @@ export function useEmployees() {
     const removeEmployeeMutation = useMutation({
         mutationFn: disableEmployee,
         onSuccess: () => {
-            queryClient.invalidateQueries(['employees']);
+            queryClient.invalidateQueries({ queryKey: ['employees'] });
         },
     });
 

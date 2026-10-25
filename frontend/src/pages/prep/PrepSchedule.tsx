@@ -30,8 +30,8 @@ import {
   usePrepRecommendations,
   useCreatePrepSchedule,
   useUpdatePrepSchedule,
-  useBatchRecipes,
 } from './hooks/usePrepSchedule';
+import { useBatchRecipes } from './hooks/useBatchRecipes';
 
 export default function PrepSchedule() {
   const { data: recommendations, error: recommendationError } = usePrepRecommendations();
@@ -47,7 +47,6 @@ export default function PrepSchedule() {
     data: prepSchedules,
     loading: loadingPrepSchedules,
     error: errorPrepSchedules,
-    refetch: refetchPrepSchedules,
   } = usePrepSchedules();
 
   // Create and update hooks
@@ -61,7 +60,7 @@ export default function PrepSchedule() {
   const [selectedPrepSchedule, setSelectedPrepSchedule] = useState(null);
 
   const [createQuantity, setCreateQuantity] = useState('');
-  const [updateStatus, setUpdateStatus] = useState('in_progress');
+  const [updateStatus, setUpdateStatus] = useState<'in_progress' | 'completed'>('in_progress');
   const [updateTime, setUpdateTime] = useState('');
   const [updateBatchCount, setUpdateBatchCount] = useState('');
 
@@ -86,7 +85,7 @@ export default function PrepSchedule() {
 
   const handleCreatePrepSchedule = async () => {
     const qty = Number(createQuantity);
-    if (!createQuantity || isNaN(qty) || qty <= 0) {
+    if (!createQuantity || !Number.isFinite(qty) || qty <= 0) {
       setSnackbar({
         open: true,
         message: 'Please enter a valid quantity',
@@ -106,7 +105,6 @@ export default function PrepSchedule() {
         severity: 'success',
       });
       setCreateDialogOpen(false);
-      refetchPrepSchedules();
     } catch (e) {
       setSnackbar({
         open: true,
@@ -120,8 +118,8 @@ export default function PrepSchedule() {
   const handleOpenUpdateDialog = prep => {
     setSelectedPrepSchedule(prep);
     setUpdateStatus(prep.status === 'completed' ? 'completed' : 'in_progress');
-    setUpdateTime(prep.prep_time_minutes_actual || '');
-    setUpdateBatchCount(prep.prep_batch_count || '');
+    setUpdateTime(prep.actual_time != null ? String(prep.actual_time) : '');
+    setUpdateBatchCount(prep.prep_batch_count != null ? String(prep.prep_batch_count) : '');
     setUpdateDialogOpen(true);
   };
   const handleCloseUpdateDialog = () => setUpdateDialogOpen(false);
@@ -129,7 +127,7 @@ export default function PrepSchedule() {
   const handleUpdatePrepSchedule = async () => {
     if (updateStatus === 'completed') {
       const time = Number(updateTime);
-      if (!updateTime || isNaN(time) || time <= 0) {
+      if (!updateTime || !Number.isFinite(time) || time <= 0) {
         setSnackbar({
           open: true,
           message: 'Please enter a valid actual time',
@@ -138,7 +136,7 @@ export default function PrepSchedule() {
         return;
       }
       const batchCount = Number(updateBatchCount);
-      if (!updateBatchCount || isNaN(batchCount) || batchCount <= 0) {
+      if (!updateBatchCount || !Number.isFinite(batchCount) || batchCount <= 0) {
         setSnackbar({
           open: true,
           message: 'Please enter a valid batch count',
@@ -161,7 +159,6 @@ export default function PrepSchedule() {
         severity: 'success',
       });
       setUpdateDialogOpen(false);
-      refetchPrepSchedules();
     } catch (e) {
       setSnackbar({
         open: true,
@@ -295,7 +292,7 @@ export default function PrepSchedule() {
                     />
                   </TableCell>
                   <TableCell>{prep.estimated_time ?? '-'}</TableCell>
-                  <TableCell>{prep.prep_time_minutes_actual ?? '-'}</TableCell>
+                  <TableCell>{prep.actual_time ?? '-'}</TableCell>
                   <TableCell>{prep.prep_batch_count ?? '-'}</TableCell>
                   <TableCell align="right">
                     <Button

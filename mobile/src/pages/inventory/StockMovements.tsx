@@ -1,20 +1,19 @@
 // src/pages/inventory/StockMovements.tsx
-import React, { useState, useCallback, useContext } from 'react';
-import { View, StyleSheet, SectionList, RefreshControl, ScrollView } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useContext, useState } from 'react';
+import { RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import {
-  Surface,
-  Text,
-  Searchbar,
+  ActivityIndicator,
   Card,
   Chip,
-  ActivityIndicator,
+  Searchbar,
   SegmentedButtons,
+  Surface,
+  Text,
   useTheme,
-  Divider,
 } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useStockMovements } from '../../hooks/useStockMovements';
 import { AuthContext } from '../../contexts/AuthContext';
+import { useStockMovements } from '../../hooks/useStockMovements';
 import { StockMovement } from '../../interfaces/inventory';
 
 interface MovementSection {
@@ -60,6 +59,7 @@ export default function StockMovements(): React.JSX.Element {
     movements,
     loading: isLoading,
     totalsByType,
+    refetch,
   } = useStockMovements({
     startDate,
     endDate,
@@ -68,8 +68,12 @@ export default function StockMovements(): React.JSX.Element {
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 500);
-  }, []);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
 
   // Get movement types from data
   const movementTypes = React.useMemo(() => {

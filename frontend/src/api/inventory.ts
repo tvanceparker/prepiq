@@ -1,6 +1,9 @@
 // --- Purchase Orders ---
 import {
   StockMovement,
+  InventoryItem,
+  LotInfo,
+  UsageLog,
   PurchaseOrder,
   PurchaseOrderCreate,
   PurchaseOrderCreateResult,
@@ -163,27 +166,22 @@ export async function getStockMovements(
 
 // Fetch all inventory (summary)
 export const fetchAllInventory = async () => {
-  return await get('/inventory/view');
-};
-
-// Fetch inventory details by ID
-export const fetchInventoryDetails = async (inventoryId: number) => {
-  return await get(`/inventory/details/${inventoryId}`);
+  return await get<InventoryItem[]>('/inventory/view');
 };
 
 // Get lot info (supplier, packaging, etc.)
 export const fetchLotInfo = async (lotId: number) => {
-  return await get(`/inventory/lot-info/${lotId}`);
+  return await get<LotInfo>(`/inventory/lot-info/${lotId}`);
 };
 
 // Get usage logs (used)
 export const fetchUsedUsageLogs = async (lotId: number) => {
-  return await get(`/inventory/used-usage-logs/${lotId}`);
+  return await get<UsageLog[]>(`/inventory/used-usage-logs/${lotId}`);
 };
 
 // Get usage logs (wasted)
 export const fetchWastedUsageLogs = async (lotId: number) => {
-  return await get(`/inventory/wasted-usage-logs/${lotId}`);
+  return await get<UsageLog[]>(`/inventory/wasted-usage-logs/${lotId}`);
 };
 
 // Fetch all suppliers
@@ -239,8 +237,4 @@ export const setInventoryCurrentStock = async (
   reconciliationData: InventorySetCurrentStockRequest
 ): Promise<InventoryAdjustmentResult> => {
   return await post('/inventory/set-current-stock', reconciliationData);
-};
-
-export const getInventoryAdjustments = async (): Promise<any[]> => {
-  return await get('/inventory/adjustments');
 };

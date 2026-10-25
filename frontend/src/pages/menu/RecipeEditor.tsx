@@ -25,7 +25,6 @@ import useRecipeForm from './hooks/useRecipeForm';
 export default function RecipeEditor() {
   const {
     recipes,
-    allRecipes,
     formData,
     setFormData,
     selectedRecipe,

@@ -1,4 +1,4 @@
-import React, { useState, useContext, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import MuiButton, { ButtonProps as MuiButtonProps } from '@mui/material/Button';
 import type { SxProps, Theme } from '@mui/material/styles';
 import EditIcon from '@mui/icons-material/Edit';
@@ -7,8 +7,6 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import CheckIcon from '@mui/icons-material/Check';
 import CancelIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
-import { AuthContext } from '../contexts/AuthContext';
-import type { AuthContextType } from '../interfaces/auth';
 
 type StylableIconElement = React.ReactElement<{ sx?: SxProps<Theme> }>;
 type VariantWithIcon = 'edit' | 'delete' | 'file' | 'confirm' | 'cancel' | 'create';
@@ -55,8 +53,6 @@ export interface ButtonProps
   toggleLabels?: [string, string];
   toggleVariants?: [CustomVariant, CustomVariant];
   onToggle?: (state: boolean) => void;
-  requiredPermission?: string | null;
-  hideIfNoPermission?: boolean;
   showIcon?: boolean;
   iconOnly?: boolean;
   startIcon?: React.ReactNode;
@@ -78,12 +74,10 @@ export default function Button({
   disabled = false,
   type = 'button',
   toggle = false,
-  toggleState = false,
+  toggleState,
   toggleLabels = DEFAULT_TOGGLE_LABELS,
   toggleVariants = DEFAULT_TOGGLE_VARIANTS,
   onToggle,
-  requiredPermission = null,
-  hideIfNoPermission = false,
   showIcon = true,
   startIcon,
   iconOnly = false,
@@ -92,13 +86,7 @@ export default function Button({
   size,
   ...props
 }: ButtonProps): JSX.Element | null {
-  const auth = useContext(AuthContext) as AuthContextType | null;
-  const permissions = auth?.permissions ?? [];
-  const [internalToggle, setInternalToggle] = useState<boolean>(toggleState);
-
-  const hasPermission =
-    !!auth?.token || !requiredPermission || permissions.includes(requiredPermission);
-  const shouldHide = hideIfNoPermission && !hasPermission;
+  const [internalToggle, setInternalToggle] = useState(false);
 
   const effectiveToggleState = toggle
     ? typeof toggleState === 'boolean'
@@ -117,23 +105,21 @@ export default function Button({
 
   const handleClick = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
-      if (disabled || !hasPermission) return;
+      if (disabled) return;
 
       if (toggle) {
         if (typeof toggleState === 'boolean') {
           onToggle?.(!toggleState);
         } else {
-          setInternalToggle(prev => {
-            const next = !prev;
-            onToggle?.(next);
-            return next;
-          });
+          const next = !internalToggle;
+          setInternalToggle(next);
+          onToggle?.(next);
         }
       }
 
       onClick?.(event);
     },
-    [disabled, hasPermission, onClick, onToggle, toggle, toggleState]
+    [disabled, internalToggle, onClick, onToggle, toggle, toggleState]
   );
 
   const computedColor = useMemo(() => {
@@ -186,16 +172,12 @@ export default function Button({
       ? toggleLabels[effectiveToggleState ? 0 : 1]
       : children;
 
-  if (shouldHide) {
-    return null;
-  }
-
   return (
     <MuiButton
       variant={resolvedMuiVariant}
       type={type}
       onClick={handleClick}
-      disabled={disabled || !hasPermission}
+      disabled={disabled}
       color={color}
       startIcon={iconOnly ? null : iconElement}
       size={normalizedSize}

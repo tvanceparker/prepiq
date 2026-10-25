@@ -1,10 +1,10 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getMenuItems,
   createMenuItem,
-  updateMenuItem,
   deleteMenuItem,
+  getMenuItems,
+  updateMenuItem,
   uploadMenuCSV,
 } from '../../../api/dashboard';
 
@@ -36,26 +36,14 @@ export function useMenuItems() {
         newItem,
       ]);
     },
-    onMutate: variables => {
-      console.debug('[menu:create] payload', variables);
-    },
-    onError: (err, _vars) => {
-      console.debug('[menu:create] error', err?.message || err);
-    },
   });
 
   const updateMutation = useMutation<MobileMenuItem, Error, { id: number; data: any }>({
-    mutationFn: ({ id, data }) => {
-      console.debug('[menu:update] sending', { id, data });
-      return updateMenuItem(id, data);
-    },
+    mutationFn: ({ id, data }) => updateMenuItem(id, data),
     onSuccess: updated => {
       queryClient.setQueryData<MobileMenuItem[] | undefined>(['menuItems'], old =>
         (old || []).map(i => (i.menu_item_id === updated.menu_item_id ? updated : i))
       );
-    },
-    onError: (err, vars) => {
-      console.debug('[menu:update] error', { err: err?.message || err, vars });
     },
   });
 
@@ -83,7 +71,7 @@ export function useMenuItems() {
     const payload: any = {};
     if (itemData.name != null && String(itemData.name).trim() !== '')
       payload.name = String(itemData.name).trim();
-    payload.category = itemData.category === '' ? null : itemData.category ?? null;
+    payload.category = itemData.category === '' ? null : (itemData.category ?? null);
     if (itemData.price != null) {
       const p = Number(itemData.price);
       if (!Number.isNaN(p)) payload.price = p;

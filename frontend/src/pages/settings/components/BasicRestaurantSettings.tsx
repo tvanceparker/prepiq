@@ -7,7 +7,6 @@ import type { RestaurantSettings } from '../../../interfaces/settings';
 
 import {
   Paper,
-  Stack,
   Typography,
   Grid,
   Box,
@@ -151,7 +150,6 @@ export default function BasicRestaurantSettings() {
           <Button
             variant="edit"
             onClick={() => settings && openEditModal(applyDefaults(settings))}
-            requiredPermission="restaurant_settings"
             showIcon={false}
           >
             Edit Settings

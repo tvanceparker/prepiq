@@ -18,6 +18,33 @@ export interface PrepScheduleState {
   updateStatus: string;
 }
 
+export interface PrepScheduleCreateRequest {
+  batch_recipe_id: number;
+  prep_date: string;
+  quantity_needed: number;
+  prep_batch_count?: number;
+  assigned_employee_id?: number;
+}
+
+export interface PrepScheduleUpdateRequest {
+  status?: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+  prep_time_minutes_actual?: number | null;
+  prep_batch_count?: number | null;
+}
+
+export interface PrepScheduleRecord {
+  prep_id: number;
+  batch_recipe_id: number;
+  batch_recipe_name: string | null;
+  prep_date: string;
+  quantity_needed: number;
+  quantity_prepped: number;
+  prep_batch_count: number | null;
+  estimated_time: number | null;
+  actual_time: number | null;
+  status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+}
+
 export interface BatchRecipeSnackbarState {
   open: boolean;
   message: string;

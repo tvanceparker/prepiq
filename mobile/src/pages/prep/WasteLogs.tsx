@@ -1,25 +1,24 @@
 // src/pages/prep/WasteLogs.tsx
-import React, { useState, useCallback, useContext, useRef } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useContext, useRef, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Chip,
+  Dialog,
+  FAB,
+  Portal,
+  SegmentedButtons,
   Surface,
   Text,
-  Card,
-  Button,
-  Chip,
-  ActivityIndicator,
-  Portal,
-  Dialog,
   TextInput,
-  FAB,
   useTheme,
-  SegmentedButtons,
-  Menu,
 } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useWasteLogs, usePrepIngredients } from '../../hooks/usePrep';
 import { AuthContext } from '../../contexts/AuthContext';
 import { WasteLog } from '../../interfaces/prep';
+import { usePrepIngredients, useWasteLogs } from './hooks/useWasteLogs';
 
 type WasteReason = 'expired' | 'damaged' | 'spoiled' | 'over_production' | 'other';
 
@@ -126,7 +125,9 @@ export default function WasteLogs(): React.ReactElement {
   const handleCreate = async () => {
     if (!formData.ingredient_name.trim() || !formData.quantity) return;
     await createWasteLog({
-      request_key: wasteRequestKey.current || (wasteRequestKey.current = `waste-${Date.now()}-${Math.random().toString(36).slice(2)}`),
+      request_key:
+        wasteRequestKey.current ||
+        (wasteRequestKey.current = `waste-${Date.now()}-${Math.random().toString(36).slice(2)}`),
       ingredient_id: formData.ingredient_id || undefined,
       quantity_wasted: parseFloat(formData.quantity),
       unit: formData.unit || 'units',

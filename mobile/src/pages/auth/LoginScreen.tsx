@@ -1,19 +1,13 @@
-import React, { useState, useContext, useEffect } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { TextInput, Button, Card, Text, ActivityIndicator, useTheme } from 'react-native-paper';
-import { AuthContext } from '../../contexts/AuthContext';
+import { ActivityIndicator, Button, Card, Text, TextInput, useTheme } from 'react-native-paper';
 import { useLogin } from './hooks/useLogin';
 
-export default function LoginScreen({ navigation }: any) {
+export default function LoginScreen() {
   const theme = useTheme();
-  const { token } = useContext(AuthContext);
   const { handleLogin, loading, error, setError } = useLogin();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-
-  useEffect(() => {
-    if (token) navigation.replace('dashboard_daily-overview');
-  }, [token]);
 
   const onSubmit = () => handleLogin(username, password);
 

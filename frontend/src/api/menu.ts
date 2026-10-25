@@ -1,5 +1,5 @@
 // src/api/menu.ts
-import { get, post, put, patch, del } from './index';
+import { get, post, patch, del } from './index';
 import type {
   MenuBatchRecipeOption,
   MenuIngredientOption,
@@ -17,7 +17,7 @@ export const getCategories = () => get<string[]>('/menu/categories');
 export const createMenuItem = (data: MenuItemPayload) => post<MenuItem>('/menu/create', data);
 export const updateMenuItem = (menuItemId: number, data: Partial<MenuItemPayload>) =>
   patch<MenuItem>(`/menu/menu_items/${menuItemId}`, data);
-export const deleteMenuItem = (menuItemId: number) => del(`/menu/delete/${menuItemId}`);
+export const deleteMenuItem = (menuItemId: number) => del(`/dashboard/delete/${menuItemId}`);
 
 // Batch Recipes
 export const getAllBatchRecipes = () =>
@@ -39,7 +39,4 @@ export const getRecipeUsage = (recipeId: number) =>
 export const createRecipeWithIngredients = (data: RecipePayload) => post('/menu/recipes', data);
 export const updateRecipeWithIngredients = (recipeId: number, data: RecipePayload) =>
   patch(`/menu/recipes/${recipeId}`, data);
-export const updateRecipe = (recipeId: number, data: RecipePayload) =>
-  put(`/menu/recipes/${recipeId}`, data);
-
 export const deleteRecipe = (recipeId: number) => del(`/menu/recipes/${recipeId}`);

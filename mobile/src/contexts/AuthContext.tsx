@@ -1,13 +1,10 @@
-import React, { createContext, useState, useEffect, useMemo, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BASE_URL } from '../api/config';
-import { registerUnauthorizedHandler, clearStoredAuthSession } from '../api/authSession';
+import { useQueryClient } from '@tanstack/react-query';
+import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { logout as logoutRequest } from '../api/auth';
+import { clearStoredAuthSession, registerUnauthorizedHandler } from '../api/authSession';
 import { AuthContextType, Preferences, ThemeMode, UserInfo } from '../interfaces/auth';
-
-const normalizeTier = (tier: string | null): string | null => {
-  if (!tier) return null;
-  return tier.toLowerCase() === 'basic' ? 'basic' : 'full';
-};
+import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
 
 export const AuthContext = createContext<AuthContextType>({
   user: null,
@@ -20,20 +17,27 @@ export const AuthContext = createContext<AuthContextType>({
   setTheme: () => {},
   login: async () => {},
   logout: async () => {},
-  permissions: [],
-  refetchPermissions: async () => {},
 });
 
 const defaultPreferences: Preferences = { theme: 'light', auto_logout_minutes: 30 };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<UserInfo | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [tier, setTier] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
   const [theme, setTheme] = useState<ThemeMode>('light');
-  const [permissions, setPermissions] = useState<string[]>([]);
+
+  const clearAuthState = useCallback(async () => {
+    setToken(null);
+    setTier(null);
+    setUser(null);
+    // Stop old requests before clearing their results; tenant query keys are shared.
+    await Promise.all([queryClient.cancelQueries(), clearStoredAuthSession()]);
+    queryClient.clear();
+  }, [queryClient]);
 
   useEffect(() => {
     (async () => {
@@ -45,24 +49,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem('preferences'),
           AsyncStorage.getItem('theme'),
         ]);
-        if (storedToken) setToken(storedToken);
-        if (storedUser) setUser(JSON.parse(storedUser));
-        if (storedTier) setTier(normalizeTier(storedTier));
+        if (storedToken) {
+          const parsedUser = storedUser ? JSON.parse(storedUser) : null;
+          const parsedTier = normalizeSubscriptionTier(storedTier);
+          if (
+            !parsedUser ||
+            typeof parsedUser !== 'object' ||
+            Array.isArray(parsedUser) ||
+            !parsedTier
+          ) {
+            throw new Error('Stored sign-in is incomplete');
+          }
+          setToken(storedToken);
+          setUser(parsedUser);
+          setTier(parsedTier);
+        }
         if (storedPrefs) setPreferences(JSON.parse(storedPrefs));
-        if (storedTheme) setTheme(storedTheme as ThemeMode);
+        if (storedTheme === 'light' || storedTheme === 'dark') setTheme(storedTheme);
+      } catch {
+        await clearAuthState();
       } finally {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [clearAuthState]);
 
-  const clearAuthState = useCallback(async () => {
-    setToken(null);
-    setTier(null);
-    setUser(null);
-    setPermissions([]);
-    await clearStoredAuthSession();
-  }, []);
+  useEffect(() => {
+    if (!loading) void AsyncStorage.setItem('theme', theme);
+  }, [theme, loading]);
+
+  useEffect(() => {
+    if (!loading) void AsyncStorage.setItem('preferences', JSON.stringify(preferences));
+  }, [preferences, loading]);
 
   useEffect(() => {
     const unregister = registerUnauthorizedHandler(async () => {
@@ -71,8 +89,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return unregister;
   }, [clearAuthState]);
-
-  const refetchPermissions = async () => [];
 
   const login = async ({
     token,
@@ -85,16 +101,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user: UserInfo;
     preferences?: Preferences;
   }) => {
-    setToken(token);
-    const normalizedTier = normalizeTier(tier);
-    setTier(normalizedTier);
-    setUser(user);
+    const normalizedTier = normalizeSubscriptionTier(tier);
+    if (!normalizedTier) throw new Error('Unsupported subscription tier');
+    await clearAuthState();
     const newPrefs = prefs || defaultPreferences;
-    setPreferences(newPrefs);
-    setTheme((newPrefs.theme !== 'system' ? newPrefs.theme : 'light') as ThemeMode);
+    const nextTheme = newPrefs.theme !== 'system' ? newPrefs.theme : 'light';
     await Promise.all([
       AsyncStorage.setItem('token', token),
-      AsyncStorage.setItem('tier', normalizedTier || 'basic'),
+      AsyncStorage.setItem('tier', normalizedTier),
       AsyncStorage.setItem('user', JSON.stringify(user)),
       AsyncStorage.setItem('preferences', JSON.stringify(newPrefs)),
       AsyncStorage.setItem(
@@ -102,32 +116,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (newPrefs.theme !== 'system' ? newPrefs.theme : 'light') as string
       ),
     ]);
-    setPermissions([]);
+    setToken(token);
+    setTier(normalizedTier);
+    setUser(user);
+    setPreferences(newPrefs);
+    setTheme(nextTheme);
   };
 
   const logout = async () => {
-    try {
-      const token = await AsyncStorage.getItem('token');
-      if (token) {
-        await fetch(`${BASE_URL}/auth/logout`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }).catch(e => console.warn('Logout API failed:', e));
-      }
-    } catch (e) {
-      console.warn('Logout failed:', e);
-    }
-
-    await clearAuthState();
+    const previousToken = token;
+    // Register the remote logout barrier before local clearing can expose login.
+    const remoteLogout = previousToken ? logoutRequest(previousToken) : Promise.resolve();
     setPreferences(defaultPreferences);
     setTheme('light');
-    await Promise.all([
-      AsyncStorage.setItem('preferences', JSON.stringify(defaultPreferences)),
-      AsyncStorage.setItem('theme', 'light'),
-    ]);
+    await clearAuthState();
+    await remoteLogout;
   };
 
   const contextValue = useMemo<AuthContextType>(
@@ -142,10 +145,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTheme,
       login,
       logout,
-      permissions,
-      refetchPermissions,
     }),
-    [user, token, tier, loading, preferences, theme, permissions]
+    [user, token, tier, loading, preferences, theme, clearAuthState]
   );
 
   return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;

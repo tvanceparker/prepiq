@@ -85,7 +85,7 @@ export default function SalesUploadModal({
     onReset?.();
   }, [onReset]);
 
-  const uploadFile = async (file, overwrite = false) => {
+  const uploadFile = useCallback(async (file, overwrite = false) => {
     try {
       await onUpload(file, overwrite);
       setPendingFile(null);
@@ -98,7 +98,7 @@ export default function SalesUploadModal({
         console.error(err);
       }
     }
-  };
+  }, [onUpload]);
 
   const handleDrop = useCallback(
     async e => {
@@ -113,7 +113,7 @@ export default function SalesUploadModal({
         await uploadFile(file, false);
       }
     },
-    [conflict, onUpload, uploading]
+    [conflict, uploadFile, uploading]
   );
 
   const handleChange = async e => {

@@ -1,11 +1,8 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useStockMovements } from './hooks/useStockMovements';
 import { MaterialReactTable, type MRT_ColumnDef } from 'material-react-table';
-import {
-  getStockMovements,
-  getInventoryDiscrepancyHistory,
-  adjustInventory,
-} from '../../api/inventory';
-import { fetchIngredientNames, IngredientName } from '../../api/ingredients';
+import type { IngredientName } from '../../interfaces/inventory';
 import { InventoryDiscrepancyHistoryItem, StockMovement } from '../../interfaces/inventory';
 import {
   Box,
@@ -22,12 +19,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Alert,
-  Snackbar,
   ToggleButton,
   ToggleButtonGroup,
 } from '@mui/material';
@@ -42,91 +34,26 @@ const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().sli
 
 export default function StockMovementsPage() {
   const theme = useTheme();
+  const navigate = useNavigate();
   const [startDate, setStartDate] = useState(weekAgo);
   const [endDate, setEndDate] = useState(today);
 
   const [ingredient, setIngredient] = useState<IngredientName | null>(null);
-  const [ingredientOptions, setIngredientOptions] = useState<IngredientName[]>([]);
-  const [movements, setMovements] = useState<StockMovement[]>([]);
-  const [historyItems, setHistoryItems] = useState<InventoryDiscrepancyHistoryItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [historyError, setHistoryError] = useState<string | null>(null);
+  const {
+    ingredientOptions, movements, historyItems, loading, historyLoading,
+    error, historyError, refreshData,
+  } = useStockMovements(startDate, endDate, ingredient?.ingredient_id);
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
   const [historyStatusFilter, setHistoryStatusFilter] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'movements' | 'discrepancies'>('movements');
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState<IngredientName | null>(null);
-  const [quantity, setQuantity] = useState('');
-  const [adjustmentType, setAdjustmentType] = useState('manual_addition');
-  const [notes, setNotes] = useState('');
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: 'success' | 'error';
-  }>({ open: false, message: '', severity: 'success' });
-
-  const fetchMovements = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    getStockMovements(startDate, endDate, ingredient?.ingredient_id)
-      .then(setMovements)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [startDate, endDate, ingredient]);
-
-  const fetchHistory = useCallback(() => {
-    setHistoryLoading(true);
-    setHistoryError(null);
-    getInventoryDiscrepancyHistory(startDate, endDate, ingredient?.ingredient_id)
-      .then(setHistoryItems)
-      .catch(e => setHistoryError(e.message))
-      .finally(() => setHistoryLoading(false));
-  }, [startDate, endDate, ingredient]);
-
-  const refreshData = useCallback(() => {
-    fetchMovements();
-    fetchHistory();
-  }, [fetchHistory, fetchMovements]);
-
-  useEffect(() => {
-    fetchIngredientNames().then(setIngredientOptions);
-  }, []);
-
-  useEffect(() => {
-    refreshData();
-  }, [refreshData]);
-
-  const handleAdjustment = async () => {
-    if (!selectedIngredient || !quantity) {
-      setSnackbar({
-        open: true,
-        message: 'Please select an ingredient and enter quantity',
-        severity: 'error',
-      });
-      return;
-    }
-
-    try {
-      await adjustInventory({
-        inventory_id: selectedIngredient.ingredient_id,
-        lot_id: 1,
-        adjustment_quantity: parseFloat(quantity),
-        usage_type: adjustmentType,
-        notes,
-      });
-
-      setSnackbar({ open: true, message: 'Inventory adjusted successfully', severity: 'success' });
-      setDialogOpen(false);
-      setSelectedIngredient(null);
-      setQuantity('');
-      setNotes('');
-      refreshData();
-    } catch (err) {
-      setSnackbar({ open: true, message: 'Failed to adjust inventory', severity: 'error' });
-    }
+  const handleAdjustment = () => {
+    if (!selectedIngredient) return;
+    navigate('/inventory/table', {
+      state: { focusStock: { ingredientId: selectedIngredient.ingredient_id } },
+    });
   };
 
   const filteredMovements = useMemo(() => {
@@ -752,16 +679,15 @@ export default function StockMovementsPage() {
               Adjust Inventory
             </Typography>
             <Typography variant="body2" sx={{ opacity: 0.9 }}>
-              Record a stock increase, decrease, waste event, or spoilage note directly into the
-              movement ledger.
+              Select the ingredient to count in the inventory workspace.
             </Typography>
           </Box>
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
             <Alert severity="info" sx={{ mt: 1 }}>
-              Added and removed stock will appear in the ledger with clear direction labels so the
-              adjustment history stays readable.
+              Enter the counted quantity against its current inventory and lots. The resulting
+              movement will appear in this ledger.
             </Alert>
             <Autocomplete
               options={ingredientOptions}
@@ -772,58 +698,16 @@ export default function StockMovementsPage() {
               isOptionEqualToValue={(left, right) => left.ingredient_id === right.ingredient_id}
             />
 
-            <TextField
-              label="Quantity"
-              type="number"
-              value={quantity}
-              onChange={e => setQuantity(e.target.value)}
-              fullWidth
-            />
-
-            <FormControl fullWidth>
-              <InputLabel>Adjustment Type</InputLabel>
-              <Select
-                value={adjustmentType}
-                label="Adjustment Type"
-                onChange={e => setAdjustmentType(e.target.value)}
-              >
-                <MenuItem value="manual_addition">Add to Inventory</MenuItem>
-                <MenuItem value="manual_adjustment">Subtract from Inventory</MenuItem>
-                <MenuItem value="waste">Mark as Waste</MenuItem>
-                <MenuItem value="spoilage">Mark as Spoilage</MenuItem>
-              </Select>
-            </FormControl>
-
-            <TextField
-              label="Notes (optional)"
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              multiline
-              rows={2}
-              fullWidth
-            />
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleAdjustment}>
-            Submit
+          <Button variant="contained" onClick={handleAdjustment} disabled={!selectedIngredient}>
+            Open Inventory Count
           </Button>
         </DialogActions>
       </Dialog>
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-      >
-        <Alert
-          severity={snackbar.severity}
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
     </Box>
   );
 }

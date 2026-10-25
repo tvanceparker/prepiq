@@ -1,6 +1,5 @@
-import { get, post, patch } from './index';
-import { BASE_URL } from './config';
 import type { ForecastState } from '../interfaces/forecast';
+import client, { get, patch, post } from './index';
 
 export const getUpcomingForecastTable = (startDate: string, endDate: string) =>
   get(`sales_forecast/upcoming_forecast/table?start_date=${startDate}&end_date=${endDate}`);
@@ -96,26 +95,18 @@ export const downloadSalesExplorerExcel = async (
   menuItemIds.forEach(id => params.append('menu_item_ids', id.toString()));
   salesChannels.forEach(channel => params.append('sales_channels', channel));
 
-  const res = await fetch(
-    `${BASE_URL}/sales_forecast/sales_explorer/download_excel?${params.toString()}`,
-    {
-      method: 'GET',
-    }
+  const res = await client.get(
+    `/sales_forecast/sales_explorer/download_excel?${params.toString()}`,
+    { responseType: 'blob' }
   );
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Failed to download Excel: ${res.status} ${err}`);
-  }
-
-  const contentDisposition = res.headers.get('Content-Disposition');
+  const contentDisposition = res.headers['content-disposition'];
   let filename = 'sales_data.xlsx';
   if (contentDisposition?.includes('filename=')) {
     const match = contentDisposition.match(/filename="?([^"]+)"?/);
     if (match?.[1]) filename = match[1];
   }
 
-  const blob = await res.blob();
+  const blob = res.data;
   return { blob, filename };
 };
 

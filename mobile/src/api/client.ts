@@ -1,7 +1,7 @@
-import axios from 'axios';
-import { BASE_URL } from './config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { handleUnauthorizedSession } from './authSession';
+import axios, { InternalAxiosRequestConfig } from 'axios';
+import { getAuthSessionVersion, handleUnauthorizedSession } from './authSession';
+import { BASE_URL } from './config';
 
 const client = axios.create({
   baseURL: BASE_URL,
@@ -9,10 +9,13 @@ const client = axios.create({
   withCredentials: true,
 });
 
-let isRefreshing = false;
-let refreshPromise: Promise<string | null> | null = null;
+type SessionRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+  _sessionVersion?: number;
+};
+let refresh: { version: number; promise: Promise<string | null> } | null = null;
 
-async function refreshAccessToken(): Promise<string | null> {
+async function refreshAccessToken(version: number): Promise<string | null> {
   try {
     const response = await axios.post(
       `${BASE_URL}/auth/refresh`,
@@ -24,41 +27,51 @@ async function refreshAccessToken(): Promise<string | null> {
     );
 
     const nextToken = response.data?.access_token as string | undefined;
-    if (!nextToken) {
+    if (!nextToken || version !== getAuthSessionVersion()) {
       return null;
     }
 
     await AsyncStorage.setItem('token', nextToken);
-    return nextToken;
+    return version === getAuthSessionVersion() ? nextToken : null;
   } catch {
     return null;
   }
 }
 
 client.interceptors.request.use(async cfg => {
+  const request = cfg as SessionRequestConfig;
+  request._sessionVersion ??= getAuthSessionVersion();
   try {
     const token = await AsyncStorage.getItem('token');
     if (token) {
-      cfg.headers = cfg.headers || {};
       cfg.headers.Authorization = `Bearer ${token}`;
     }
   } catch (e) {
     // noop
   }
+  if (request._sessionVersion !== getAuthSessionVersion()) {
+    throw new axios.CanceledError('The signed-in account changed');
+  }
   return cfg;
 });
 
 client.interceptors.response.use(
-  response => response,
+  response => {
+    const version = (response.config as SessionRequestConfig)._sessionVersion;
+    if (version !== getAuthSessionVersion()) {
+      throw new axios.CanceledError('The signed-in account changed');
+    }
+    return response;
+  },
   async error => {
-    const originalRequest = error.config as
-      | (typeof error.config & { _retry?: boolean })
-      | undefined;
+    const originalRequest = error.config as SessionRequestConfig | undefined;
     const requestUrl = originalRequest?.url ?? '';
 
-    if (!originalRequest || error.response?.status !== 401 || originalRequest._retry) {
+    if (!originalRequest || error.response?.status !== 401) {
       return Promise.reject(error);
     }
+    const version = originalRequest._sessionVersion;
+    if (version !== getAuthSessionVersion()) return Promise.reject(error);
 
     if (
       requestUrl.includes('/auth/login') ||
@@ -67,20 +80,25 @@ client.interceptors.response.use(
     ) {
       return Promise.reject(error);
     }
+    if (originalRequest._retry) {
+      await handleUnauthorizedSession(version);
+      return Promise.reject(error);
+    }
 
     originalRequest._retry = true;
 
-    if (!isRefreshing) {
-      isRefreshing = true;
-      refreshPromise = refreshAccessToken().finally(() => {
-        isRefreshing = false;
+    if (!refresh || refresh.version !== version) {
+      const currentRefresh = { version, promise: refreshAccessToken(version) };
+      refresh = currentRefresh;
+      void currentRefresh.promise.finally(() => {
+        if (refresh === currentRefresh) refresh = null;
       });
     }
 
-    const refreshedToken = await refreshPromise;
+    const refreshedToken = await refresh.promise;
 
     if (!refreshedToken) {
-      await handleUnauthorizedSession();
+      await handleUnauthorizedSession(version);
       return Promise.reject(error);
     }
 

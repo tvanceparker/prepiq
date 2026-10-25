@@ -3,6 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 type UnauthorizedHandler = () => Promise<void> | void;
 
 let unauthorizedHandler: UnauthorizedHandler | null = null;
+let sessionVersion = 0;
+
+export function getAuthSessionVersion() {
+  return sessionVersion;
+}
 
 export function registerUnauthorizedHandler(handler: UnauthorizedHandler) {
   unauthorizedHandler = handler;
@@ -15,6 +20,7 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler) {
 }
 
 export async function clearStoredAuthSession() {
+  sessionVersion += 1;
   await Promise.all([
     AsyncStorage.removeItem('token'),
     AsyncStorage.removeItem('tier'),
@@ -22,10 +28,12 @@ export async function clearStoredAuthSession() {
   ]);
 }
 
-export async function handleUnauthorizedSession() {
+export async function handleUnauthorizedSession(expectedVersion = sessionVersion) {
+  if (expectedVersion !== sessionVersion) return;
+  const clearedVersion = sessionVersion + 1;
   await clearStoredAuthSession();
 
-  if (unauthorizedHandler) {
+  if (sessionVersion === clearedVersion && unauthorizedHandler) {
     await unauthorizedHandler();
   }
 }

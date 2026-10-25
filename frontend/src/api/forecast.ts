@@ -3,8 +3,7 @@
  * All endpoints under /api/v1/sales_forecast/
  */
 
-import { authFetch } from '../utils/authFetch';
-import { BASE_URL } from './config';
+import { downloadFile } from './download';
 import { get, post, patch } from './index';
 import {
   SalesBreakdownItem,
@@ -197,31 +196,7 @@ export const downloadSalesExplorerExcel = async (
   menuItemIds.forEach(id => params.append('menu_item_ids', id.toString()));
   salesChannels.forEach(channel => params.append('sales_channels', channel));
 
-  const res = await authFetch(
-    `${BASE_URL}/sales_forecast/sales_explorer/download_excel?${params.toString()}`,
-    {
-      method: 'GET',
-    }
-  );
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Failed to download Excel: ${res.status} ${err}`);
-  }
-
-  const contentDisposition = res.headers.get('Content-Disposition');
-  let filename = 'sales_data.xlsx';
-
-  if (contentDisposition?.includes('filename=')) {
-    const match = contentDisposition.match(/filename="?([^"]+)"?/);
-    if (match?.[1]) {
-      filename = match[1];
-    }
-  }
-
-  const blob = await res.blob();
-
-  return { blob, filename };
+  return downloadFile(`/sales_forecast/sales_explorer/download_excel?${params.toString()}`, 'sales_data.xlsx');
 };
 
 // ============================================================================

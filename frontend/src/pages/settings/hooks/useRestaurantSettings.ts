@@ -14,11 +14,11 @@ export function useRestaurantSettings() {
 
   const mutation = useMutation({
     mutationFn: updateRestaurantSettings,
-    onSuccess: (newSettings: any) => {
+    onSuccess: newSettings => {
       queryClient.setQueryData(["restaurantSettings"], newSettings);
       showSnackbar("Settings saved successfully!", "success");
     },
-    onError: (err: any) => {
+    onError: err => {
       showSnackbar(`Failed to save settings: ${err.message || "Unknown error"}`, "error");
     },
   });
@@ -27,7 +27,7 @@ export function useRestaurantSettings() {
     settings,
     loading,
     error: isError ? error : null,
-    saving: mutation.status === "pending",
+    saving: mutation.isPending,
     saveSettings: mutation.mutateAsync,
   };
 }

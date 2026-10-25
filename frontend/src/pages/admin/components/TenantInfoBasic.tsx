@@ -95,7 +95,6 @@ export default function TenantInfoBasic() {
               onClick={handleEditClick}
               variant="contained"
               size="large"
-              requiredPermission="tenant_info"
             >
               Edit Info
             </Button>

@@ -56,16 +56,9 @@ export const useForecastAccuracy = (startDate, endDate) => {
       : tableData;
   }, [tableData, selectedMenuItemIds]);
 
-  const filteredComputedData = useMemo(() => {
-    return selectedMenuItemIds.length
-      ? computedData.filter(d => selectedMenuItemIds.includes(d.menu_item_id))
-      : computedData;
-  }, [computedData, selectedMenuItemIds]);
-
   return {
     filteredChartData,
     filteredTableData,
-    filteredComputedData,
     chartData, // ← add
     tableData, // ← add
     computedData, // ← add

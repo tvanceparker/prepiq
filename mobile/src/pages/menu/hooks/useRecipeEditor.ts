@@ -1,14 +1,7 @@
 // src/pages/menu/hooks/useRecipeEditor.ts
-import { useState, useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  getRecipesWithIngredients,
-  createRecipeWithIngredients,
-  updateRecipeWithIngredients,
-  deleteRecipe,
-  getAllIngredients,
-} from '../../../api/menu';
-import type { Recipe, RecipeCreate, RecipeUpdate, Ingredient } from '../../../interfaces/menu';
+import { useCallback, useState } from 'react';
+import { useIngredients, useRecipes } from '../../../hooks/useMenu';
+import type { Recipe, RecipeCreate } from '../../../interfaces/menu';
 
 interface SnackbarState {
   visible: boolean;
@@ -16,8 +9,6 @@ interface SnackbarState {
 }
 
 export function useRecipeEditor() {
-  const queryClient = useQueryClient();
-
   // UI State
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
@@ -27,43 +18,8 @@ export function useRecipeEditor() {
     message: '',
   });
 
-  // Fetch recipes
-  const recipesQuery = useQuery({
-    queryKey: ['menu', 'recipes'],
-    queryFn: getRecipesWithIngredients,
-  });
-
-  // Fetch ingredients
-  const ingredientsQuery = useQuery({
-    queryKey: ['menu', 'ingredients'],
-    queryFn: getAllIngredients,
-  });
-
-  // Mutations
-  const createMutation = useMutation({
-    mutationFn: (data: RecipeCreate) => createRecipeWithIngredients(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['menu', 'recipes'] });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: RecipeUpdate }) =>
-      updateRecipeWithIngredients(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['menu', 'recipes'] });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteRecipe(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['menu', 'recipes'] });
-    },
-  });
-
-  const recipes = recipesQuery.data ?? [];
-  const ingredients = ingredientsQuery.data ?? [];
+  const { recipes, loading, createRecipe, updateRecipe, deleteRecipe } = useRecipes();
+  const { ingredients, loading: ingredientsLoading } = useIngredients();
 
   // Open create dialog
   const openCreate = useCallback(() => {
@@ -95,13 +51,13 @@ export function useRecipeEditor() {
         };
 
         if (editingRecipe) {
-          await updateMutation.mutateAsync({
+          await updateRecipe({
             id: editingRecipe.recipe_id,
             data: payload,
           });
           setSnackbar({ visible: true, message: 'Recipe updated successfully' });
         } else {
-          await createMutation.mutateAsync(payload);
+          await createRecipe(payload);
           setSnackbar({ visible: true, message: 'Recipe created successfully' });
         }
         setDialogOpen(false);
@@ -115,7 +71,7 @@ export function useRecipeEditor() {
         setSaving(false);
       }
     },
-    [editingRecipe, createMutation, updateMutation]
+    [editingRecipe, createRecipe, updateRecipe]
   );
 
   // Handle delete
@@ -124,7 +80,7 @@ export function useRecipeEditor() {
 
     setSaving(true);
     try {
-      await deleteMutation.mutateAsync(editingRecipe.recipe_id);
+      await deleteRecipe(editingRecipe.recipe_id);
       setSnackbar({ visible: true, message: 'Recipe deleted successfully' });
       setDialogOpen(false);
       setEditingRecipe(null);
@@ -136,7 +92,7 @@ export function useRecipeEditor() {
     } finally {
       setSaving(false);
     }
-  }, [editingRecipe, deleteMutation]);
+  }, [editingRecipe, deleteRecipe]);
 
   // Dismiss snackbar
   const dismissSnackbar = useCallback(() => {
@@ -149,8 +105,8 @@ export function useRecipeEditor() {
     ingredients,
 
     // Loading states
-    loading: recipesQuery.isLoading,
-    ingredientsLoading: ingredientsQuery.isLoading,
+    loading,
+    ingredientsLoading,
     saving,
 
     // UI state

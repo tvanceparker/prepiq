@@ -1,12 +1,19 @@
-import React from 'react';
+import type { NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import LoginScreen from '../pages/auth/LoginScreen';
-import { AuthContext } from '../contexts/AuthContext';
-import { ActivityIndicator } from 'react-native-paper';
+import React from 'react';
 import { View } from 'react-native';
+import { ActivityIndicator } from 'react-native-paper';
+import { AuthContext } from '../contexts/AuthContext';
+import LoginScreen from '../pages/auth/LoginScreen';
+import type { AppStackParamList } from './routePolicy';
 import { AppRoutes } from './routes';
 
-const Stack = createNativeStackNavigator();
+type RootStackParamList = {
+  App: NavigatorScreenParams<AppStackParamList> | undefined;
+  Login: undefined;
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootNavigator() {
   const { token, loading } = React.useContext(AuthContext);

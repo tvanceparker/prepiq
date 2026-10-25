@@ -153,7 +153,7 @@ export default function InventoryTable() {
   const [toast, setToast] = useState<{
     open: boolean;
     message: string;
-    severity: 'success' | 'error';
+    severity: 'success' | 'error' | 'warning';
   }>({ open: false, message: '', severity: 'success' });
 
   const [chipAnchor, setChipAnchor] = useState<HTMLElement | null>(null);
@@ -332,12 +332,13 @@ export default function InventoryTable() {
   }, [activeInventoryRow, discrepancyMap]);
 
   useEffect(() => {
-    const target = (location.state as any)?.focusReview;
-    if (!target || loading) {
+    const focusReview = (location.state as any)?.focusReview;
+    const target = focusReview || (location.state as any)?.focusStock;
+    if (!target || loading || error) {
       return;
     }
 
-    setFilterType('review');
+    setFilterType(focusReview ? 'review' : 'all');
 
     const matchedItem = inventory.find(item => {
       if (target.ingredientId != null && item.ingredient_id === target.ingredientId) {
@@ -351,10 +352,16 @@ export default function InventoryTable() {
 
     if (matchedItem) {
       handleReviewAdjust(matchedItem);
+    } else {
+      setToast({
+        open: true,
+        severity: 'warning',
+        message: 'No inventory record was found for this item. Receive stock before recording a count.',
+      });
     }
 
     navigate(location.pathname, { replace: true, state: null });
-  }, [handleReviewAdjust, inventory, loading, location.pathname, location.state, navigate]);
+  }, [error, handleReviewAdjust, inventory, loading, location.pathname, location.state, navigate]);
 
   const filteredInventory = useMemo(() => {
     if (filterType === 'ingredients') {
@@ -610,8 +617,8 @@ export default function InventoryTable() {
     ],
     [
       discrepancyMap,
-      theme.palette.error.main,
-      theme.palette.success.main,
+      theme.palette.text.primary,
+      theme.palette.warning.main,
       handlePackagingClick,
       handleReviewAdjust,
     ]

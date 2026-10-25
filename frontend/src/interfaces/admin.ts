@@ -48,33 +48,10 @@ export interface TenantModalProps {
   setConfirmDelete: (value: boolean) => void;
 }
 
-export interface ActivityLogResponse {
-  activity_id: number;
-  employee_id?: number;
-  employee_name?: string;
-  action: string;
-  details?: string;
-  created_at: string;
-}
-
-// Roles & Access
-export interface Permission {
-  permission_id: number;
-  name: string;
-  description?: string;
-}
-
 export interface Role {
   role_id: number;
   name: string;
   description?: string;
-  permissions?: Permission[];
-  permission_names?: string[];
-}
-
-export interface RolesAccessBasicProps {
-  roles: Role[];
-  permissions: Permission[];
 }
 
 // User Management
@@ -88,11 +65,6 @@ export interface Employee {
   is_active: boolean;
   created_at?: string;
   updated_at?: string;
-}
-
-export interface UserManagementBasicProps {
-  employees: Employee[];
-  roles: Role[];
 }
 
 export interface UserManagementFormData {
@@ -113,18 +85,4 @@ export interface UserManagementFormErrors {
   email?: string;
   phone?: string;
   role_id?: string;
-}
-
-// System Health
-export interface SystemHealthCheck {
-  exists: boolean;
-}
-
-export interface SystemHealthData {
-  overall_status: string;
-  [key: string]: string | SystemHealthCheck;
-}
-
-export interface SystemHealthBasicProps {
-  initialDate: string | Date;
 }

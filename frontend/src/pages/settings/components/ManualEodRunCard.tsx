@@ -176,7 +176,6 @@ export default function ManualEodRunCard() {
             variant={forceRerun ? 'confirm' : 'contained'}
             onClick={handleRun}
             disabled={finalizeMutation.isPending || !eodDate}
-            requiredPermission="restaurant_settings"
           >
             {finalizeMutation.isPending
               ? 'Starting EOD...'

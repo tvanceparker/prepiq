@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useContext } from "react";
+import { AuthContext } from "../../../contexts/AuthContext";
 import {
   getAccountInfo,
   updateUserPreferences,
@@ -10,6 +12,7 @@ import type { AccountInfo } from "../../../interfaces/settings";
 
 export function useAccountSettings() {
   const queryClient = useQueryClient();
+  const { preferences, setPreferences } = useContext(AuthContext);
 
   const { data: accountInfo, isLoading: loadingAccountInfo, error: errorAccountInfo } = useQuery<AccountInfo>({
     queryKey: ["accountInfo"],
@@ -18,31 +21,29 @@ export function useAccountSettings() {
 
   const savePreferencesMutation = useMutation({
     mutationFn: updateUserPreferences,
-    onSuccess: (updatedPreferences: any) => {
-      queryClient.setQueryData(["accountInfo"], (old: any) => ({
-        ...old,
-        preferences: updatedPreferences,
-      }));
+    onSuccess: (updatedPreferences) => {
+      queryClient.setQueryData<AccountInfo>(["accountInfo"], old =>
+        old ? { ...old, preferences: updatedPreferences } : old
+      );
+      setPreferences({ ...preferences, ...updatedPreferences });
     },
   });
 
   const updateEmailMutation = useMutation({
     mutationFn: updateEmail,
-    onSuccess: (_, variables: any) => {
-      queryClient.setQueryData(["accountInfo"], (old: any) => ({
-        ...old,
-        email: variables.newEmail,
-      }));
+    onSuccess: (_, variables) => {
+      queryClient.setQueryData<AccountInfo>(["accountInfo"], old =>
+        old ? { ...old, email: variables.newEmail } : old
+      );
     },
   });
 
   const updatePhoneMutation = useMutation({
     mutationFn: updatePhone,
-    onSuccess: (_, variables: any) => {
-      queryClient.setQueryData(["accountInfo"], (old: any) => ({
-        ...old,
-        phone: variables.newPhone,
-      }));
+    onSuccess: (_, variables) => {
+      queryClient.setQueryData<AccountInfo>(["accountInfo"], old =>
+        old ? { ...old, phone: variables.newPhone } : old
+      );
     },
   });
 
@@ -56,16 +57,16 @@ export function useAccountSettings() {
     errorAccountInfo,
 
     updateLoading:
-  savePreferencesMutation.status === "pending" ||
-  updateEmailMutation.status === "pending" ||
-  updatePhoneMutation.status === "pending" ||
-  changePasswordMutation.status === "pending",
+      savePreferencesMutation.isPending ||
+      updateEmailMutation.isPending ||
+      updatePhoneMutation.isPending ||
+      changePasswordMutation.isPending,
 
     updateError:
-      (savePreferencesMutation.error as any) ||
-      (updateEmailMutation.error as any) ||
-      (updatePhoneMutation.error as any) ||
-      (changePasswordMutation.error as any),
+      savePreferencesMutation.error ||
+      updateEmailMutation.error ||
+      updatePhoneMutation.error ||
+      changePasswordMutation.error,
 
     savePreferences: savePreferencesMutation.mutateAsync,
     updateUserEmail: updateEmailMutation.mutateAsync,

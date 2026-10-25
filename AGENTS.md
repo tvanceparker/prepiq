@@ -41,7 +41,7 @@ prepiq/
 ### Core Technologies
 
 - **Backend**: FastAPI (async), SQLAlchemy 2.0 async ORM, aiomysql, APScheduler, JWT auth.
-- **Web Frontend**: React 18, React Router, TanStack Query, Zustand, MUI-heavy legacy UI, Formik/Yup, charting libraries.
+- **Web Frontend**: React 18, React Router, TanStack Query, Zustand, MUI-heavy legacy UI, controlled forms with selected Yup validation, charting libraries.
 - **Mobile**: React Native with React Native Paper, React Navigation, shared REST API clients.
 - **Testing**: Pytest for backend, React Testing Library/Jest for web, Playwright for E2E, mobile tests still limited.
 
@@ -117,7 +117,7 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 
 - React 18 with functional components and hooks.
 - Routing via `react-router-dom` (`frontend/src/routes/AppRoutes.{tsx,jsx}`).
-- State/data fetching: TanStack Query for API caching; Zustand for localized global state; React Context for auth and device state.
+- State/data fetching: TanStack Query for API caching; Zustand for localized global state; React Context for auth and theme state.
 - UI: The current app is largely MUI-based, with some legacy Tailwind utility usage still present. Treat that as current implementation reality, not a permanent design-system decision.
 - Theming: Defined in `frontend/src/theme.ts` and related theme files.
 - Build/test scripts: `npm start`, `npm run build`, `npm test`. E2E via Playwright (`npx playwright test`).
@@ -125,16 +125,16 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 ### 3.2 Application Shell
 
 - `App.tsx` decides between auth routes and the authenticated shell (`Layout`).
-- **Layout**: `frontend/src/components/Layout.jsx` manages the main shell, header, sidebar, alerts badge, and theme toggles. This remains a central cleanup target for frontend modernization.
+- **Layout**: `frontend/src/components/Layout.tsx` manages the shell. Typed navigation lives beside AppRoutes. Duplicate JS entry/theme/hook files and unreachable native/admin client source are retired; see `docs/CLIENT_CLEANUP.md`.
 - **Contexts**:
   - `AuthContext` handles user session and logout flow.
-  - `DeviceContext` and related registration contexts still exist for legacy or special-case device flows.
+  - Browser session persistence and request identity are owned by `api/session.ts`; account changes cancel/clear queries and reset local page state. Login no longer invokes retired device/POS registration endpoints.
 - **Global UI Utilities**: shared components such as snackbars, cards, and layout wrappers live under `frontend/src/components/`.
 
 ### 3.3 Feature Modules & Tiering
 
 - Pages under `frontend/src/pages/` generally mirror backend domains.
-- Some routing, sidebar, and tier scaffolding still reflect older `basic/pro/master` and internal-ops assumptions. Treat those as cleanup targets rather than the desired long-term product shape.
+- Navigation uses basic/full; `utils/subscriptionTier.ts` translates supported pro/master legacy values and rejects unknown tiers. Retired native POS/team surfaces are removed.
 - Runtime tier handling should normalize legacy `pro` and `master` values to `full`. For new work, reason in terms of `basic` and `full` unless the task explicitly concerns legacy compatibility or data migration.
 
 ### 3.4 Data Access Layer
@@ -169,7 +169,7 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 
 ### 3.6 Forms & Components
 
-- Forms typically use Formik + Yup for validation.
+- Web forms use controlled React state and workflow hooks; tenant forms also use Yup validation. Formik is not a web dependency.
 - Custom components currently wrap a mix of MUI primitives and legacy utility styling.
 - Frontend cleanup may replace or reduce MUI usage. Until a new design system is selected, preserve consistency within the area you are touching instead of mixing multiple new styling systems ad hoc.
 - Charts live in feature-specific pages and chart folders.
@@ -196,13 +196,15 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 ```text
 mobile/src/
 ├── App.tsx                    # Entry point registering providers & navigation
-├── theme.ts                  # Light/dark themes aligned with web palette
-├── components/               # RN variants of shared UI primitives (CardShell, Layout, etc.)
-├── contexts/                 # Auth, Theme, UI contexts
-├── navigation/               # Root navigator & route definitions
-├── pages/                    # Screen implementations mirroring web routes by domain
-├── state/                    # App-level context providers
-└── utils/                    # Helpers (formatting, etc.)
+├── theme.ts                   # Light/dark Paper and navigation themes
+├── api/                       # Authenticated transport and domain API adapters
+├── components/                # AppLayout, Sidebar and DateSelector
+├── contexts/                  # AuthContext and ThemeContext
+├── hooks/                     # Shared domain queries and mutations
+├── interfaces/                # API and screen contracts
+├── navigation/                # Root navigator, route policy and sidebar definitions
+├── pages/                     # Domain screens and colocated workflow hooks
+└── utils/                     # Shared primitives such as tier normalization
 ```
 
 - Screens are organized by domain (`dashboard`, `sales`, `admin`, etc.), with basic-tier subcomponents under `pages/*/components/`.
@@ -211,7 +213,7 @@ mobile/src/
 
 ### 4.3 Testing & Build
 
-- Mobile automated testing is still lighter than the web/backend side.
+- Mobile uses Node built-in regression tests (`npm test`) against production TypeScript with native/HTTP boundaries replaced; TypeScript and production iOS/Android exports validate the full source graph.
 - The project targets parity with the web in functionality, with adaptations for mobile UX.
 
 ---
@@ -239,7 +241,7 @@ mobile/src/
 
 - Backend: Pytest suite with fixtures for database interactions; run `pytest tests/` before backend PRs.
 - Frontend: Run `npm test` for unit tests and start adding Playwright coverage for key flows (login, dashboard, inventory).
-- Mobile: Manual QA for now; unit/E2E tests to be added as features stabilize.
+- Mobile: Run `npm test` and `npm run typecheck`; validate production iOS/Android exports. Device UI interaction still needs manual QA.
 
 ---
 
@@ -282,8 +284,8 @@ mobile/src/
 | Services & repos   | `app/services/`, `app/repositories/`          | Always inject via `build_service`; enforce `restaurant_id` scope  |
 | Forecasting engine | `app/services/forecasting/pipeline.py`          | Calendar features, frozen run snapshots, observable-outcome accuracy                     |
 | EOD automation     | `app/services/eod/runner.py`                     | Runs hourly via APScheduler                                       |
-| Web layout         | `frontend/src/components/Layout.jsx`          | Header/sidebar shell (planned TS refactor)                        |
-| Tier navigation    | `frontend/src/components/data/sidebarData.js` | Still contains older tier and surface assumptions; cleanup target |
+| Web layout         | `frontend/src/components/Layout.tsx`          | Typed header/sidebar shell                        |
+| Tier navigation    | `frontend/src/routes/sidebarData.ts` | Typed basic/full navigation |
 | Web API client     | `frontend/src/api/index.ts`                   | Axios instance with auth interceptor                              |
 | Mobile entry       | `mobile/src/App.tsx`                          | Configures providers, navigation                                  |
 | Mobile theme       | `mobile/src/theme.ts`                         | Light/dark palettes aligned with web                              |

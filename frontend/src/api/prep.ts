@@ -6,6 +6,9 @@ import type {
   CreateWasteLogRequest,
   IngredientOption,
   PrepLog,
+  PrepScheduleCreateRequest,
+  PrepScheduleUpdateRequest,
+  PrepScheduleRecord,
   WasteLog,
 } from '../interfaces/prep';
 
@@ -20,45 +23,12 @@ export interface PrepLogParams {
 
 export interface PrepScheduleParams {
   prep_date?: string;
-  status?: string;
-}
-
-export interface PrepScheduleData {
-  prep_id?: number;
-  batch_recipe_id: number;
-  scheduled_date: string;
-  quantity_to_prep: number;
-  assigned_employee_id?: number;
-  status?: string;
-}
-
-export interface BatchRecipeData {
-  batch_recipe_id?: number;
-  batch_name: string;
-  description?: string;
-  yield_quantity: number;
-  yield_unit: string;
-  shelf_life_days?: number;
-  ingredients?: Array<{
-    ingredient_id: number;
-    quantity_needed: number;
-  }>;
 }
 
 export interface WasteLogParams {
   start_date?: string;
   end_date?: string;
   item_type?: string;
-}
-
-export interface WasteLogData {
-  ingredient_id?: number;
-  batch_recipe_id?: number;
-  quantity_wasted: number;
-  unit: string;
-  waste_type: string;
-  reason: string;
-  notes?: string;
 }
 
 // ====================== Prep Logs ======================
@@ -76,15 +46,15 @@ export const getPrepLogs = async (params: PrepLogParams = {}): Promise<any> => {
 /**
  * Fetch prep schedule with optional query params (e.g., prep_date)
  */
-export const getPrepSchedule = async (params: PrepScheduleParams = {}): Promise<any> => {
+export const getPrepSchedule = async (params: PrepScheduleParams = {}): Promise<PrepScheduleRecord[]> => {
   const query = new URLSearchParams(params as any).toString();
-  return await get(`/prep/schedule${query ? `?${query}` : ''}`);
+  return await get<PrepScheduleRecord[]>(`/prep/schedule${query ? `?${query}` : ''}`);
 };
 
 /**
  * Create a new prep schedule
  */
-export const createPrepSchedule = async (prepData: PrepScheduleData): Promise<any> => {
+export const createPrepSchedule = async (prepData: PrepScheduleCreateRequest): Promise<any> => {
   return await post('/prep/schedule', prepData);
 };
 
@@ -101,11 +71,12 @@ export const deletePrepSchedule = async (prep_id: number): Promise<any> => {
 /**
  * Update prep schedule by prep_id
  */
-export const updatePrepSchedule = async (prepData: PrepScheduleData): Promise<any> => {
+export const updatePrepSchedule = async (prepData: PrepScheduleUpdateRequest & { prep_id: number }): Promise<any> => {
   if (!prepData?.prep_id) {
     throw new Error('prep_id is required to update prep schedule.');
   }
-  return await patch(`/prep/schedule/${prepData.prep_id}`, prepData);
+  const { prep_id, ...updates } = prepData;
+  return await patch(`/prep/schedule/${prep_id}`, updates);
 };
 
 // ====================== Batch Recipes ======================

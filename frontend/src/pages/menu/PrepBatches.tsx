@@ -38,7 +38,7 @@ const blankForm = () => ({
 });
 
 export default function PrepBatches() {
-  const { data: recipes = [], refetch, loading } = useBatchRecipes();
+  const { data: recipes = [], loading } = useBatchRecipes();
   const { data: ingredients = [], loading: ingredientsLoading } = useIngredients();
   const { create } = useCreateBatchRecipe();
   const { update } = useUpdateBatchRecipe();
@@ -144,7 +144,6 @@ export default function PrepBatches() {
     try {
       await update(selectedId, form);
       showSnackbar('Batch recipe updated!');
-      refetch();
       setEditMode(false);
     } catch {
       showSnackbar('Update failed', 'error');
@@ -157,7 +156,6 @@ export default function PrepBatches() {
       showSnackbar('Batch recipe created!');
       setOpenModal(false);
       setNewForm(blankForm());
-      refetch();
     } catch {
       showSnackbar('Creation failed', 'error');
     }

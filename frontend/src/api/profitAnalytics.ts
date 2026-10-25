@@ -18,7 +18,7 @@ export async function getIngredientCostTrends(
 ): Promise<IngredientCostTrendsResponse> {
   const response = await api.get<IngredientCostTrendsResponse>(
     '/profit_analytics/ingredient_cost_trends',
-    { params }
+    { params, paramsSerializer: { indexes: null } }
   );
   return response.data;
 }

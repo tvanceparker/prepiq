@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { sidebarDataByTier } from './data/sidebarData';
+import { sidebarDataByTier } from '../routes/sidebarData';
 import {
   Box,
   List,
-  Button,
   ListItemButton,
   ListItemText,
   Collapse,
@@ -15,14 +14,19 @@ import {
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import type { SidebarProps } from '../interfaces/components';
+import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
 
-export default function Sidebar({ tier }: SidebarProps): JSX.Element | null {
+export default function Sidebar({
+  tier,
+  onNavigate,
+  navigationLabel = 'Main navigation',
+}: SidebarProps): JSX.Element | null {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const theme = useTheme();
 
-  if (!tier) return null;
-  const normalizedTier = tier === 'basic' ? 'basic' : 'full';
-  const sidebarData = (sidebarDataByTier as any)[normalizedTier] || [];
+  const normalizedTier = normalizeSubscriptionTier(tier);
+  if (!normalizedTier) return null;
+  const sidebarData = sidebarDataByTier[normalizedTier];
 
   const toggleSection = (label: string) => {
     setOpenSections(prev => ({ ...prev, [label]: !prev[label] }));
@@ -77,6 +81,7 @@ export default function Sidebar({ tier }: SidebarProps): JSX.Element | null {
 
       <List
         component="nav"
+        aria-label={navigationLabel}
         sx={{
           flexGrow: 1,
           overflowY: 'auto',
@@ -94,9 +99,8 @@ export default function Sidebar({ tier }: SidebarProps): JSX.Element | null {
         disablePadding
       >
         <Box sx={{ height: 8 }} />
-        {sidebarData.map((section: any) => {
-          const filteredChildren = section.children || [];
-          if (!filteredChildren || filteredChildren.length === 0) return null;
+        {sidebarData.map(section => {
+          if (section.children.length === 0) return null;
           const isOpen = !!openSections[section.label];
 
           return (
@@ -128,11 +132,12 @@ export default function Sidebar({ tier }: SidebarProps): JSX.Element | null {
 
               <Collapse in={isOpen} timeout="auto" unmountOnExit id={`${section.label}-list`}>
                 <List component="div" disablePadding sx={{ pl: 3 }}>
-                  {filteredChildren.map((child: any) => (
+                  {section.children.map(child => (
                     <ListItemButton
                       key={child.path}
-                      component={NavLink as any}
+                      component={NavLink}
                       to={child.path}
+                      onClick={onNavigate}
                       sx={{
                         borderRadius: 1,
                         mb: 0.5,

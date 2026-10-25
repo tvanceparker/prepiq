@@ -31,7 +31,6 @@ export default function WeekdayAvgChart({ data }) {
   const textSecondary = muiTheme.palette.text.secondary;
   const textPrimary = muiTheme.palette.text.primary;
   const surface = muiTheme.palette.background.paper;
-  const primaryColor = muiTheme.palette.primary.main;
 
   // Custom teal accent for the bars and tooltip in both modes:
   const accentTeal = isDark

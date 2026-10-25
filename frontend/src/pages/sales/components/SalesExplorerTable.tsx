@@ -154,7 +154,6 @@ export default function SalesExplorerTable({
                 variant="edit" // your custom variant to get the pencil icon + color
                 muiVariant="outlined" // underlying MUI Button uses outlined style
                 iconOnly={true} // icon only, no text
-                requiredPermission="sales"
                 onClick={e => handleEditClick(e, row)}
                 sx={{ minWidth: 0, padding: '6px 8px' }}
                 aria-label={`Edit sale ${row.original.sale_id}`}

@@ -1,78 +1,28 @@
 // src/pages/menu/RecipeEditor.tsx
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import { Text, useTheme, Card, Button, FAB, Snackbar, ActivityIndicator } from 'react-native-paper';
-import { useRecipes, useIngredients } from '../../hooks/useMenu';
-import { Recipe, RecipeCreate } from '../../interfaces/menu';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Card, FAB, Snackbar, Text, useTheme } from 'react-native-paper';
 import RecipeCard from './components/RecipeCard';
 import RecipeDialog from './components/RecipeDialog';
+import { useRecipeEditor } from './hooks/useRecipeEditor';
 
 export default function RecipeEditor() {
   const theme = useTheme();
   const {
     recipes,
+    ingredients,
     loading: isLoadingRecipes,
-    createRecipe,
-    updateRecipe,
-    deleteRecipe,
-  } = useRecipes();
-  const { ingredients, loading: ingredientsLoading } = useIngredients();
-
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [snackbar, setSnackbar] = useState({ visible: false, message: '' });
-
-  const openCreate = () => {
-    setEditingRecipe(null);
-    setDialogOpen(true);
-  };
-
-  const openEdit = (recipe: Recipe) => {
-    setEditingRecipe(recipe);
-    setDialogOpen(true);
-  };
-
-  const handleSave = async (data: RecipeCreate) => {
-    setSaving(true);
-    try {
-      const payload = {
-        ...data,
-        yield_quantity: 1,
-        yield_unit: 'batch',
-      };
-
-      if (editingRecipe) {
-        await updateRecipe({ id: editingRecipe.recipe_id, data: payload });
-        setSnackbar({ visible: true, message: 'Recipe updated successfully' });
-      } else {
-        await createRecipe(payload);
-        setSnackbar({ visible: true, message: 'Recipe created successfully' });
-      }
-      setDialogOpen(false);
-      setEditingRecipe(null);
-    } catch (err: any) {
-      setSnackbar({ visible: true, message: err?.message || 'Failed to save recipe' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!editingRecipe) return;
-
-    setSaving(true);
-    try {
-      await deleteRecipe(editingRecipe.recipe_id);
-      setSnackbar({ visible: true, message: 'Recipe deleted successfully' });
-      setDialogOpen(false);
-      setEditingRecipe(null);
-    } catch (err: any) {
-      setSnackbar({ visible: true, message: err?.message || 'Failed to delete recipe' });
-    } finally {
-      setSaving(false);
-    }
-  };
+    ingredientsLoading,
+    saving,
+    dialogOpen,
+    editingRecipe,
+    snackbar,
+    openCreate,
+    openEdit,
+    closeDialog,
+    handleSave,
+    handleDelete,
+    dismissSnackbar,
+  } = useRecipeEditor();
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -119,20 +69,13 @@ export default function RecipeEditor() {
         availableBatchRecipes={[]}
         ingredientsLoading={ingredientsLoading}
         saving={saving}
-        onDismiss={() => {
-          setDialogOpen(false);
-          setEditingRecipe(null);
-        }}
+        onDismiss={closeDialog}
         onSave={handleSave}
         onDelete={editingRecipe ? handleDelete : undefined}
       />
 
       {/* Snackbar */}
-      <Snackbar
-        visible={snackbar.visible}
-        onDismiss={() => setSnackbar({ ...snackbar, visible: false })}
-        duration={3000}
-      >
+      <Snackbar visible={snackbar.visible} onDismiss={dismissSnackbar} duration={3000}>
         {snackbar.message}
       </Snackbar>
     </View>

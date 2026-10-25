@@ -1,48 +1,50 @@
 // src/pages/inventory/PurchaseOrders.tsx
-import React, { useState, useCallback, useContext, useMemo } from 'react';
-import { View, StyleSheet, SectionList, RefreshControl, ScrollView } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Chip,
+  Divider,
+  FAB,
+  IconButton,
+  List,
+  Modal,
+  Portal,
+  Searchbar,
+  Snackbar,
   Surface,
   Text,
-  Searchbar,
-  Card,
-  Button,
-  Chip,
   TextInput,
-  ActivityIndicator,
-  Portal,
-  Modal,
-  List,
-  Divider,
-  IconButton,
-  FAB,
-  Snackbar,
   useTheme,
 } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import {
-  usePurchaseOrders,
-  usePOSuggestions,
-  useIngredientStockLevels,
-  useIngredientSuppliers,
-} from '../../hooks/usePurchaseOrders';
 import { AuthContext } from '../../contexts/AuthContext';
 import {
-  PurchaseOrder,
-  PurchaseOrderStatus,
-  PurchaseOrderItem,
+  useIngredientStockLevels,
+  useIngredientSuppliers,
+  usePOSuggestions,
+  usePurchaseOrders,
+} from '../../hooks/usePurchaseOrders';
+import {
   IngredientStockLevel,
   IngredientSupplierOption,
+  PurchaseOrder,
+  PurchaseOrderItem,
+  PurchaseOrderStatus,
 } from '../../interfaces/inventory';
 import {
+  IngredientCartItem,
+  POIngredientBrowser,
+  POIngredientReview,
   POMethodSelector,
   POSupplierConfig,
-  POIngredientBrowser,
   POSupplierReview,
-  POIngredientReview,
-  IngredientCartItem,
   WizardMode,
 } from './components/po-wizard';
+import { usePurchaseOrderReceipt } from './hooks/usePurchaseOrderReceipt';
+import { formatReceiptSummary } from './receiving';
 
 interface POSection {
   title: string;
@@ -52,17 +54,6 @@ interface POSection {
 
 type WizardStep = 0 | 1;
 const WIZARD_STEPS = ['Method', 'Build'];
-type ReceiptDraft = {
-  orderId: number;
-  deliveryDate: string;
-  items: Array<{
-    order_item_id: number;
-    ingredient_name: string;
-    quantity_ordered: number;
-    quantity_received: string;
-    unit: string;
-  }>;
-};
 
 const getForecastSourceLabel = (forecastSourceType: 'eod' | 'on_demand') =>
   forecastSourceType === 'eod' ? 'EOD' : 'On-demand';
@@ -168,7 +159,6 @@ export default function PurchaseOrders(): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<PurchaseOrderStatus | 'all'>('all');
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null);
-  const [receiptDraft, setReceiptDraft] = useState<ReceiptDraft | null>(null);
 
   // Unified Wizard State
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -206,7 +196,6 @@ export default function PurchaseOrders(): React.JSX.Element {
     updatingStatus,
     receiveOrder,
     receivingOrder,
-    formatReceiptSummary,
     createOrder,
     updateItem,
     updatingItem,
@@ -237,11 +226,27 @@ export default function PurchaseOrders(): React.JSX.Element {
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    refresh();
-    setRefreshing(false);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
   }, [refresh]);
 
   const showToast = (message: string) => setSnackbar({ open: true, message });
+  const {
+    receiptDraft,
+    openReceiptModal,
+    closeReceiptModal,
+    setReceiptDeliveryDate,
+    updateReceiptDraftItem,
+    resetReceiptDraftToOrdered,
+    handleReceiveOrder,
+  } = usePurchaseOrderReceipt({
+    receiveOrder,
+    notify: showToast,
+    onReceived: () => setSelectedPO(null),
+  });
 
   // Filter POs
   const filteredPOs = useMemo(() => {
@@ -323,88 +328,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       showToast('Order status updated.');
     }
     setSelectedPO(null);
-  };
-
-  const openReceiptModal = (order: PurchaseOrder) => {
-    setReceiptDraft({
-      orderId: order.order_id,
-      deliveryDate: order.expected_delivery_date
-        ? new Date(order.expected_delivery_date).toISOString().split('T')[0]
-        : new Date().toISOString().split('T')[0],
-      items: order.items.map(item => ({
-        order_item_id: item.order_item_id,
-        ingredient_name: item.ingredient_name,
-        quantity_ordered: item.quantity_ordered,
-        quantity_received:
-          item.quantity_received !== null && item.quantity_received !== undefined
-            ? String(item.quantity_received)
-            : String(item.quantity_ordered),
-        unit: item.unit,
-      })),
-    });
-  };
-
-  const closeReceiptModal = () => {
-    setReceiptDraft(null);
-  };
-
-  const updateReceiptDraftItem = (orderItemId: number, value: string) => {
-    setReceiptDraft(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        items: prev.items.map(item =>
-          item.order_item_id === orderItemId ? { ...item, quantity_received: value } : item
-        ),
-      };
-    });
-  };
-
-  const resetReceiptDraftToOrdered = () => {
-    setReceiptDraft(prev => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        items: prev.items.map(item => ({
-          ...item,
-          quantity_received: String(item.quantity_ordered),
-        })),
-      };
-    });
-  };
-
-  const handleReceiveOrder = async () => {
-    if (!receiptDraft) return;
-
-    const received_items = receiptDraft.items.map(item => ({
-      order_item_id: item.order_item_id,
-      quantity_received: Number(item.quantity_received),
-    }));
-
-    if (
-      received_items.some(
-        item => Number.isNaN(item.quantity_received) || item.quantity_received <= 0
-      )
-    ) {
-      showToast('Enter a valid received quantity for every line.');
-      return;
-    }
-
-    try {
-      const result = await receiveOrder({
-        orderId: receiptDraft.orderId,
-        payload: {
-          actual_delivery_date: receiptDraft.deliveryDate || undefined,
-          received_items,
-        },
-      });
-      showToast(formatReceiptSummary(result));
-      setSelectedPO(null);
-      closeReceiptModal();
-    } catch (error) {
-      console.error('Failed to receive order', error);
-      showToast('Failed to receive order.');
-    }
   };
 
   const openItemEditor = (item: PurchaseOrderItem) => {
@@ -1499,9 +1422,7 @@ export default function PurchaseOrders(): React.JSX.Element {
               <TextInput
                 label="Actual delivery date"
                 value={receiptDraft.deliveryDate}
-                onChangeText={value =>
-                  setReceiptDraft(prev => (prev ? { ...prev, deliveryDate: value } : prev))
-                }
+                onChangeText={value => setReceiptDeliveryDate(value)}
                 mode="outlined"
                 style={{ marginBottom: 12 }}
               />

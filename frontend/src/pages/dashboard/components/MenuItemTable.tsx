@@ -10,9 +10,6 @@ import {
   TableHead,
   TableRow,
   Paper,
-  Card,
-  CardContent,
-  Typography,
   Stack,
   CircularProgress,
 } from "@mui/material";
@@ -27,7 +24,6 @@ export default function MenuItemTable({
   handleAddMenuItem,
   showSnackbar,
 }) {
-  const [mode, setMode] = useState("table"); // could toggle between "table" or "card"
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 const categories = Array.from(
@@ -85,42 +81,11 @@ const categories = Array.from(
     }
   };
 
-  const renderCards = () =>
-    menuItems.map((item) => (
-      <Card key={item.menu_item_id} sx={{ mb: 2 }}>
-        <CardContent>
-          <Stack spacing={1}>
-            <Typography variant="h6">{item.name}</Typography>
-            <Typography variant="body2">{item.category}</Typography>
-            <Typography variant="body2">${item.price.toFixed(2)}</Typography>
-
-            <Stack direction="row" spacing={1}>
-              <MuiButton
-                variant="edit"
-                requiredPermission="edit_menu"
-                onClick={() => openEditModal(item)}
-              >
-                Edit
-              </MuiButton>
-
-              <MuiButton
-                variant={item.is_active ? "cancel" : "confirm"}
-                onClick={() => handleToggleActive(item)}
-              >
-                {item.is_active ? "Deactivate" : "Reactivate"}
-              </MuiButton>
-            </Stack>
-          </Stack>
-        </CardContent>
-      </Card>
-    ));
-
   return (
     <Box>
       <Stack direction="row" justifyContent="flex-end" mb={2}>
         <MuiButton
           variant="create"
-          requiredPermission="edit_menu"
           onClick={openNewModal}
         >
           Add New Item
@@ -131,7 +96,7 @@ const categories = Array.from(
         <Box textAlign="center" mt={5}>
           <CircularProgress />
         </Box>
-      ) : mode === "table" ? (
+      ) : (
         <TableContainer component={Paper}>
           <Table size="small">
             <TableHead>
@@ -159,7 +124,6 @@ const categories = Array.from(
                     <Stack direction="row" spacing={1}>
                       <MuiButton
                         variant="edit"
-                        requiredPermission="edit_menu"
                         onClick={() => openEditModal(item)}
                       >
                         Edit
@@ -167,7 +131,6 @@ const categories = Array.from(
 
                       <MuiButton
                         variant={item.is_active ? "cancel" : "confirm"}
-                        requiredPermission="edit_menu"
                         onClick={() => handleToggleActive(item)}
                       >
                         {item.is_active ? "Deactivate" : "Reactivate"}
@@ -179,8 +142,6 @@ const categories = Array.from(
             </TableBody>
           </Table>
         </TableContainer>
-      ) : (
-        renderCards()
       )}
 
       <MenuItemModal

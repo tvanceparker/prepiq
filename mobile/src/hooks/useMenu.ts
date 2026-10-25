@@ -1,31 +1,26 @@
 // src/hooks/useMenu.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getMenuItems,
-  getCategories,
   createMenuItem,
-  updateMenuItem,
-  deleteMenuItem,
-  getAllBatchRecipes,
-  getAllIngredients,
-  getIngredientsWithSuppliers,
-  upsertIngredient,
-  getRecipes,
-  getRecipesWithIngredients,
   createRecipeWithIngredients,
-  updateRecipeWithIngredients,
+  deleteMenuItem,
   deleteRecipe,
+  getAllIngredients,
+  getCategories,
+  getIngredientsWithSuppliers,
+  getMenuItems,
+  getRecipesWithIngredients,
+  updateMenuItem,
+  updateRecipeWithIngredients,
+  upsertIngredient,
 } from '../api/menu';
 import type {
+  Ingredient,
   MenuItem,
   MenuItemCreate,
   MenuItemUpdate,
-  Recipe,
   RecipeCreate,
   RecipeUpdate,
-  BatchRecipe,
-  Ingredient,
-  IngredientWithSuppliers,
 } from '../interfaces/menu';
 
 // =============================================================================
@@ -179,23 +174,6 @@ export function useCategories() {
     loading: categoriesQuery.isLoading,
     error: categoriesQuery.error,
     refresh,
-  };
-}
-
-// =============================================================================
-// Batch Recipes Hook (from menu)
-// =============================================================================
-
-export function useMenuBatchRecipes() {
-  const batchQuery = useQuery({
-    queryKey: ['menu', 'batchRecipes'],
-    queryFn: getAllBatchRecipes,
-  });
-
-  return {
-    batchRecipes: batchQuery.data ?? [],
-    loading: batchQuery.isLoading,
-    error: batchQuery.error,
   };
 }
 

@@ -32,7 +32,7 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
   const { theme, setTheme, user, logout } = useContext(AuthContext) as AuthContextType;
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [dateTime, setDateTime] = useState<Date>(new Date());
-  const [lastScrollY, setLastScrollY] = useState<number>(0);
+  const lastScrollY = useRef(0);
   const [showHeader, setShowHeader] = useState<boolean>(true);
   const [showFooter, setShowFooter] = useState<boolean>(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -44,8 +44,8 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
   const closeSidebar = (): void => setSidebarOpen(false);
 
   const handleLogout = (): void => {
-    logout();
-    navigate('/login');
+    // ProtectedRoute reacts to immediate local sign-out; a late response must not navigate a new login.
+    void logout();
   };
 
   const goToAlertsFeed = (): void => navigate('/dashboard/alerts');
@@ -61,19 +61,19 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
 
     const handleScroll = (): void => {
       const currentY = scrollEl.scrollTop;
-      const diff = currentY - lastScrollY;
+      const diff = currentY - lastScrollY.current;
 
       if (Math.abs(diff) > 5) {
         const shouldShow = diff < 0;
         setShowHeader(shouldShow);
         setShowFooter(shouldShow);
-        setLastScrollY(currentY);
+        lastScrollY.current = currentY;
       }
     };
 
     scrollEl.addEventListener('scroll', handleScroll);
     return () => scrollEl.removeEventListener('scroll', handleScroll);
-  }, [lastScrollY]);
+  }, []);
 
   const toggleTheme = (): void => {
     const newTheme = theme === 'dark' ? 'light' : 'dark';
@@ -92,6 +92,11 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+  });
+  const compactDate = dateTime.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
   });
 
   const muiTheme = useTheme();
@@ -128,7 +133,7 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
           },
         }}
       >
-        <Sidebar tier={tier} />
+        <Sidebar tier={tier} onNavigate={closeSidebar} navigationLabel="Mobile navigation" />
       </Drawer>
 
       <Box
@@ -174,27 +179,33 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
             backgroundImage: 'none',
           }}
         >
-          <Toolbar sx={{ height: '100%', px: 3, justifyContent: 'space-between' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          <Toolbar
+            sx={{ height: '100%', px: { xs: 1.5, sm: 3 }, gap: 1, justifyContent: 'space-between' }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
               <IconButton
                 color="inherit"
                 aria-label="open drawer"
-                edge="start"
                 onClick={toggleSidebar}
-                sx={{ mr: 2, display: { sm: 'none' } }}
+                sx={{ display: { sm: 'none' } }}
               >
                 <MenuIcon />
               </IconButton>
 
               <Box>
-                <Typography variant="body2" color="text.secondary" sx={{ color: 'text.secondary' }}>
-                  {formattedDate}
+                <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                  <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>
+                    {compactDate}
+                  </Box>
+                  <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
+                    {formattedDate}
+                  </Box>
                 </Typography>
                 <Typography
                   variant="h6"
                   fontWeight="bold"
                   lineHeight={1}
-                  sx={{ color: 'text.primary' }}
+                  sx={{ color: 'text.primary', fontSize: { xs: '1rem', sm: '1.25rem' }, whiteSpace: 'nowrap' }}
                 >
                   {formattedTime}
                 </Typography>
@@ -205,9 +216,8 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
               sx={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 2,
-                minWidth: 300,
-                overflowX: 'auto',
+                gap: { xs: 0.5, sm: 2 },
+                minWidth: 0,
               }}
             >
               <Tooltip title="View Alerts & Insights Feed">
@@ -220,7 +230,7 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
                     </Badge>
                   }
                   onClick={goToAlertsFeed}
-                  sx={{ whiteSpace: 'nowrap' }}
+                  sx={{ whiteSpace: 'nowrap', flexShrink: 0, px: { xs: 1, sm: 2 } }}
                 >
                   Alerts
                 </Button>
@@ -230,7 +240,7 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
                 variant="body2"
                 component="span"
                 noWrap
-                sx={{ flexShrink: 0, display: { xs: 'none', sm: 'block' }, color: 'text.primary' }}
+                sx={{ minWidth: 0, maxWidth: 240, display: { xs: 'none', md: 'block' }, color: 'text.primary' }}
               >
                 {'Logged in as '}
                 <Box component="strong" display="inline" fontWeight="bold">
@@ -239,7 +249,7 @@ export default function Layout({ children, tier }: LayoutProps): JSX.Element {
               </Typography>
 
               <Tooltip title="Logout">
-                <IconButton color="error" onClick={handleLogout}>
+                <IconButton color="error" onClick={handleLogout} sx={{ flexShrink: 0 }}>
                   <LogoutIcon />
                 </IconButton>
               </Tooltip>

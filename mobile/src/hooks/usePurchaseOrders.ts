@@ -1,30 +1,26 @@
 // src/hooks/usePurchaseOrders.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getPurchaseOrders,
-  getPurchaseOrderDetail,
-  createPurchaseOrder,
-  updatePurchaseOrderStatus,
-  receivePurchaseOrder,
   addItemToPurchaseOrder,
-  updatePurchaseOrderItem,
-  removeItemFromPurchaseOrder,
-  generatePOSuggestions,
   createPOsFromSuggestions,
-  getIngredientsStockLevels,
+  createPurchaseOrder,
+  generatePOSuggestions,
   getIngredientSuppliers,
+  getIngredientsStockLevels,
   getLastEodDate,
+  getPurchaseOrderDetail,
+  getPurchaseOrders,
+  receivePurchaseOrder,
+  removeItemFromPurchaseOrder,
+  updatePurchaseOrderItem,
+  updatePurchaseOrderStatus,
 } from '../api/inventory';
 import type {
   PurchaseOrder,
   PurchaseOrderCreate,
-  PurchaseOrderReceiptRequest,
-  PurchaseOrderReceiptSummary,
-  PurchaseOrderStatus,
   PurchaseOrderItem,
-  POSuggestionsResponse,
-  IngredientStockLevel,
-  IngredientSupplierOption,
+  PurchaseOrderReceiptRequest,
+  PurchaseOrderStatus,
 } from '../interfaces/inventory';
 
 export interface UsePurchaseOrdersOptions {
@@ -105,17 +101,7 @@ export function usePurchaseOrders(options: UsePurchaseOrdersOptions = {}) {
   );
 
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] });
-  };
-
-  const formatReceiptSummary = (summary: PurchaseOrderReceiptSummary): string => {
-    if (summary.receipt_mode === 'already_received') {
-      return `PO #${summary.order_id} was already received on ${summary.actual_delivery_date}.`;
-    }
-    if (summary.receipt_mode === 'resumed') {
-      return `PO #${summary.order_id} resumed receipt: ${summary.newly_received_item_count} new, ${summary.already_received_item_count} already received.`;
-    }
-    return `PO #${summary.order_id} received: ${summary.newly_received_item_count} item(s).`;
+    return queryClient.invalidateQueries({ queryKey: ['purchaseOrders'] });
   };
 
   return {
@@ -138,7 +124,6 @@ export function usePurchaseOrders(options: UsePurchaseOrdersOptions = {}) {
     updatingStatus: updateStatusMutation.isPending,
     receiveOrder: receiveOrderMutation.mutateAsync,
     receivingOrder: receiveOrderMutation.isPending,
-    formatReceiptSummary,
 
     refresh,
   };

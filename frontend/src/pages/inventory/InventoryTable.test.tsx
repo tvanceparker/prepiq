@@ -16,13 +16,16 @@ jest.mock('./hooks/useInventoryTable', () => ({
 }));
 jest.mock('./components/PackagingPopper', () => () => null);
 jest.mock('./components/ChipInfoPopper', () => () => null);
-jest.mock('./components/LotAdjustDialog', () => () => null);
+jest.mock('./components/LotAdjustDialog', () => ({ open, inventoryId, defaultLotId }: any) =>
+  open ? <div data-testid="count-target">{inventoryId}:{defaultLotId}</div> : null
+);
 
 const mockNavigate = jest.fn();
+let mockLocation: any = { pathname: '/inventory/table', state: null };
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
-  useLocation: () => ({ state: null }),
+  useLocation: () => mockLocation,
   useNavigate: () => mockNavigate,
 }));
 
@@ -145,6 +148,7 @@ describe('InventoryTable helpers', () => {
 });
 
 describe('InventoryTable', () => {
+  beforeEach(() => { mockLocation = { pathname: '/inventory/table', state: null }; });
   it('renders stock-watch messaging and quantity pack context', () => {
     mockedUseInventoryTable.mockReturnValue({
       inventory: [baseInventoryItem],
@@ -185,5 +189,20 @@ describe('InventoryTable', () => {
     expect(screen.getByText('Lemons · 7 each / 5 each · Safety buffer')).toBeInTheDocument();
     expect(screen.getByText('12 lb')).toBeInTheDocument();
     expect(screen.getByText('~2 packs (1 x 6 lb)')).toBeInTheDocument();
+  });
+
+  it('opens the actual inventory record and lot when navigating from an ingredient stock ledger', () => {
+    mockLocation = { pathname: '/inventory/table', state: { focusStock: { ingredientId: 101 } } };
+    mockedUseInventoryTable.mockReturnValue({
+      inventory: [baseInventoryItem], loading: false, error: null, stockLevels: [], stockLoading: false,
+      stockError: null, discrepancies: [], discrepancyLoading: false, discrepancyError: null,
+      adjustInventory: jest.fn(), setCurrentStock: jest.fn(), adjusting: false,
+      refreshInventory: jest.fn(), refreshStockLevels: jest.fn(), refreshDiscrepancies: jest.fn(),
+    });
+    render(<ThemeProvider theme={createTheme()}><InventoryTable /></ThemeProvider>);
+    // The ingredient is 101; its stock row is 1 and the available lot is 10.
+    expect(screen.getByTestId('count-target')).toHaveTextContent('1:10');
+    expect(screen.getByText('12 lb')).toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledWith('/inventory/table', { replace: true, state: null });
   });
 });

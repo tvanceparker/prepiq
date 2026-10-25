@@ -22,7 +22,7 @@ export interface PrepScheduleParams {
 
 export interface PrepScheduleItem {
   prep_id: number;
-  restaurant_id: number;
+  restaurant_id?: number;
   batch_recipe_id: number;
   batch_recipe_name?: string;
   scheduled_date: string;
@@ -41,19 +41,14 @@ export interface PrepScheduleCreate {
   batch_recipe_id: number;
   scheduled_date: string;
   quantity_to_prep: number;
+  prep_batch_count?: number;
   assigned_employee_id?: number;
   notes?: string;
 }
 
 export interface PrepScheduleUpdate {
   prep_id: number;
-  batch_recipe_id?: number;
-  scheduled_date?: string;
-  quantity_to_prep?: number;
-  quantity_prepped?: number;
-  assigned_employee_id?: number;
   status?: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
-  notes?: string;
   prep_time_minutes_actual?: number;
   prep_batch_count?: number;
 }
@@ -82,7 +77,10 @@ export interface PrepLog {
 }
 
 export interface BatchRecipeIngredient {
-  ingredient_id: number;
+  reference_id: number;
+  ingredient_type: 'ingredient' | 'batch';
+  ingredient_id?: number | null;
+  batch_recipe_id?: number;
   ingredient_name?: string;
   quantity_used: number;
   unit: string;
@@ -111,8 +109,10 @@ export interface BatchRecipeCreate {
   yield_unit: string;
   estimated_prep_time_minutes?: number;
   shelf_life_days?: number;
-  ingredients?: Array<{
-    ingredient_id: number;
+  ingredients: Array<{
+    ingredient_id?: number;
+    reference_id?: number;
+    ingredient_type?: 'ingredient' | 'batch';
     quantity_used: number;
     unit: string;
   }>;
@@ -125,25 +125,7 @@ export interface BatchRecipeUpdate {
   yield_unit?: string;
   estimated_prep_time_minutes?: number;
   shelf_life_days?: number;
-  ingredients?: Array<{
-    ingredient_id: number;
-    quantity_used: number;
-    unit: string;
-  }>;
-}
-
-// Legacy interface for backwards compatibility
-export interface BatchRecipeData {
-  batch_recipe_id?: number;
-  batch_name: string;
-  description?: string;
-  yield_quantity: number;
-  yield_unit: string;
-  shelf_life_days?: number;
-  ingredients?: Array<{
-    ingredient_id: number;
-    quantity_needed: number;
-  }>;
+  ingredients?: BatchRecipeCreate['ingredients'];
 }
 
 export interface WasteLogParams {
@@ -183,7 +165,6 @@ export interface WasteLogCreate {
   reason: string;
   notes?: string;
 }
-
 
 export interface PrepRecommendations {
   run_date: string | null;

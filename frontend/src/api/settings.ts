@@ -1,5 +1,6 @@
 import { get, put, post } from './index';
 import type { RestaurantSettings, AccountInfo } from '../interfaces/settings';
+import type { Preferences } from '../interfaces/auth';
 import type { POSModeSettings, ExternalPOSStatus, POSSyncSummary } from '../interfaces/pos';
 
 // Restaurant Settings
@@ -7,12 +8,12 @@ export const getRestaurantSettings = async (): Promise<RestaurantSettings> =>
   get('/settings/restaurant_settings');
 
 export const updateRestaurantSettings = async (data: Partial<RestaurantSettings>) =>
-  put('/settings/restaurant_settings', data);
+  put<RestaurantSettings>('/settings/restaurant_settings', data);
 
 // Account / User
 export const getAccountInfo = async (): Promise<AccountInfo> => get('/settings/account-info');
 
-export const updateUserPreferences = async (data: Record<string, any>) =>
+export const updateUserPreferences = async (data: Preferences): Promise<Preferences> =>
   put('/settings/preferences', data);
 
 export const updateEmail = async ({

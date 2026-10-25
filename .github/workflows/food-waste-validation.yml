@@ -38,6 +38,12 @@ jobs:
           node-version: '20'
       - run: npm ci --legacy-peer-deps
         working-directory: frontend
+      - run: npm run check:structure
+        working-directory: frontend
+      - run: npm run typecheck
+        working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
       - run: npm test -- --watchAll=false --runInBand
         working-directory: frontend
         env:
@@ -45,9 +51,11 @@ jobs:
       - run: npm run build
         working-directory: frontend
         env:
-          CI: 'false'
+          CI: 'true'
       # Mobile lockfiles are ignored by this repository; use its install convention.
       - run: npm install --legacy-peer-deps --no-audit --no-fund
         working-directory: mobile
-      - run: npx tsc --noEmit
+      - run: npm test
+        working-directory: mobile
+      - run: npm run typecheck
         working-directory: mobile

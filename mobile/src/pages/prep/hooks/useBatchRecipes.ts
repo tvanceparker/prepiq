@@ -1,18 +1,13 @@
 // src/pages/prep/hooks/useBatchRecipes.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  getBatchRecipes,
   createBatchRecipe,
-  updateBatchRecipe,
   deleteBatchRecipe,
+  getBatchRecipes,
   getIngredients,
+  updateBatchRecipe,
 } from '../../../api/prep';
-import type {
-  BatchRecipe,
-  BatchRecipeCreate,
-  BatchRecipeUpdate,
-  Ingredient,
-} from '../../../interfaces/prep';
+import type { BatchRecipeUpdate } from '../../../interfaces/prep';
 
 // =============================================================================
 // Batch Recipes Hook
@@ -27,7 +22,7 @@ export function useBatchRecipes() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: BatchRecipeCreate) => createBatchRecipe(data as any),
+    mutationFn: createBatchRecipe,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['prep', 'batchRecipes'] });
     },
@@ -35,7 +30,7 @@ export function useBatchRecipes() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: BatchRecipeUpdate }) =>
-      updateBatchRecipe(id, data as any),
+      updateBatchRecipe(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['prep', 'batchRecipes'] });
     },
@@ -53,7 +48,7 @@ export function useBatchRecipes() {
   };
 
   return {
-    recipes: (recipesQuery.data ?? []) as BatchRecipe[],
+    recipes: recipesQuery.data ?? [],
     loading: recipesQuery.isLoading,
     error: recipesQuery.error,
 
@@ -82,7 +77,7 @@ export function useIngredients() {
   });
 
   return {
-    ingredients: (ingredientsQuery.data ?? []) as Ingredient[],
+    ingredients: ingredientsQuery.data ?? [],
     loading: ingredientsQuery.isLoading,
     error: ingredientsQuery.error,
     refetch: ingredientsQuery.refetch,

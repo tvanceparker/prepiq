@@ -108,7 +108,7 @@ function IngredientTrends() {
     const count = data?.series.length || 0;
     const scope = granularity === 'daily' ? 'day' : 'week';
     return `${total} spent across ${count} tracked ingredients (${scope} buckets)`;
-  }, [granularity, query.data]);
+  }, [granularity, data?.series.length, data?.total_cost]);
 
   return (
     <Box sx={{ p: 3, maxWidth: 1300, mx: 'auto' }}>

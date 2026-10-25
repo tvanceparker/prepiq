@@ -13,7 +13,6 @@ import {
   Divider,
   Snackbar,
   Alert as MuiAlert,
-  useTheme,
 } from '@mui/material';
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined';
 
@@ -21,7 +20,6 @@ import Button from '../../../components/Button'; // ✅ Custom Button
 import { PageHeader } from '../../../components/PageHeader';
 
 export default function BasicAccountSettings() {
-  const theme = useTheme();
   const {
     accountInfo,
     loadingAccountInfo,

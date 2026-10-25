@@ -274,7 +274,6 @@ export default function AlertsFeedTableBasic({
                       variant="confirm"
                       disabled={alert.is_acknowledged || alert.status === 'resolved'}
                       onClick={() => onAcknowledge(alert.alert_id)}
-                      requiredPermission="alerts"
                     >
                       Mark Seen
                     </Button>
@@ -284,7 +283,6 @@ export default function AlertsFeedTableBasic({
                       variant="delete"
                       disabled={alert.status === 'resolved'}
                       onClick={() => onResolve(alert.alert_id)}
-                      requiredPermission="alerts"
                     >
                       Close Alert
                     </Button>
@@ -293,7 +291,6 @@ export default function AlertsFeedTableBasic({
                       size={isMobile ? 'sm' : 'md'}
                       variant="default"
                       onClick={() => toggleExpanded(alert.alert_id)}
-                      requiredPermission="alerts"
                     >
                       {expandedAlertId === alert.alert_id ? 'Hide Context' : 'More Context'}
                     </Button>
@@ -304,7 +301,6 @@ export default function AlertsFeedTableBasic({
                         variant="default"
                         disabled={alert.status === 'resolved'}
                         onClick={() => handleFixClick(alert)}
-                        requiredPermission="alerts"
                       >
                         {fixAlertId === alert.alert_id ? 'Close Fix' : getFixButtonLabel(alert)}
                       </Button>
@@ -315,7 +311,6 @@ export default function AlertsFeedTableBasic({
                         size={isMobile ? 'sm' : 'md'}
                         variant="default"
                         onClick={() => onReviewInInventory(alert)}
-                        requiredPermission="alerts"
                       >
                         {alert.action_label || 'Review Inventory'}
                       </Button>
@@ -423,7 +418,6 @@ export default function AlertsFeedTableBasic({
                           disabled={alert.is_acknowledged || alert.status === 'resolved'}
                           onClick={() => onAcknowledge(alert.alert_id)}
                           size="sm"
-                          requiredPermission="alerts"
                         >
                           Seen
                         </Button>
@@ -432,7 +426,6 @@ export default function AlertsFeedTableBasic({
                           disabled={alert.status === 'resolved'}
                           onClick={() => onResolve(alert.alert_id)}
                           size="sm"
-                          requiredPermission="alerts"
                         >
                           Close
                         </Button>
@@ -440,7 +433,6 @@ export default function AlertsFeedTableBasic({
                           variant="default"
                           onClick={() => toggleExpanded(alert.alert_id)}
                           size="sm"
-                          requiredPermission="alerts"
                         >
                           {expandedAlertId === alert.alert_id ? 'Hide' : 'Context'}
                         </Button>
@@ -450,7 +442,6 @@ export default function AlertsFeedTableBasic({
                             disabled={alert.status === 'resolved'}
                             onClick={() => handleFixClick(alert)}
                             size="sm"
-                            requiredPermission="alerts"
                           >
                             {fixAlertId === alert.alert_id ? 'Close Fix' : getFixButtonLabel(alert)}
                           </Button>
@@ -461,7 +452,6 @@ export default function AlertsFeedTableBasic({
                               variant="default"
                               onClick={() => onReviewInInventory(alert)}
                               size="sm"
-                              requiredPermission="alerts"
                             >
                               {alert.action_label || 'Review Inventory'}
                             </Button>

@@ -1,36 +1,25 @@
 // src/pages/prep/components/BatchRecipeModal.tsx
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import {
-  Portal,
-  Dialog,
-  TextInput,
-  Button,
-  Text,
-  IconButton,
-  useTheme,
-  Divider,
-  Menu,
-} from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Button,
+  Dialog,
+  Divider,
+  IconButton,
+  Menu,
+  Portal,
+  Text,
+  TextInput,
+  useTheme,
+} from 'react-native-paper';
 import type { BatchRecipe, BatchRecipeCreate, Ingredient } from '../../../interfaces/prep';
-
-interface BatchRecipeIngredientForm {
-  ingredient_id: number | null;
-  ingredient_name?: string;
-  quantity_used: string;
-  unit: string;
-}
-
-interface BatchRecipeForm {
-  name: string;
-  description: string;
-  yield_quantity: string;
-  yield_unit: string;
-  estimated_prep_time_minutes: string;
-  shelf_life_days: string;
-  ingredients: BatchRecipeIngredientForm[];
-}
+import {
+  BatchRecipeForm,
+  BatchRecipeIngredientForm,
+  batchRecipePayload,
+  isBatchRecipeFormValid,
+} from '../batchRecipeForm';
 
 const UNITS = ['kg', 'g', 'lbs', 'oz', 'liter', 'ml', 'count', 'each', 'cup', 'tbsp', 'tsp'];
 
@@ -79,7 +68,8 @@ export default function BatchRecipeModal({
           shelf_life_days: editRecipe.shelf_life_days?.toString() || '',
           ingredients:
             editRecipe.ingredients?.map(ing => ({
-              ingredient_id: ing.ingredient_id,
+              reference_id: ing.reference_id ?? ing.ingredient_id ?? ing.batch_recipe_id ?? null,
+              ingredient_type: ing.ingredient_type || 'ingredient',
               ingredient_name: ing.ingredient_name,
               quantity_used: ing.quantity_used?.toString() || '',
               unit: ing.unit || '',
@@ -112,8 +102,10 @@ export default function BatchRecipeModal({
       const updated = [...prev.ingredients];
       updated[index] = {
         ...updated[index],
-        ingredient_id: ingredient.ingredient_id,
+        reference_id: ingredient.ingredient_id,
+        ingredient_type: 'ingredient',
         ingredient_name: ingredient.name,
+        unit: ingredient.unit || '',
       };
       return { ...prev, ingredients: updated };
     });
@@ -125,7 +117,13 @@ export default function BatchRecipeModal({
       ...prev,
       ingredients: [
         ...prev.ingredients,
-        { ingredient_id: null, ingredient_name: '', quantity_used: '', unit: '' },
+        {
+          reference_id: null,
+          ingredient_type: 'ingredient',
+          ingredient_name: '',
+          quantity_used: '',
+          unit: '',
+        },
       ],
     }));
   };
@@ -139,27 +137,10 @@ export default function BatchRecipeModal({
   };
 
   const handleSubmit = async () => {
-    const data: BatchRecipeCreate = {
-      name: form.name.trim(),
-      description: form.description.trim() || undefined,
-      yield_quantity: parseFloat(form.yield_quantity) || 1,
-      yield_unit: form.yield_unit.trim() || 'batch',
-      estimated_prep_time_minutes: form.estimated_prep_time_minutes
-        ? parseInt(form.estimated_prep_time_minutes, 10)
-        : undefined,
-      shelf_life_days: form.shelf_life_days ? parseInt(form.shelf_life_days, 10) : undefined,
-      ingredients: form.ingredients
-        .filter(ing => ing.ingredient_id && ing.quantity_used)
-        .map(ing => ({
-          ingredient_id: ing.ingredient_id!,
-          quantity_used: parseFloat(ing.quantity_used) || 0,
-          unit: ing.unit || '',
-        })),
-    };
-    await onSave(data);
+    await onSave(batchRecipePayload(form));
   };
 
-  const isValid = form.name.trim().length > 0;
+  const isValid = isBatchRecipeFormValid(form);
 
   return (
     <Portal>
