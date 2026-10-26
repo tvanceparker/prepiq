@@ -1,11 +1,11 @@
 // stores/uiStore.ts
 import { create } from 'zustand';
-import { AlertColor } from '@mui/material';
+import type { FeedbackTone } from '../ui/controls';
 
 interface SnackbarState {
   open: boolean;
   message: string;
-  severity: AlertColor;
+  severity: FeedbackTone;
 }
 
 interface UIStore {
@@ -15,7 +15,7 @@ interface UIStore {
   openEditModal: (data: Record<string, any>) => void;
   closeEditModal: () => void;
   updateFormField: (field: string, value: any) => void;
-  showSnackbar: (message: string, severity?: AlertColor) => void;
+  showSnackbar: (message: string, severity?: FeedbackTone) => void;
   closeSnackbar: () => void;
 }
 
@@ -43,10 +43,10 @@ export const useUIStore = create<UIStore>(set => ({
   snackbar: {
     open: false,
     message: '',
-    severity: 'info' as AlertColor,
+    severity: 'info',
   },
 
-  showSnackbar: (message: string, severity: AlertColor = 'info') =>
+  showSnackbar: (message: string, severity: FeedbackTone = 'info') =>
     set({
       snackbar: { open: true, message, severity },
     }),

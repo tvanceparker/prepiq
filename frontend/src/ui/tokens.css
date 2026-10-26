@@ -1,0 +1,76 @@
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ui-bg: #111417;
+  --ui-surface: #191e23;
+  --ui-raised: #222930;
+  --ui-hover: #2b343d;
+  --ui-text: #f2f0ea;
+  --ui-muted: #b6bdc5;
+  --ui-border: #3c4650;
+  --ui-control-border: #717e8b;
+  --ui-accent: #efb64f;
+  --ui-accent-hover: #ffd17d;
+  --ui-on-accent: #211a0e;
+  --ui-accent-soft: #332b1c;
+  --ui-success: #8bd4aa;
+  --ui-success-bg: #192f26;
+  --ui-warning: #f1cb7a;
+  --ui-warning-bg: #342b1d;
+  --ui-error: #ffaaa3;
+  --ui-error-bg: #3a2325;
+  --ui-info: #a3c9f2;
+  --ui-info-bg: #1f2e40;
+  --ui-overlay: rgb(0 0 0 / 72%);
+  --ui-shadow: 0 12px 36px rgb(0 0 0 / 22%);
+  --ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ui-font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --ui-radius: 5px;
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-6: 24px;
+  --ui-space-8: 32px;
+  --ui-motion: 120ms;
+  --ui-chart-1: #efb64f;
+  --ui-chart-2: #a3c9f2;
+  --ui-chart-3: #8bd4aa;
+  --ui-chart-4: #d5b3ed;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ui-bg: #f1f0ec;
+  --ui-surface: #fffefa;
+  --ui-raised: #e9e8e2;
+  --ui-hover: #e2e1d9;
+  --ui-text: #20262c;
+  --ui-muted: #525d68;
+  --ui-border: #c5c9c9;
+  --ui-control-border: #737e86;
+  --ui-accent: #855000;
+  --ui-accent-hover: #633b00;
+  --ui-on-accent: #fffefa;
+  --ui-accent-soft: #f8e7c7;
+  --ui-success: #225b3b;
+  --ui-success-bg: #e5f2e9;
+  --ui-warning: #765000;
+  --ui-warning-bg: #fff0c9;
+  --ui-error: #9b302a;
+  --ui-error-bg: #fce9e5;
+  --ui-info: #2a5682;
+  --ui-info-bg: #e9f0f8;
+  --ui-overlay: rgb(17 20 23 / 60%);
+  --ui-shadow: 0 12px 36px rgb(32 38 44 / 14%);
+  --ui-chart-1: #855000;
+  --ui-chart-2: #2a5682;
+  --ui-chart-3: #225b3b;
+  --ui-chart-4: #774d90;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-motion: 0ms;
+  }
+}

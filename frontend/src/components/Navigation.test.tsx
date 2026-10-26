@@ -19,7 +19,9 @@ function session(tier: string | null): AuthContextType {
     user: { name: 'Operator' },
     tier,
     loading: false,
-    theme: 'light',
+    theme: 'dark',
+    preferences: { theme: 'dark', auto_logout_minutes: 30 },
+    setPreferences: jest.fn(),
     logout: jest.fn(),
     setTheme: jest.fn(),
   } as unknown as AuthContextType;

@@ -46,7 +46,7 @@ test('partial or corrupt stored auth is cleared instead of exposing protected da
   localStorage.setItem('user', '{"restaurant_id":1,"employee_id":1}');
   localStorage.setItem('tier', 'full');
   mount();
-  expect(screen.getByText('signed out:light')).toBeInTheDocument();
+  expect(screen.getByText('signed out:dark')).toBeInTheDocument();
   expect(localStorage.getItem('user')).toBeNull();
 });
 
@@ -62,7 +62,7 @@ test('login normalizes legacy tiers and clears all data from the preceding accou
     });
   });
   expect(auth.tier).toBe('full');
-  expect(screen.getByText('2:light')).toBeInTheDocument();
+  expect(screen.getByText('2:dark')).toBeInTheDocument();
   expect(client.getQueryData(['inventory'])).toBeUndefined();
 });
 
@@ -81,7 +81,7 @@ test('logout immediately clears auth and cache while its request is pending', as
   act(() => {
     pending = auth.logout();
   });
-  expect(screen.getByText('signed out:light')).toBeInTheDocument();
+  expect(screen.getByText('signed out:dark')).toBeInTheDocument();
   expect(client.getQueryCache().getAll()).toHaveLength(0);
   await act(async () => {
     finish();
@@ -176,3 +176,14 @@ test('private local form state survives refresh but resets when the account chan
   });
   expect(screen.getByRole('textbox')).toHaveValue('2');
 });
+
+// Existing choices take precedence over the new fallback.
+test.each(['light', 'dark'] as const)(
+  'stored explicit %s preference survives the redesign',
+  mode => {
+    localStorage.setItem('preferences', JSON.stringify({ theme: mode, auto_logout_minutes: 30 }));
+    mount();
+    expect(auth.theme).toBe(mode);
+    expect(document.documentElement.dataset.theme).toBe(mode);
+  }
+);

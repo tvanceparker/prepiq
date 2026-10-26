@@ -1,19 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
-  TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Stack,
-  Alert,
-  Typography,
-} from '@mui/material';
+  Field,
+  ModalDialog,
+  Notice,
+  SelectField,
+  TextareaField,
+} from '../../../ui/controls';
+import { workspaceStyles as s } from '../../../ui/workspace';
 import type { InventoryDeductionDiscrepancy, LotBreakdown } from '../../../interfaces/inventory';
 
 type LotAdjustDialogMode = 'lot-adjust' | 'review';
@@ -84,8 +78,11 @@ export const LotAdjustDialog: React.FC<LotAdjustDialogProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
+  const initialized = useRef(false);
   useEffect(() => {
-    if (open) {
+    if (!open) initialized.current = false;
+    if (open && !initialized.current) {
+      initialized.current = true;
       setLotId(defaultLotId ?? (lots.length > 0 ? lots[0].lot_id : null));
       setQuantity('');
       setCountedQuantity('');
@@ -103,7 +100,7 @@ export const LotAdjustDialog: React.FC<LotAdjustDialogProps> = ({
     try {
       if (mode === 'review') {
         const nextCount = Number(countedQuantity);
-        if (!Number.isFinite(nextCount) || nextCount < 0) {
+        if (!countedQuantity.trim() || !Number.isFinite(nextCount) || nextCount < 0) {
           setError('Current counted stock must be zero or greater.');
           return;
         }
@@ -148,142 +145,105 @@ export const LotAdjustDialog: React.FC<LotAdjustDialogProps> = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
-        {mode === 'review' ? 'Set current stock' : `Adjust stock for ${inventoryName}`}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {mode === 'review' ? (
-            <>
-              <Typography variant="body2" color="text.secondary">
-                Count what is physically on hand right now. The system will compare it to the
-                quantity on hand in inventory and reconcile automatically.
-              </Typography>
-
-              <Alert severity="info" variant="outlined">
-                Enter the current stock you have now. You do not need to calculate what should be
-                added or removed.
-              </Alert>
-
-              {reviewDiscrepancy && (
-                <Alert severity="warning" variant="outlined">
-                  Quantity on hand in inventory: {reviewDiscrepancy.current_quantity_on_hand} {unit}
-                  . Quantity needed for the failed deduction: {reviewDiscrepancy.required_quantity}{' '}
-                  {unit}. Shortfall: {reviewDiscrepancy.shortfall_quantity} {unit}.
-                </Alert>
-              )}
-
-              <TextField
-                label={`Current counted stock (${unit})`}
-                type="number"
-                value={countedQuantity}
-                onChange={e => setCountedQuantity(e.target.value)}
-                fullWidth
-                inputProps={{ min: 0, step: '0.01' }}
-              />
-
-              <FormControl fullWidth>
-                <InputLabel id="review-reason-label">Reason</InputLabel>
-                <Select
-                  labelId="review-reason-label"
-                  value={reason}
-                  label="Reason"
-                  onChange={e => setReason(e.target.value)}
-                >
-                  {reviewReasonOptions.map(option => (
-                    <MenuItem key={option.value} value={option.value}>
-                      {option.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </>
-          ) : (
-            <>
-              <Typography variant="body2" color="text.secondary">
-                Adjustments apply to the selected lot only. Choose the correct lot to avoid touching
-                newer stock.
-              </Typography>
-
-              <FormControl fullWidth>
-                <InputLabel id="lot-select-label">Lot</InputLabel>
-                <Select
-                  labelId="lot-select-label"
-                  value={lotId ?? ''}
-                  label="Lot"
-                  onChange={e => setLotId(Number(e.target.value))}
-                >
-                  {lots.map(lot => (
-                    <MenuItem key={lot.lot_id} value={lot.lot_id}>
-                      Lot #{lot.lot_id} — {lot.remaining_quantity} / {lot.quantity}{' '}
-                      {lot.supplier_unit || unit} left
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-
-              <TextField
-                label={`Quantity (${unit})`}
-                type="number"
-                value={quantity}
-                onChange={e => setQuantity(e.target.value)}
-                fullWidth
-                inputProps={{ min: 0, step: '0.01' }}
-              />
-
-              <FormControl fullWidth>
-                <InputLabel id="usage-type-label">Usage type</InputLabel>
-                <Select
-                  labelId="usage-type-label"
-                  value={usageType}
-                  label="Usage type"
-                  onChange={e => setUsageType(e.target.value)}
-                >
-                  {usageOptions.map(opt => (
-                    <MenuItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </>
-          )}
-
-          <TextField
-            label="Notes (optional)"
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            fullWidth
-            multiline
-            minRows={2}
-          />
-
-          <Stack spacing={0.5}>
-            <Typography variant="body2" color="text.secondary">
-              Quantity on hand in inventory: {inventoryQuantity} {unit}
-            </Typography>
-            {mode === 'lot-adjust' && selectedLot && (
-              <Typography variant="body2" color="text.secondary">
-                Lot #{selectedLot.lot_id} remaining: {selectedLot.remaining_quantity}{' '}
-                {selectedLot.supplier_unit || unit}
-              </Typography>
-            )}
-          </Stack>
-
-          {error && <Alert severity="error">{error}</Alert>}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button variant="contained" onClick={handleSubmit} disabled={loading || lots.length === 0}>
-          {loading ? 'Saving...' : mode === 'review' ? 'Set current stock' : 'Submit adjustment'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title={mode === 'review' ? 'Set current stock' : `Adjust stock for ${inventoryName}`}
+      pending={loading}
+      actions={
+        <>
+          <Button onPress={onClose} isDisabled={loading}>
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            onPress={handleSubmit}
+            pending={loading}
+            isDisabled={mode === 'lot-adjust' && !lots.length}
+          >
+            {loading ? 'Saving…' : mode === 'review' ? 'Set current stock' : 'Submit adjustment'}
+          </Button>
+        </>
+      }
+    >
+      <div className={s.stack}>
+        <p className={s.muted}>
+          {mode === 'review'
+            ? 'Count what is physically on hand now. The system compares the count with inventory and records the difference.'
+            : 'Adjust the selected lot only. Choose the correct lot before recording a movement.'}
+        </p>
+        {reviewDiscrepancy && mode === 'review' && (
+          <Notice tone="warning">
+            Inventory: {reviewDiscrepancy.current_quantity_on_hand} {unit}. Required for the failed
+            deduction: {reviewDiscrepancy.required_quantity} {unit}. Shortfall:{' '}
+            {reviewDiscrepancy.shortfall_quantity} {unit}.
+          </Notice>
+        )}
+        {mode === 'review' ? (
+          <>
+            <Field
+              label={`Current counted stock (${unit})`}
+              type="number"
+              min="0"
+              step="any"
+              value={countedQuantity}
+              onChange={event => setCountedQuantity(event.target.value)}
+              required
+            />
+            <SelectField
+              label="Reason"
+              value={reason}
+              onChange={setReason}
+              options={reviewReasonOptions.map(option => ({
+                id: option.value,
+                label: option.label,
+              }))}
+            />
+          </>
+        ) : (
+          <>
+            <SelectField
+              label="Lot"
+              value={lotId == null ? null : String(lotId)}
+              onChange={value => setLotId(Number(value))}
+              options={lots.map(lot => ({
+                id: String(lot.lot_id),
+                label: `Lot #${lot.lot_id} — ${lot.remaining_quantity} ${unit} remaining`,
+              }))}
+            />
+            <Field
+              label={`Quantity (${unit})`}
+              type="number"
+              min="0"
+              step="any"
+              value={quantity}
+              onChange={event => setQuantity(event.target.value)}
+              required
+            />
+            <SelectField
+              label="Usage type"
+              value={usageType}
+              onChange={setUsageType}
+              options={usageOptions.map(option => ({ id: option.value, label: option.label }))}
+            />
+          </>
+        )}
+        <TextareaField
+          label="Notes (optional)"
+          value={notes}
+          onChange={event => setNotes(event.target.value)}
+        />
+        <p className={s.muted}>
+          Quantity on hand in inventory: {inventoryQuantity} {unit}
+        </p>
+        {mode === 'lot-adjust' && selectedLot && (
+          <p className={s.muted}>
+            Lot #{selectedLot.lot_id} remaining: {selectedLot.remaining_quantity} {unit}
+          </p>
+        )}
+        {error && <Notice tone="error">{error}</Notice>}
+      </div>
+    </ModalDialog>
   );
 };
-
 export default LotAdjustDialog;

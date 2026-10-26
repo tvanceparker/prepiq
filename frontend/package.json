@@ -16,8 +16,11 @@
     "chart.js": "^4.5.0",
     "clsx": "^2.1.1",
     "date-fns": "^3.6.0",
+    "dayjs": "1.11.13",
+    "lucide-react": "1.61.0",
     "material-react-table": "^3.2.1",
     "react": "18.2.0",
+    "react-aria-components": "1.22.1",
     "react-chartjs-2": "^5.3.0",
     "react-dom": "18.2.0",
     "react-router-dom": "^6.26.1",
@@ -25,8 +28,7 @@
     "react-toastify": "^11.0.5",
     "recharts": "^3.1.0",
     "yup": "^1.6.1",
-    "zustand": "^5.0.6",
-    "dayjs": "1.11.13"
+    "zustand": "^5.0.6"
   },
   "scripts": {
     "start": "react-scripts start",
@@ -34,7 +36,9 @@
     "test": "react-scripts test --watchman=false",
     "eject": "react-scripts eject",
     "typecheck": "tsc --noEmit",
-    "check:structure": "node scripts/check-source-boundaries.cjs && node ../scripts/check_client_structure.cjs",
+    "check:structure": "node scripts/check-source-boundaries.cjs && node ../scripts/check_client_structure.cjs && node scripts/check-ui-boundaries.cjs",
+    "inventory:ui": "node scripts/inventory-ui.cjs",
+    "test:ui": "node scripts/smoke-ui.cjs",
     "lint": "eslint src --ext .js,.jsx,.ts,.tsx --max-warnings=0"
   },
   "eslintConfig": {
@@ -56,6 +60,7 @@
     ]
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@playwright/test": "^1.54.2",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.6.3",

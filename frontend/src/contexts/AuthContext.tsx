@@ -12,12 +12,12 @@ import useApplyTheme from '../hooks/useApplyTheme';
 import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
 import type { AuthContextType, Preferences, ThemeMode } from '../interfaces/auth';
 
-const DEFAULT_PREFERENCES: Preferences = { theme: 'light', auto_logout_minutes: 30 };
+const DEFAULT_PREFERENCES: Preferences = { theme: 'dark', auto_logout_minutes: 30 };
 
 function normalizePreferences(value: Partial<Preferences> | null): Preferences {
   const minutes = value?.auto_logout_minutes;
   return {
-    theme: ['light', 'dark', 'system'].includes(value?.theme ?? '') ? value!.theme! : 'light',
+    theme: ['light', 'dark', 'system'].includes(value?.theme ?? '') ? value!.theme! : 'dark',
     auto_logout_minutes:
       typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 120
         ? minutes
@@ -43,7 +43,7 @@ export const AuthContext = createContext<AuthContextType>({
   loading: true,
   preferences: DEFAULT_PREFERENCES,
   setPreferences: () => {},
-  theme: 'light',
+  theme: 'dark',
   setTheme: () => {},
   login: async () => {},
   logout: async () => {},
@@ -64,15 +64,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
-    const unsubscribe = subscribeSessionChange(nextToken => {
-      const next = nextToken
-        ? readStoredSession()
-        : {
-            token: null,
-            tier: null,
-            user: null,
-            preferences: DEFAULT_PREFERENCES,
-          };
+    const unsubscribe = subscribeSessionChange(() => {
+      // Appearance remains a browser preference when the account is signed out.
+      const next = readStoredSession();
       const previous = identity.current;
       if (
         !next.user ||
@@ -130,7 +124,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Local logout completes immediately even if the server is unavailable.
     const pendingLogout = logoutRequest(token);
     clearAuthSession();
-    localStorage.setItem('preferences', JSON.stringify(DEFAULT_PREFERENCES));
     try {
       await pendingLogout;
     } catch {

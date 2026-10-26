@@ -305,23 +305,23 @@ test('the receipt dialog defaults to today and preserves entered quantities afte
       <PurchaseOrders />
     </QueryClientProvider>
   );
-  fireEvent.click(await screen.findByRole('tab', { name: /Pending/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Pending #5/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Receive Order' }));
-  const dialog = screen.getByRole('dialog', { name: 'Receive Order' });
+  fireEvent.click(await screen.findByRole('button', { name: /^Pending/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /PO #5/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Receive order' }));
+  const dialog = screen.getByRole('dialog', { name: 'Receive PO #5' });
   expect(within(dialog).getByLabelText('Actual delivery date')).toHaveValue(
     dayjs().format('YYYY-MM-DD')
   );
-  fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Received Tomato' }), {
+  fireEvent.change(within(dialog).getByRole('spinbutton', { name: 'Received Tomato (kg)' }), {
     target: { value: '2.5' },
   });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm Receipt' }));
-  expect(await screen.findByText('Receipt could not be saved.')).toBeInTheDocument();
-  expect(within(dialog).getByRole('spinbutton', { name: 'Received Tomato' })).toHaveValue(2.5);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm receipt' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Receipt could not be saved.');
+  expect(within(dialog).getByRole('spinbutton', { name: 'Received Tomato (kg)' })).toHaveValue(2.5);
   mocked.receivePurchaseOrder.mockResolvedValueOnce(summary);
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm Receipt' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm receipt' }));
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Receive Order' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Receive PO #5' })).not.toBeInTheDocument()
   );
   expect(
     mocked.receivePurchaseOrder.mock.calls.map(([, payload]) => payload?.received_items)
@@ -341,9 +341,9 @@ test('a failed order query displays a retryable error rather than an empty queue
       <PurchaseOrders />
     </QueryClientProvider>
   );
-  expect(await screen.findByText('Unable to load purchase orders.')).toBeInTheDocument();
-  expect(screen.queryByText('No cart orders')).not.toBeInTheDocument();
+  expect(await screen.findByText(/Orders could not be loaded/)).toBeInTheDocument();
+  expect(screen.queryByText('No draft orders')).not.toBeInTheDocument();
   mocked.getPurchaseOrders.mockResolvedValue([]);
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByText('No cart orders')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry orders' }));
+  expect(await screen.findByText('No draft orders')).toBeInTheDocument();
 });

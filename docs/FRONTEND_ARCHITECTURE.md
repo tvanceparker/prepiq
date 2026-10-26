@@ -2,9 +2,11 @@
 
 ## Runtime and ownership
 
-The web client uses React 18, React Router, TanStack Query and MUI. CRA starts at `frontend/src/index.tsx`; duplicate JavaScript entry/theme/settings implementations and the unused custom webpack configuration are retired. A module has one runtime implementation. Ambient MUI extensions live in `interfaces/mui.d.ts`, where the compiler includes them independently of the entry file.
+The web client uses React 18, React Router and TanStack Query. The operations-console pilot uses PrepIQ-owned React Aria components, CSS Modules, Lucide and TanStack Table. The shell, Daily Overview, Inventory and Purchase Orders are migrated; MUI remains for other pages pending pilot review. See [the redesign record](WEB_UI_REDESIGN.md) and [complete source inventory](WEB_UI_INVENTORY.csv).
 
-The provider order is BrowserRouter → QueryClientProvider → AuthProvider → MUI theme → App. AuthProvider resolves a stored light/dark/system preference for both MUI and the document theme.
+CRA starts at `frontend/src/index.tsx`; duplicate JavaScript entry/theme/settings implementations and the unused custom webpack configuration are retired. A module has one runtime implementation. Ambient legacy MUI extensions remain in `interfaces/mui.d.ts` until the final consumers migrate.
+
+The provider order is BrowserRouter → QueryClientProvider → AuthProvider → legacy MUI theme → App. AuthProvider resolves a stored light/dark/system preference for the document's data-theme attribute and the legacy provider. Dark is the fallback; existing explicit choices survive sign-out. The new UI reads semantic CSS variables from `ui/tokens.css`.
 
 Page modules load lazily behind a shared accessible loading state, keeping chart/table implementations out of the initial login bundle.
 

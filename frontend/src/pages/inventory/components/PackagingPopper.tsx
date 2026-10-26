@@ -1,108 +1,73 @@
-import React from 'react';
-import { Popper, Paper, Typography, Button, Stack, Grow, ClickAwayListener } from '@mui/material';
-import QuantityChip from './QuantityChip';
-import { LotBreakdown } from '../../../interfaces/inventory';
+import type { LotBreakdown } from '../../../interfaces/inventory';
+import { Button, ModalDialog } from '../../../ui/controls';
+import { EmptyState, Panel, Workspace, workspaceStyles as s } from '../../../ui/workspace';
 
-interface PackagingPopperProps {
-  anchorEl: HTMLElement | null;
-  lots: LotBreakdown[];
-  batchRecipeId: number | null;
-  onClose: () => void;
-  onChipClick: (event: React.MouseEvent<HTMLDivElement>, lotId: number, type: string) => void;
-  onAdjustLot: (lotId: number) => void;
-}
-
-const PackagingPopper: React.FC<PackagingPopperProps> = ({
-  anchorEl,
+export default function PackagingPopper({
+  open,
   lots,
   batchRecipeId,
   onClose,
   onChipClick,
   onAdjustLot,
-}) => {
-  const open = Boolean(anchorEl);
-  const id = open ? 'packaging-popper' : undefined;
-
+}: {
+  open: boolean;
+  lots: LotBreakdown[];
+  batchRecipeId: number | null;
+  onClose: () => void;
+  onChipClick: (lotId: number, type: 'added' | 'used' | 'wasted') => void;
+  onAdjustLot: (lotId: number) => void;
+}) {
   return (
-    <Popper
-      id={id}
+    <ModalDialog
       open={open}
-      anchorEl={anchorEl}
-      placement="bottom-start"
-      style={{ zIndex: 1300 }}
-      transition
+      onClose={onClose}
+      title="Packaging breakdown"
+      wide
+      actions={<Button onPress={onClose}>Close</Button>}
     >
-      {({ TransitionProps }) => (
-        <ClickAwayListener onClickAway={onClose}>
-          <Grow {...TransitionProps} timeout={200}>
-            <Paper
-              sx={{
-                p: 3,
-                maxWidth: 420,
-              }}
-              elevation={6}
-            >
-              <Typography variant="h6" mb={2}>
-                Packaging Breakdown
-              </Typography>
-              {lots.length === 0 ? (
-                <Typography>No packaging info available</Typography>
-              ) : (
-                lots.map(lot => (
-                  <Paper key={lot.lot_id} variant="outlined" sx={{ mb: 2, p: 2 }}>
-                    <Typography variant="subtitle2" gutterBottom>
-                      Lot #{lot.lot_id} - {batchRecipeId ? 'Made on' : 'Delivered'}:{' '}
-                      {lot.delivery_date}
-                    </Typography>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" mb={1}>
-                      <QuantityChip
-                        label="Qty"
-                        quantity={lot.quantity}
-                        type="added"
-                        onClick={e => onChipClick(e, lot.lot_id, 'added')}
-                      />
-                      <QuantityChip
-                        label="Used"
-                        quantity={lot.used_quantity}
-                        type="used"
-                        onClick={e => onChipClick(e, lot.lot_id, 'used')}
-                      />
-                      <QuantityChip
-                        label="Wasted"
-                        quantity={lot.wasted_quantity}
-                        type="wasted"
-                        onClick={e => onChipClick(e, lot.lot_id, 'wasted')}
-                      />
-                    </Stack>
-                    <Typography variant="body2" color="text.secondary">
-                      Remaining: {lot.remaining_quantity} {lot.unit || lot.supplier_unit}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Approx. Packages Remaining: {lot.approx_packages_remaining}
-                    </Typography>
-                    <Stack direction="row" justifyContent="flex-end" mt={1.5}>
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => onAdjustLot(lot.lot_id)}
-                      >
-                        Adjust this lot
-                      </Button>
-                    </Stack>
-                  </Paper>
-                ))
-              )}
-              <Stack direction="row" justifyContent="flex-end" mt={2}>
-                <Button size="small" variant="outlined" onClick={onClose}>
-                  Close
+      <Workspace>
+        {lots.length ? (
+          lots.map(lot => (
+            <Panel
+              key={lot.lot_id}
+              title={`Lot #${lot.lot_id}`}
+              description={`${batchRecipeId ? 'Made on' : 'Delivered'}: ${lot.delivery_date}`}
+              actions={
+                <Button size="small" onPress={() => onAdjustLot(lot.lot_id)}>
+                  Adjust this lot
                 </Button>
-              </Stack>
-            </Paper>
-          </Grow>
-        </ClickAwayListener>
-      )}
-    </Popper>
+              }
+            >
+              <div className={s.stack}>
+                <div className={s.actions}>
+                  <Button size="small" onPress={() => onChipClick(lot.lot_id, 'added')}>
+                    Received {lot.quantity} {lot.unit}
+                  </Button>
+                  <Button size="small" onPress={() => onChipClick(lot.lot_id, 'used')}>
+                    Used {lot.used_quantity} {lot.unit}
+                  </Button>
+                  <Button size="small" onPress={() => onChipClick(lot.lot_id, 'wasted')}>
+                    Wasted {lot.wasted_quantity} {lot.unit}
+                  </Button>
+                </div>
+                <p>
+                  Remaining:{' '}
+                  <strong>
+                    {lot.remaining_quantity} {lot.unit || lot.supplier_unit}
+                  </strong>
+                </p>
+                <p className={s.muted}>
+                  Approx. packages remaining: {lot.approx_packages_remaining ?? 'Unavailable'}
+                </p>
+              </div>
+            </Panel>
+          ))
+        ) : (
+          <EmptyState title="No packaging information">
+            This stock row has no lots to display.
+          </EmptyState>
+        )}
+      </Workspace>
+    </ModalDialog>
   );
-};
-
-export default PackagingPopper;
+}

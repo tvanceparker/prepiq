@@ -16,8 +16,15 @@ jest.mock('./hooks/useInventoryTable', () => ({
 }));
 jest.mock('./components/PackagingPopper', () => () => null);
 jest.mock('./components/ChipInfoPopper', () => () => null);
-jest.mock('./components/LotAdjustDialog', () => ({ open, inventoryId, defaultLotId }: any) =>
-  open ? <div data-testid="count-target">{inventoryId}:{defaultLotId}</div> : null
+jest.mock(
+  './components/LotAdjustDialog',
+  () =>
+    ({ open, inventoryId, defaultLotId }: any) =>
+      open ? (
+        <div data-testid="count-target">
+          {inventoryId}:{defaultLotId}
+        </div>
+      ) : null
 );
 
 const mockNavigate = jest.fn();
@@ -148,7 +155,9 @@ describe('InventoryTable helpers', () => {
 });
 
 describe('InventoryTable', () => {
-  beforeEach(() => { mockLocation = { pathname: '/inventory/table', state: null }; });
+  beforeEach(() => {
+    mockLocation = { pathname: '/inventory/table', state: null };
+  });
   it('renders stock-watch messaging and quantity pack context', () => {
     mockedUseInventoryTable.mockReturnValue({
       inventory: [baseInventoryItem],
@@ -194,15 +203,55 @@ describe('InventoryTable', () => {
   it('opens the actual inventory record and lot when navigating from an ingredient stock ledger', () => {
     mockLocation = { pathname: '/inventory/table', state: { focusStock: { ingredientId: 101 } } };
     mockedUseInventoryTable.mockReturnValue({
-      inventory: [baseInventoryItem], loading: false, error: null, stockLevels: [], stockLoading: false,
-      stockError: null, discrepancies: [], discrepancyLoading: false, discrepancyError: null,
-      adjustInventory: jest.fn(), setCurrentStock: jest.fn(), adjusting: false,
-      refreshInventory: jest.fn(), refreshStockLevels: jest.fn(), refreshDiscrepancies: jest.fn(),
+      inventory: [baseInventoryItem],
+      loading: false,
+      error: null,
+      stockLevels: [],
+      stockLoading: false,
+      stockError: null,
+      discrepancies: [],
+      discrepancyLoading: false,
+      discrepancyError: null,
+      adjustInventory: jest.fn(),
+      setCurrentStock: jest.fn(),
+      adjusting: false,
+      refreshInventory: jest.fn(),
+      refreshStockLevels: jest.fn(),
+      refreshDiscrepancies: jest.fn(),
     });
-    render(<ThemeProvider theme={createTheme()}><InventoryTable /></ThemeProvider>);
+    render(
+      <ThemeProvider theme={createTheme()}>
+        <InventoryTable />
+      </ThemeProvider>
+    );
     // The ingredient is 101; its stock row is 1 and the available lot is 10.
     expect(screen.getByTestId('count-target')).toHaveTextContent('1:10');
     expect(screen.getByText('12 lb')).toBeInTheDocument();
     expect(mockNavigate).toHaveBeenCalledWith('/inventory/table', { replace: true, state: null });
   });
+});
+
+test('failed discrepancy reads do not label stock as up to date', () => {
+  mockedUseInventoryTable.mockReturnValue({
+    inventory: [baseInventoryItem],
+    loading: false,
+    error: null,
+    stockLevels: [],
+    stockLoading: false,
+    stockError: null,
+    discrepancies: [],
+    discrepancyLoading: false,
+    discrepancyError: new Error('Unavailable'),
+    adjustInventory: jest.fn(),
+    setCurrentStock: jest.fn(),
+    adjusting: false,
+    refreshInventory: jest.fn(),
+    refreshStockLevels: jest.fn(),
+    refreshDiscrepancies: jest.fn(),
+  });
+  mockLocation = { pathname: '/inventory/table', state: null };
+  render(<InventoryTable />);
+  expect(screen.getByText('Review unavailable')).toBeInTheDocument();
+  expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('Review state could not be loaded');
 });

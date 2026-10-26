@@ -1,27 +1,8 @@
 import { useState } from 'react';
-import {
-  Box,
-  Paper,
-  Stack,
-  Typography,
-  Button,
-  IconButton,
-  TextField,
-  Autocomplete,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Alert,
-  Chip,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import DeleteIcon from '@mui/icons-material/Delete';
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
-import RemoveIcon from '@mui/icons-material/Remove';
-import dayjs from 'dayjs';
+import { Minus, Plus, Trash2, X } from 'lucide-react';
+import { Button, Field, ModalDialog, ComboBoxField, Badge, Notice } from '../../../ui/controls';
+import { DataTable, type ColumnDef } from '../../../ui/DataTable';
+import { Panel, workspaceStyles as s } from '../../../ui/workspace';
 import type {
   PurchaseOrder,
   PurchaseOrderItem,
@@ -30,11 +11,11 @@ import type {
 import type { PurchaseOrdersActions } from '../hooks/usePurchaseOrders';
 import {
   getOrderSourceLabel,
+  getSupplierLabel,
+  formatOrderDateLabel,
   getExplanationEmptyState,
-  getReviewItemWarnings,
-  formatExplanationValue,
-  formatSelectionRule,
 } from './purchaseOrderPresentation';
+import ReorderExplanation from './ReorderExplanation';
 
 interface PurchaseOrderEditorProps {
   order: PurchaseOrder;
@@ -45,6 +26,7 @@ interface PurchaseOrderEditorProps {
     | 'updateItemMut'
     | 'removeItemMut'
     | 'deleteOrderMut'
+    | 'deleteError'
     | 'updateStatusMut'
     | 'showToast'
   >;
@@ -137,607 +119,312 @@ export default function PurchaseOrderEditor({
     );
   };
 
-  const total = (order.items || []).reduce((s, it) => s + (Number(it.total_item_price) || 0), 0);
-  const reviewItems = order.review_context?.explanation_items || [];
-  const sourceLabel = getOrderSourceLabel(order.review_context?.source_type);
-  const workspaceScrollSx = {
-    flex: 1,
-    minHeight: 0,
-    overflowY: 'auto',
-    pr: { md: 0.5 },
-    mr: { md: -0.5 },
-  };
-  const nudgeDraftItemQuantity = (item: PurchaseOrderItem, delta: number) => {
-    const nextQty = Math.max(1, Number(item.quantity_ordered) + delta);
+  const total = order.items.reduce((sum, item) => sum + (Number(item.total_item_price) || 0), 0);
+  const draft = order.status === 'cart';
+  const busy =
+    addItemMut.isPending ||
+    updateItemMut.isPending ||
+    removeItemMut.isPending ||
+    deleteOrderMut.isPending ||
+    updateStatusMut.isPending;
+  const nudge = (item: PurchaseOrderItem, delta: number) =>
     updateItemMut.mutate({
       order_id: order.order_id,
       order_item_id: item.order_item_id,
-      updates: {
-        quantity_ordered: nextQty,
-      },
+      updates: { quantity_ordered: Math.max(1, item.quantity_ordered + delta) },
     });
-  };
-
-  const explanationSection = (
-    <Box>
-      <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1.25 }}>
-        Why This Order Exists
-      </Typography>
-      {reviewItems.length > 0 ? (
-        <Stack spacing={1.5}>
-          {reviewItems.map(item => {
-            const explanation = item.explanation;
-            const warnings = getReviewItemWarnings(explanation);
-            return (
-              <Paper
-                key={`${item.supplier_id}-${item.ingredient_id}`}
-                variant="outlined"
-                sx={{ p: 2 }}
-              >
-                <Stack spacing={0.75}>
-                  <Stack
-                    direction={{ xs: 'column', md: 'row' }}
-                    justifyContent="space-between"
-                    spacing={1}
-                  >
-                    <Box>
-                      <Typography variant="body1" fontWeight={600}>
-                        {item.ingredient_name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {item.quantity_to_order ?? 0} {item.unit || ''}
-                        {item.packs_to_order ? ` • ${item.packs_to_order} packs` : ''}
-                      </Typography>
-                    </Box>
-                    {typeof item.line_total === 'number' && (
-                      <Typography variant="subtitle2" fontWeight={700} color="primary.main">
-                        ${item.line_total.toFixed(2)}
-                      </Typography>
-                    )}
-                  </Stack>
-                  {explanation?.summary && (
-                    <Typography variant="body2" color="text.secondary">
-                      {explanation.summary}
-                    </Typography>
-                  )}
-                  {explanation && (
-                    <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: 'background.default' }}>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        Stock {formatExplanationValue(explanation.why_reorder.current_stock)}{' '}
-                        {explanation.why_reorder.current_unit} vs reorder point{' '}
-                        {formatExplanationValue(explanation.why_reorder.reorder_point)}.
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        Lead {formatExplanationValue(explanation.why_reorder.lead_demand)} + shelf{' '}
-                        {formatExplanationValue(explanation.why_reorder.shelf_demand)} + safety{' '}
-                        {formatExplanationValue(explanation.why_reorder.safety_stock)} = target{' '}
-                        {formatExplanationValue(explanation.why_reorder.reorder_target)}.
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        ABC {explanation.policy_factors.abc_class} x{' '}
-                        {formatExplanationValue(explanation.policy_factors.abc_multiplier)}; MOQ
-                        floor {formatExplanationValue(explanation.policy_factors.moq_floor)}; final
-                        before packs{' '}
-                        {formatExplanationValue(
-                          explanation.quantity_factors.final_quantity_before_pack_rounding
-                        )}
-                        .
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {formatExplanationValue(explanation.quantity_factors.packs_to_order)} packs
-                        x {formatExplanationValue(explanation.quantity_factors.quantity_per_pack)}{' '}
-                        {explanation.quantity_factors.supplier_unit} ={' '}
-                        {formatExplanationValue(
-                          explanation.quantity_factors.total_quantity_ordered
-                        )}{' '}
-                        {explanation.quantity_factors.supplier_unit}.
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        Supplier: {explanation.supplier_factors.selected_supplier} (
-                        {formatSelectionRule(explanation.supplier_factors.selection_rule)}).
-                      </Typography>
-                      {warnings.length > 0 && (
-                        <Typography
-                          variant="caption"
-                          color="warning.main"
-                          display="block"
-                          sx={{ mt: 0.5 }}
-                        >
-                          Assumptions: {warnings.join(', ')}.
-                        </Typography>
-                      )}
-                    </Box>
-                  )}
-                </Stack>
-              </Paper>
-            );
-          })}
-        </Stack>
-      ) : (
-        <Paper variant="outlined" sx={{ p: 2, bgcolor: 'background.default' }}>
-          <Typography variant="body2" color="text.secondary">
-            {getExplanationEmptyState(order.review_context?.source_type)}
-          </Typography>
-        </Paper>
-      )}
-    </Box>
-  );
-
-  const itemsTable = (
-    <Table size="small">
-      <TableHead>
-        <TableRow>
-          <TableCell>Ingredient</TableCell>
-          <TableCell align="right">Qty</TableCell>
-          <TableCell align="right">Received</TableCell>
-          <TableCell>Unit</TableCell>
-          <TableCell align="right">Unit Price</TableCell>
-          <TableCell align="right">Line Total</TableCell>
-          <TableCell align="center">Actions</TableCell>
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {(order.items || []).map(it => {
-          const isEditing = editingId === it.order_item_id;
-          const qtyVal = isEditing ? editQty : it.quantity_ordered.toString();
-          const lineTotal = Number(qtyVal || 0) * Number(it.unit_price || 0);
-
-          return (
-            <TableRow
-              key={it.order_item_id}
-              hover={order.status === 'cart'}
-              onClick={() => beginEdit(it)}
-              sx={{ cursor: order.status === 'cart' ? 'pointer' : 'default' }}
-              selected={isEditing}
-            >
-              <TableCell>{it.ingredient_name}</TableCell>
-              <TableCell align="right" sx={{ width: 120 }}>
-                {isEditing ? (
-                  <TextField
-                    size="small"
-                    type="number"
-                    value={qtyVal}
-                    onChange={e => setEditQty(e.target.value)}
-                    inputProps={{ min: 0, step: '0.01' }}
-                  />
-                ) : (
-                  it.quantity_ordered
-                )}
-              </TableCell>
-              <TableCell align="right" sx={{ width: 120 }}>
-                {it.quantity_received !== null && it.quantity_received !== undefined ? (
-                  <Typography
-                    color={
-                      it.variance_status === 'short'
-                        ? 'warning.main'
-                        : it.variance_status === 'over'
-                          ? 'info.main'
-                          : 'text.primary'
-                    }
-                    fontWeight={it.variance_status && it.variance_status !== 'matched' ? 700 : 400}
-                  >
-                    {it.quantity_received}
-                  </Typography>
-                ) : (
-                  '—'
-                )}
-              </TableCell>
-              <TableCell sx={{ width: 120 }}>{it.unit}</TableCell>
-              <TableCell align="right" sx={{ width: 140 }}>
-                {`$${Number(it.unit_price).toFixed(2)}`}
-              </TableCell>
-              <TableCell align="right">${lineTotal.toFixed(2)}</TableCell>
-              <TableCell align="center">
-                {isEditing ? (
-                  <Stack direction="row" spacing={0.5} justifyContent="center">
-                    <IconButton
-                      size="small"
-                      color="success"
-                      onClick={e => {
-                        e.stopPropagation();
-                        saveEdit();
-                      }}
-                      disabled={updateItemMut.isPending}
-                    >
-                      <CheckIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="inherit"
-                      onClick={e => {
-                        e.stopPropagation();
-                        cancelEdit();
-                      }}
-                      disabled={updateItemMut.isPending}
-                    >
-                      <CloseIcon fontSize="small" />
-                    </IconButton>
-                  </Stack>
-                ) : (
-                  <IconButton
-                    color="error"
-                    size="small"
-                    onClick={e => {
-                      e.stopPropagation();
-                      removeItemMut.mutate({
-                        order_id: order.order_id,
-                        order_item_id: it.order_item_id,
-                      });
-                    }}
-                    disabled={order.status !== 'cart'}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                )}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-        <TableRow>
-          <TableCell colSpan={5} align="right" sx={{ fontWeight: 600, borderBottom: 'none' }}>
-            Total
-          </TableCell>
-          <TableCell align="right" sx={{ fontWeight: 600, borderBottom: 'none' }}>
-            ${total.toFixed(2)}
-          </TableCell>
-          <TableCell sx={{ borderBottom: 'none' }} />
-        </TableRow>
-      </TableBody>
-    </Table>
-  );
-
-  return (
-    <Stack spacing={2.5} sx={{ height: '100%', minHeight: 0 }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
-        <Box>
-          <Typography variant="h6">Order #{order.order_id}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {order.supplier_name}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} flexWrap="wrap">
-          <Chip
-            label={order.status.toUpperCase()}
-            color={order.status === 'pending' ? 'warning' : 'default'}
-          />
-          <Chip label={sourceLabel} variant="outlined" color="primary" />
-          {order.review_context?.source_run_date && (
-            <Chip
-              label={`Run ${dayjs(order.review_context.source_run_date).format('MMM D')}`}
-              variant="outlined"
+  const columns: ColumnDef<PurchaseOrderItem>[] = [
+    { accessorKey: 'ingredient_name', header: 'Ingredient', size: 200 },
+    {
+      accessorKey: 'quantity_ordered',
+      header: 'Ordered',
+      size: 280,
+      cell: ({ row }) =>
+        editingId === row.original.order_item_id ? (
+          <div className={s.stack}>
+            <Field
+              label={`Quantity for ${row.original.ingredient_name}`}
+              value={editQty}
+              inputMode="decimal"
+              onChange={event => setEditQty(event.target.value)}
+              disabled={busy}
             />
-          )}
-        </Stack>
-      </Stack>
-
-      {order.expected_delivery_stale && order.expected_delivery_status_message && (
-        <Alert severity="warning">{order.expected_delivery_status_message}</Alert>
-      )}
-
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5}>
-        <Paper variant="outlined" sx={{ p: 1.5, flex: 1, bgcolor: 'background.default' }}>
-          <Typography variant="caption" color="text.secondary">
-            Order Date
-          </Typography>
-          <Typography variant="subtitle1" fontWeight={700}>
-            {dayjs(order.order_date).format('MMM D, YYYY')}
-          </Typography>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 1.5, flex: 1, bgcolor: 'background.default' }}>
-          <Typography variant="caption" color="text.secondary">
-            Expected Delivery
-          </Typography>
-          <Typography variant="subtitle1" fontWeight={700}>
-            {order.expected_delivery_date
-              ? dayjs(order.expected_delivery_date).format('MMM D, YYYY')
-              : '-'}
-          </Typography>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 1.5, flex: 1, bgcolor: 'background.default' }}>
-          <Typography variant="caption" color="text.secondary">
-            Items
-          </Typography>
-          <Typography variant="subtitle1" fontWeight={700}>
-            {order.items.length}
-          </Typography>
-        </Paper>
-        <Paper variant="outlined" sx={{ p: 1.5, flex: 1, bgcolor: 'background.default' }}>
-          <Typography variant="caption" color="text.secondary">
-            Total
-          </Typography>
-          <Typography variant="subtitle1" fontWeight={700} color="primary.main">
-            ${total.toFixed(2)}
-          </Typography>
-        </Paper>
-      </Stack>
-
-      {order.notes && (
-        <Paper variant="outlined" sx={{ p: 2, bgcolor: 'background.default' }}>
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.5 }}>
-            Notes
-          </Typography>
-          <Typography variant="body2">{order.notes}</Typography>
-        </Paper>
-      )}
-
-      {order.status === 'cart' ? (
-        <Box sx={workspaceScrollSx}>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.45fr) minmax(320px, 0.95fr)' },
-              gap: 2,
-              alignItems: 'start',
-              pb: 0.5,
+            <div className={s.actions}>
+              <Button size="small" onPress={saveEdit} pending={updateItemMut.isPending}>
+                Save quantity
+              </Button>
+              <Button size="small" onPress={cancelEdit}>
+                Cancel edit
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className={s.actions}>
+            {draft && (
+              <Button
+                size="small"
+                aria-label={`Decrease ${row.original.ingredient_name}`}
+                onPress={() => nudge(row.original, -1)}
+                isDisabled={busy}
+              >
+                <Minus aria-hidden="true" />
+              </Button>
+            )}
+            <span>
+              {row.original.quantity_ordered} {row.original.unit}
+            </span>
+            {draft && (
+              <>
+                <Button
+                  size="small"
+                  aria-label={`Increase ${row.original.ingredient_name}`}
+                  onPress={() => nudge(row.original, 1)}
+                  isDisabled={busy}
+                >
+                  <Plus aria-hidden="true" />
+                </Button>
+                <Button size="small" onPress={() => beginEdit(row.original)} isDisabled={busy}>
+                  Edit quantity
+                </Button>
+              </>
+            )}
+          </div>
+        ),
+    },
+    {
+      accessorKey: 'unit_price',
+      header: 'Unit price',
+      size: 130,
+      cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}`,
+    },
+    {
+      accessorKey: 'total_item_price',
+      header: 'Line total',
+      size: 130,
+      cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}`,
+    },
+    ...(order.status === 'delivered'
+      ? [
+          {
+            id: 'received',
+            header: 'Receipt',
+            size: 200,
+            cell: ({ row }) => (
+              <div>
+                <strong>
+                  {row.original.quantity_received ?? 'Unavailable'} {row.original.unit}
+                </strong>
+                <p className={s.muted}>
+                  {row.original.variance_status || 'No variance recorded'}
+                  {row.original.variance_quantity != null
+                    ? ` · ${row.original.variance_quantity}`
+                    : ''}
+                </p>
+              </div>
+            ),
+          } as ColumnDef<PurchaseOrderItem>,
+        ]
+      : []),
+    ...(draft
+      ? [
+          {
+            id: 'remove',
+            header: 'Remove',
+            size: 100,
+            enableSorting: false,
+            enableColumnFilter: false,
+            cell: ({ row }) => (
+              <Button
+                size="small"
+                variant="danger"
+                aria-label={`Remove ${row.original.ingredient_name}`}
+                isDisabled={busy}
+                onPress={() =>
+                  removeItemMut.mutate({
+                    order_id: order.order_id,
+                    order_item_id: row.original.order_item_id,
+                  })
+                }
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            ),
+          } as ColumnDef<PurchaseOrderItem>,
+        ]
+      : []),
+  ];
+  return (
+    <Panel
+      title={`PO #${order.order_id}`}
+      description={getSupplierLabel(order.supplier_name, order.supplier_id)}
+      actions={
+        <Button iconOnly variant="ghost" aria-label="Close order workspace" onPress={onClose}>
+          <X aria-hidden="true" />
+        </Button>
+      }
+    >
+      <div className={s.stack}>
+        <div className={s.between}>
+          <Badge tone={draft ? undefined : order.status === 'pending' ? 'warning' : 'success'}>
+            {draft ? 'Draft' : order.status}
+          </Badge>
+          <Badge>{getOrderSourceLabel(order.review_context?.source_type)}</Badge>
+        </div>
+        <p className={s.muted}>
+          Ordered {formatOrderDateLabel(order.order_date)} · Expected{' '}
+          {order.expected_delivery_date
+            ? formatOrderDateLabel(order.expected_delivery_date)
+            : 'Not set'}
+          {order.actual_delivery_date
+            ? ` · Received ${formatOrderDateLabel(order.actual_delivery_date)}`
+            : ''}
+        </p>
+        <DataTable
+          label={`PO ${order.order_id} lines`}
+          data={order.items}
+          columns={columns}
+          getRowId={item => String(item.order_item_id)}
+          emptyMessage="No lines in this draft yet."
+          search={false}
+          filterable={false}
+        />
+        {draft && (
+          <form
+            className={s.stack}
+            onSubmit={event => {
+              event.preventDefault();
+              if (!busy) addItem();
             }}
           >
-            <Stack spacing={2} sx={{ minWidth: 0 }}>
-              <Paper variant="outlined" sx={{ p: 2.5 }}>
-                <Stack spacing={2}>
-                  <Box>
-                    <Typography variant="subtitle1" fontWeight={700}>
-                      Edit Draft Lines
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Keep working in the same draft-style workspace before you submit the order.
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap' }}>
-                    <Autocomplete
-                      options={ingredientNames}
-                      getOptionLabel={opt => opt.ingredient_name}
-                      value={selIngredient}
-                      onChange={(_, v) => setSelIngredient(v)}
-                      renderInput={params => (
-                        <TextField {...params} label="Ingredient" size="small" />
-                      )}
-                      sx={{ minWidth: 240 }}
-                    />
-                    <TextField
-                      size="small"
-                      label="Qty"
-                      value={qty}
-                      onChange={e => setQty(e.target.value)}
-                      sx={{ width: 100 }}
-                    />
-                    <TextField
-                      size="small"
-                      label="Unit"
-                      value={unit}
-                      onChange={e => setUnit(e.target.value)}
-                      sx={{ width: 120 }}
-                    />
-                    <TextField
-                      size="small"
-                      label="Unit Price"
-                      value={price}
-                      onChange={e => setPrice(e.target.value)}
-                      sx={{ width: 140 }}
-                    />
-                    <Button
-                      variant="contained"
-                      startIcon={<AddIcon />}
-                      onClick={addItem}
-                      disabled={addItemMut.isPending}
-                    >
-                      Add Item
-                    </Button>
-                  </Stack>
-                </Stack>
-              </Paper>
-
-              {explanationSection}
-
-              <Paper variant="outlined" sx={{ p: 1.5, overflow: 'hidden' }}>
-                {itemsTable}
-              </Paper>
-            </Stack>
-
-            <Paper
-              variant="outlined"
-              sx={{
-                p: 2.5,
-                height: 'fit-content',
-                bgcolor: 'background.paper',
+            <h3>Add a line</h3>
+            <div className={s.formGrid}>
+              <ComboBoxField
+                label="Ingredient"
+                value={selIngredient ? String(selIngredient.ingredient_id) : null}
+                onChange={value =>
+                  setSelIngredient(
+                    ingredientNames.find(item => item.ingredient_id === Number(value)) || null
+                  )
+                }
+                options={ingredientNames.map(item => ({
+                  id: String(item.ingredient_id),
+                  label: item.ingredient_name,
+                }))}
+                disabled={busy}
+              />
+              <Field
+                label="Qty"
+                value={qty}
+                inputMode="decimal"
+                onChange={event => setQty(event.target.value)}
+                disabled={busy}
+              />
+              <Field
+                label="Unit"
+                value={unit}
+                onChange={event => setUnit(event.target.value)}
+                disabled={busy}
+              />
+              <Field
+                label="Unit Price"
+                value={price}
+                inputMode="decimal"
+                onChange={event => setPrice(event.target.value)}
+                disabled={busy}
+              />
+            </div>
+            <div>
+              <Button type="submit" pending={addItemMut.isPending} isDisabled={busy}>
+                Add Item
+              </Button>
+            </div>
+          </form>
+        )}
+        <div className={s.between}>
+          <span className={s.muted}>{order.items.length} lines</span>
+          <strong className={s.statValue}>${total.toFixed(2)}</strong>
+        </div>
+        {order.notes && <p className={s.muted}>{order.notes}</p>}
+        <details className={s.details}>
+          <summary>Why this order exists</summary>
+          <div className={s.stack}>
+            {order.review_context?.explanation_items?.length ? (
+              order.review_context.explanation_items.map(item => (
+                <ReorderExplanation
+                  key={`${item.supplier_id}-${item.ingredient_id}`}
+                  name={item.ingredient_name}
+                  explanation={item.explanation}
+                />
+              ))
+            ) : (
+              <p className={s.muted}>
+                {getExplanationEmptyState(order.review_context?.source_type)}
+              </p>
+            )}
+          </div>
+        </details>
+        <div className={s.between}>
+          {draft && (
+            <Button
+              variant="danger"
+              onPress={() => {
+                deleteOrderMut.reset?.();
+                setConfirmDeleteDraft(true);
               }}
+              isDisabled={busy}
             >
-              <Stack spacing={1.5} sx={{ mb: 2 }}>
-                <Box>
-                  <Typography variant="subtitle1" fontWeight={700}>
-                    Current Draft
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Adjust quantities here, then submit once the draft looks right. Scratch drafts
-                    can be deleted in one step.
-                  </Typography>
-                </Box>
-                <Stack direction="row" spacing={1}>
-                  <Paper
-                    variant="outlined"
-                    sx={{ p: 1.25, flex: 1, bgcolor: 'background.default' }}
-                  >
-                    <Typography variant="caption" color="text.secondary">
-                      Items
-                    </Typography>
-                    <Typography variant="h6" fontWeight={700}>
-                      {order.items.length}
-                    </Typography>
-                  </Paper>
-                  <Paper
-                    variant="outlined"
-                    sx={{ p: 1.25, flex: 1, bgcolor: 'background.default' }}
-                  >
-                    <Typography variant="caption" color="text.secondary">
-                      Total
-                    </Typography>
-                    <Typography variant="h6" fontWeight={700} color="primary.main">
-                      ${total.toFixed(2)}
-                    </Typography>
-                  </Paper>
-                </Stack>
-              </Stack>
-
-              {confirmDeleteDraft && (
-                <Alert
-                  severity="warning"
-                  sx={{ mb: 2 }}
-                  action={
-                    <Button
-                      color="inherit"
-                      size="small"
-                      onClick={() => setConfirmDeleteDraft(false)}
-                    >
-                      Keep Draft
-                    </Button>
-                  }
-                >
-                  Deleting this draft removes every line item in the order. Use this when the draft
-                  was only temporary or built by mistake.
-                </Alert>
-              )}
-
-              <Stack spacing={1.25}>
-                {order.items.length === 0 ? (
-                  <Paper
-                    variant="outlined"
-                    sx={{
-                      p: 2.5,
-                      textAlign: 'center',
-                      bgcolor: 'background.default',
-                      color: 'text.secondary',
-                    }}
-                  >
-                    <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 0.5 }}>
-                      No lines in this draft yet
-                    </Typography>
-                    <Typography variant="body2">
-                      Add ingredients on the left and they will stay anchored here while you build.
-                    </Typography>
-                    <Button
-                      variant="outlined"
-                      color="error"
-                      startIcon={<DeleteIcon />}
-                      sx={{ mt: 1.5 }}
-                      onClick={() => setConfirmDeleteDraft(true)}
-                    >
-                      Delete Empty Draft
-                    </Button>
-                  </Paper>
-                ) : (
-                  order.items.map(item => (
-                    <Paper
-                      key={item.order_item_id}
-                      variant="outlined"
-                      sx={{ p: 1.5, bgcolor: 'background.default' }}
-                    >
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Box sx={{ flex: 1 }}>
-                          <Typography variant="body2" fontWeight={600}>
-                            {item.ingredient_name}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            ${Number(item.unit_price).toFixed(2)} per {item.unit}
-                          </Typography>
-                        </Box>
-                        <Stack direction="row" spacing={0.25} alignItems="center">
-                          <IconButton
-                            size="small"
-                            onClick={() => nudgeDraftItemQuantity(item, -1)}
-                            disabled={updateItemMut.isPending}
-                          >
-                            <RemoveIcon fontSize="small" />
-                          </IconButton>
-                          <Typography sx={{ minWidth: 34, textAlign: 'center' }}>
-                            {item.quantity_ordered}
-                          </Typography>
-                          <IconButton
-                            size="small"
-                            onClick={() => nudgeDraftItemQuantity(item, 1)}
-                            disabled={updateItemMut.isPending}
-                          >
-                            <AddIcon fontSize="small" />
-                          </IconButton>
-                        </Stack>
-                        <Typography variant="body2" sx={{ minWidth: 82, textAlign: 'right' }}>
-                          ${Number(item.total_item_price || 0).toFixed(2)}
-                        </Typography>
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={() =>
-                            removeItemMut.mutate({
-                              order_id: order.order_id,
-                              order_item_id: item.order_item_id,
-                            })
-                          }
-                          disabled={removeItemMut.isPending}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    </Paper>
-                  ))
-                )}
-              </Stack>
-
-              <Stack direction="row" spacing={1} sx={{ mt: 2.5 }}>
-                <Button
-                  variant="contained"
-                  disabled={updateStatusMut.isPending}
-                  onClick={() =>
-                    updateStatusMut.mutate({ order_id: order.order_id, status: 'pending' })
-                  }
-                >
-                  {updateStatusMut.isPending ? 'Submitting...' : 'Submit Draft'}
-                </Button>
-                <Button
-                  variant={confirmDeleteDraft ? 'contained' : 'outlined'}
-                  color="error"
-                  startIcon={<DeleteIcon />}
-                  onClick={() => {
-                    if (!confirmDeleteDraft) {
-                      setConfirmDeleteDraft(true);
-                      return;
-                    }
-                    deleteOrderMut.mutate(order.order_id);
-                  }}
-                  disabled={deleteOrderMut.isPending}
-                >
-                  {deleteOrderMut.isPending
-                    ? 'Deleting...'
-                    : confirmDeleteDraft
-                      ? 'Confirm Delete Draft'
-                      : 'Delete Draft'}
-                </Button>
-                <Button variant="text" color="inherit" onClick={() => onClose()}>
-                  Close
-                </Button>
-              </Stack>
-            </Paper>
-          </Box>
-        </Box>
-      ) : (
-        <Box sx={workspaceScrollSx}>
-          <Stack spacing={2.5} sx={{ pb: 0.5 }}>
-            {explanationSection}
-
-            {itemsTable}
-
-            <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
-              {order.status === 'pending' && (
-                <Button variant="outlined" onClick={() => onReceive(order)}>
-                  Receive Order
-                </Button>
-              )}
-              {order.status !== 'delivered' && (
-                <Button variant="text" color="inherit" onClick={() => onClose()}>
-                  Close
-                </Button>
-              )}
-            </Stack>
-          </Stack>
-        </Box>
-      )}
-    </Stack>
+              <Trash2 aria-hidden="true" />
+              Delete draft
+            </Button>
+          )}
+          {draft && (
+            <Button
+              variant="primary"
+              pending={updateStatusMut.isPending}
+              isDisabled={busy}
+              onPress={() =>
+                updateStatusMut.mutate({ order_id: order.order_id, status: 'pending' })
+              }
+            >
+              {updateStatusMut.isPending ? 'Submitting...' : 'Submit Draft'}
+            </Button>
+          )}
+          {order.status === 'pending' && (
+            <Button variant="primary" onPress={() => onReceive(order)}>
+              Receive order
+            </Button>
+          )}
+        </div>
+        <ModalDialog
+          open={confirmDeleteDraft}
+          onClose={() => setConfirmDeleteDraft(false)}
+          title={`Delete draft PO #${order.order_id}?`}
+          pending={deleteOrderMut.isPending}
+          actions={
+            <>
+              <Button
+                onPress={() => setConfirmDeleteDraft(false)}
+                isDisabled={deleteOrderMut.isPending}
+              >
+                Keep draft
+              </Button>
+              <Button
+                variant="danger"
+                pending={deleteOrderMut.isPending}
+                onPress={() => deleteOrderMut.mutate(order.order_id)}
+              >
+                Delete draft permanently
+              </Button>
+            </>
+          }
+        >
+          <p className={s.muted}>
+            This removes the scratch draft and its lines. Submitted and delivered orders are
+            retained.
+          </p>
+          {actions.deleteError && <Notice tone="error">{actions.deleteError}</Notice>}
+        </ModalDialog>
+      </div>
+    </Panel>
   );
 }

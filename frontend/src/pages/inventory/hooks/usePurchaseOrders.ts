@@ -150,36 +150,56 @@ export function usePurchaseOrders({
     queryFn: () => getPurchaseOrders({ status }),
   });
 
-  const { data: cartOrders = [] } = useQuery<PurchaseOrder[]>({
+  const {
+    data: cartOrders = [],
+    isLoading: cartLoading,
+    isError: cartError,
+  } = useQuery<PurchaseOrder[]>({
     queryKey: ['purchase_orders', 'cart'],
     queryFn: () => getPurchaseOrders({ status: 'cart' }),
   });
 
-  const { data: pendingOrders = [] } = useQuery<PurchaseOrder[]>({
+  const {
+    data: pendingOrders = [],
+    isLoading: pendingLoading,
+    isError: pendingError,
+  } = useQuery<PurchaseOrder[]>({
     queryKey: ['purchase_orders', 'pending'],
     queryFn: () => getPurchaseOrders({ status: 'pending' }),
   });
 
-  const { data: deliveredOrders = [] } = useQuery<PurchaseOrder[]>({
+  const {
+    data: deliveredOrders = [],
+    isLoading: deliveredLoading,
+    isError: deliveredError,
+  } = useQuery<PurchaseOrder[]>({
     queryKey: ['purchase_orders', 'delivered'],
     queryFn: () => getPurchaseOrders({ status: 'delivered' }),
   });
 
-  const { data: stockLevels = [], isLoading: stockLoading } = useQuery<IngredientStockLevel[]>({
+  const {
+    data: stockLevels = [],
+    isLoading: stockLoading,
+    error: stockError,
+    refetch: reloadStock,
+  } = useQuery<IngredientStockLevel[]>({
     queryKey: ['ingredients_stock_levels'],
     queryFn: getIngredientsStockLevels,
     enabled: wizardOpen && wizardMode === 'ingredient',
   });
 
-  const { data: lastEodData } = useQuery({
+  const { data: lastEodData, error: lastEodError } = useQuery({
     queryKey: ['last_eod_date'],
     queryFn: getLastEodDate,
     enabled: wizardOpen && wizardMode === 'supplier',
   });
 
-  const { data: ingredientSuppliers = [], isLoading: suppliersLoading } = useQuery<
-    IngredientSupplierOption[]
-  >({
+  const {
+    data: ingredientSuppliers = [],
+    isLoading: suppliersLoading,
+    error: suppliersError,
+    refetch: reloadSuppliers,
+  } = useQuery<IngredientSupplierOption[]>({
     queryKey: ['ingredient_suppliers', selectedIngredientId],
     queryFn: () => getIngredientSuppliers(selectedIngredientId!),
     enabled: !!selectedIngredientId && wizardOpen && wizardMode === 'ingredient',
@@ -701,8 +721,21 @@ export function usePurchaseOrders({
       pending: pendingOrders.length,
       delivered: deliveredOrders.length,
     },
+    orderCountsUnavailable:
+      cartLoading ||
+      pendingLoading ||
+      deliveredLoading ||
+      cartError ||
+      pendingError ||
+      deliveredError,
+    orderCountsError: cartError || pendingError || deliveredError,
     stockLevels,
     stockLoading,
+    stockError,
+    reloadStock,
+    suppliersError,
+    reloadSuppliers,
+    lastEodError,
     lastEodData,
     ingredientSuppliers,
     suppliersLoading,
@@ -731,8 +764,24 @@ export function usePurchaseOrders({
     removeItemMut,
     updateItemMut,
     deleteOrderMut,
+    deleteError: deleteOrderMut.error
+      ? errorMessage(deleteOrderMut.error, 'The draft could not be deleted.')
+      : null,
     updateStatusMut,
     receiveOrderMut,
+    receiptError: receiveOrderMut.error
+      ? errorMessage(receiveOrderMut.error, 'The receipt could not be saved.')
+      : null,
+    previewError: generateMut.error
+      ? errorMessage(generateMut.error, 'Suggestions could not be generated.')
+      : null,
+    creationError:
+      createIngredientOrdersMut.error || createFromSuggestionsMut.error
+        ? errorMessage(
+            createIngredientOrdersMut.error || createFromSuggestionsMut.error,
+            'Draft orders could not be saved.'
+          )
+        : null,
     generateMut,
     createFromSuggestionsMut,
     createIngredientOrdersMut,

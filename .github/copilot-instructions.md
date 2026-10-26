@@ -112,8 +112,8 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 
 ### UI implementation
 
-- Prefer MUI-based patterns and the current design system direction over introducing new UI libraries.
-- Some legacy Tailwind utility usage still exists. Do not expand that footprint unless the task is specifically within a legacy component that already relies on it.
+- New and migrated web UI uses PrepIQ components under `frontend/src/ui/`: React Aria behavior, CSS Modules, semantic tokens, Lucide icons and TanStack Table. Do not expose MUI types or `sx` in that graph.
+- MUI and legacy Tailwind remain only for pending pages during the operations-console pilot. Follow `docs/WEB_UI_REDESIGN.md`; migrate an owning workflow before deleting its legacy dependencies, and do not expand that footprint.
 - When creating new pages with non-trivial logic, keep data concerns in hooks and presentation in the page component.
 
 ## Mobile conventions

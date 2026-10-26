@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { PurchaseOrder } from '../../../interfaces/inventory';
 import PurchaseOrderEditor from './PurchaseOrderEditor';
 
@@ -53,13 +54,14 @@ test('query and notification rerenders preserve an in-progress line form', () =>
   expect(screen.getByRole('textbox', { name: 'Unit Price' })).toHaveValue('2.50');
 });
 
-test('line input clears after a successful save and remains available during a failure', () => {
+test('line input clears after a successful save and remains available during a failure', async () => {
+  const user = userEvent.setup();
   const initial = props();
   render(
     <PurchaseOrderEditor {...(initial as unknown as ComponentProps<typeof PurchaseOrderEditor>)} />
   );
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Ingredient' }));
-  fireEvent.click(screen.getByRole('option', { name: 'Tomato' }));
+  await user.type(screen.getByRole('combobox', { name: 'Ingredient' }), 'Tom');
+  await user.click(await screen.findByRole('option', { name: 'Tomato' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Qty' }), { target: { value: '3' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'Unit Price' }), {
     target: { value: '2.50' },

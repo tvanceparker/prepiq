@@ -118,8 +118,8 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 - React 18 with functional components and hooks.
 - Routing via `react-router-dom` (`frontend/src/routes/AppRoutes.{tsx,jsx}`).
 - State/data fetching: TanStack Query for API caching; Zustand for localized global state; React Context for auth and theme state.
-- UI: The current app is largely MUI-based, with some legacy Tailwind utility usage still present. Treat that as current implementation reality, not a permanent design-system decision.
-- Theming: Defined in `frontend/src/theme.ts` and related theme files.
+- UI: The operations-console pilot uses React Aria, PrepIQ-owned components, CSS Modules, Lucide and TanStack Table. The shell, daily overview, inventory and purchasing are migrated; MUI/Tailwind remain on pending pages until the agreed pilot review.
+- Theming: New UI tokens live in `frontend/src/ui/tokens.css`; `frontend/src/theme.ts` remains the legacy MUI adapter. Dark is the fallback; explicit light/dark/system preferences are preserved.
 - Build/test scripts: `npm start`, `npm run build`, `npm test`. E2E via Playwright (`npx playwright test`).
 
 ### 3.2 Application Shell
@@ -170,8 +170,8 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 ### 3.6 Forms & Components
 
 - Web forms use controlled React state and workflow hooks; tenant forms also use Yup validation. Formik is not a web dependency.
-- Custom components currently wrap a mix of MUI primitives and legacy utility styling.
-- Frontend cleanup may replace or reduce MUI usage. Until a new design system is selected, preserve consistency within the area you are touching instead of mixing multiple new styling systems ad hoc.
+- New and migrated components use `frontend/src/ui/`, semantic CSS variables and CSS Modules. Keep MUI types, `sx` and direct color literals out of that graph.
+- Unmigrated pages retain their existing MUI implementation until their workflow migrates. See `docs/WEB_UI_REDESIGN.md` and `docs/WEB_UI_INVENTORY.csv`; full MUI removal follows the pilot review and final-consumer migration.
 - Charts live in feature-specific pages and chart folders.
 
 ### 3.7 Testing & Quality

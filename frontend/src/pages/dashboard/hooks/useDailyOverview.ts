@@ -1,26 +1,16 @@
-import { useState, useEffect } from 'react';
-import { getDailyOverview } from '../../../api/dashboard';
-import type { DailyOverviewDTO } from '../../../interfaces/dashboardInterfaceFrontend';
+import { useQuery } from '@tanstack/react-query';
+import { getDailyOverview, getProDailyOverview } from '../../../api/dashboard';
 
-export function useDailyOverview() {
-  const [data, setData] = useState<DailyOverviewDTO | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    async function fetchOverview() {
-      try {
-        const overviewData = await getDailyOverview();
-        setData(overviewData as any);
-      } catch (err: any) {
-        setError(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchOverview();
-  }, []);
-
-  return { data, loading, error };
+export function useDailyOverview(full = false) {
+  const query = useQuery({
+    queryKey: ['dashboard', 'daily-overview', full ? 'full' : 'basic'],
+    queryFn: () => (full ? getProDailyOverview() : getDailyOverview()),
+  });
+  return {
+    data: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error,
+    refresh: query.refetch,
+    refreshing: query.isFetching,
+  };
 }

@@ -13,7 +13,10 @@ import {
 export function useInventoryTable() {
   const queryClient = useQueryClient();
   const inventory = useQuery({ queryKey: ['inventory', 'summary'], queryFn: fetchAllInventory });
-  const stockLevels = useQuery({ queryKey: ['ingredients_stock_levels'], queryFn: getIngredientsStockLevels });
+  const stockLevels = useQuery({
+    queryKey: ['ingredients_stock_levels'],
+    queryFn: getIngredientsStockLevels,
+  });
   const discrepancies = useQuery({
     queryKey: ['inventory', 'discrepancies'],
     queryFn: getInventoryDeductionDiscrepancies,
@@ -55,7 +58,7 @@ export function useLotInfo(lotId: number | null) {
     queryFn: () => fetchLotInfo(lotId!),
     enabled: lotId != null,
   });
-  return { lotInfo: query.data ?? null, loading: query.isLoading };
+  return { lotInfo: query.data ?? null, loading: query.isLoading, error: query.error };
 }
 
 export function useUsedUsageLogs(lotId: number | null) {
@@ -64,7 +67,7 @@ export function useUsedUsageLogs(lotId: number | null) {
     queryFn: () => fetchUsedUsageLogs(lotId!),
     enabled: lotId != null,
   });
-  return { usedLogs: query.data ?? [], loading: query.isLoading };
+  return { usedLogs: query.data ?? [], loading: query.isLoading, error: query.error };
 }
 
 export function useWastedUsageLogs(lotId: number | null) {
@@ -73,5 +76,5 @@ export function useWastedUsageLogs(lotId: number | null) {
     queryFn: () => fetchWastedUsageLogs(lotId!),
     enabled: lotId != null,
   });
-  return { wastedLogs: query.data ?? [], loading: query.isLoading };
+  return { wastedLogs: query.data ?? [], loading: query.isLoading, error: query.error };
 }
