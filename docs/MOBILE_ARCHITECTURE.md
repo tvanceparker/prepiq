@@ -14,6 +14,12 @@ The mobile app currently uses:
 - React Native Paper
 - auth and theme context providers
 
+## Dependency maintenance
+
+The SDK 54 patch alignment uses Expo `~54.0.37`, Constants `~18.0.14` and Font `~14.0.12`; the committed npm lockfile resolves Expo 54.0.38. `mobile/package-lock.json` is tracked and CI uses `npm ci --legacy-peer-deps --no-audit --no-fund` so installs reproduce the validated graph.
+
+Use `npx expo install <package>` for SDK-aware changes, then `CI=1 npx expo install --check` to check compatibility. Do not suppress the checker or change SDK major versions to resolve a patch warning. After changing Expo dependencies, stop an existing Metro process and run `npm start -- --clear` in `mobile/`. An empty bundler cache notice during this rebuild is expected. This patch set passed the online compatibility check, 35 native regressions, TypeScript, iOS/Android production exports and an isolated clean lockfile installation.
+
 ## App Composition
 
 The mobile app root currently composes:

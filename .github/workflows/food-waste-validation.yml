@@ -56,8 +56,8 @@ jobs:
         working-directory: frontend
       - run: npm run test:ui
         working-directory: frontend
-      # Mobile lockfiles are ignored by this repository; use its install convention.
-      - run: npm install --legacy-peer-deps --no-audit --no-fund
+      # Reproduce the validated native dependency graph.
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
         working-directory: mobile
       - run: npm test
         working-directory: mobile
