@@ -215,7 +215,9 @@ export function PrepLogFilters({
 
       {/* Date Pickers - wrapped in Portal for proper layering */}
       <Portal>
+        {/* Expo StatusBar owns chrome; avoid the library's removed native status-bar props. */}
         <DatePickerModal
+          disableStatusBar
           locale="en"
           mode="single"
           visible={showStartPicker}
@@ -228,6 +230,7 @@ export function PrepLogFilters({
       </Portal>
       <Portal>
         <DatePickerModal
+          disableStatusBar
           locale="en"
           mode="single"
           visible={showEndPicker}

@@ -4,6 +4,7 @@ import {
   TextInput as NativeTextInput,
   TouchableOpacity as NativeTouchableOpacity,
   type TextInputProps as NativeTextInputProps,
+  type TextInputInstance,
   type PressableProps,
   type TouchableOpacityProps,
 } from 'react-native';
@@ -118,7 +119,7 @@ export function Pressable(props: PressableProps) {
     />
   );
 }
-export const NativeInput = forwardRef<NativeTextInput, NativeTextInputProps>((props, ref) => {
+export const NativeInput = forwardRef<TextInputInstance, NativeTextInputProps>((props, ref) => {
   const theme = useTheme();
   return (
     <NativeTextInput

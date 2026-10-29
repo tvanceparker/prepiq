@@ -30,7 +30,7 @@ export async function shareDownload({ blob, filename }: DownloadFile): Promise<v
               reject(reader.error || new Error('Unable to read downloaded file.'));
             reader.readAsArrayBuffer(blob);
           });
-    file.write(new Uint8Array(buffer));
+    await file.write(new Uint8Array(buffer));
     await shareAsync(file.uri, {
       mimeType: blob.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       UTI: 'org.openxmlformats.spreadsheetml.sheet',

@@ -8,7 +8,7 @@ This document describes the current mobile app structure and the parity expectat
 
 The mobile app currently uses:
 
-- React Native
+- Expo SDK 58, React Native 0.88.1 and React 19.3
 - React Navigation
 - TanStack Query
 - React Native Paper
@@ -16,9 +16,15 @@ The mobile app currently uses:
 
 ## Dependency maintenance
 
-The SDK 54 patch alignment uses Expo `~54.0.37`, Constants `~18.0.14` and Font `~14.0.12`; the committed npm lockfile resolves Expo 54.0.38. `mobile/package-lock.json` is tracked and CI uses `npm ci --legacy-peer-deps --no-audit --no-fund` so installs reproduce the validated graph.
+The app targets Expo Go SDK 58. The committed npm lockfile resolves Expo 58.0.21, React Native 0.88.1, React 19.3.0, Reanimated 4.7.1 and Worklets 0.13.0. Expo selects matching native module versions; keep that graph aligned rather than independently updating native packages. `mobile/package-lock.json` is tracked and CI uses `npm ci --legacy-peer-deps --no-audit --no-fund` so installs reproduce the validated graph.
 
-Use `npx expo install <package>` for SDK-aware changes, then `CI=1 npx expo install --check` to check compatibility. Do not suppress the checker or change SDK major versions to resolve a patch warning. After changing Expo dependencies, stop an existing Metro process and run `npm start -- --clear` in `mobile/`. An empty bundler cache notice during this rebuild is expected. This patch set passed the online compatibility check, 35 native regressions, TypeScript, iOS/Android production exports and an isolated clean lockfile installation.
+Use Node 24 LTS, at least 24.3.0. `mobile/.nvmrc`, package engines and the mobile CI step select this supported release; Node 20 and the machine's older Node 25 are not supported for SDK 58. With nvm, run `nvm install && nvm use` inside `mobile/`. On this development Mac, Node 24 is also installed separately by Homebrew; select it for the current terminal with `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`. No shell startup file is changed by the upgrade.
+
+Use `npx expo install <package>` for SDK-aware changes, then `CI=1 npx expo install --check` and `npx expo-doctor` to check compatibility. Do not suppress the checker or change SDK major versions to resolve a patch warning. SDK 54 was upgraded through 55, 56 and 57 before 58, following the [Expo upgrade guide](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/). After dependency changes, stop the old Metro process and run `npm start -- --go --clear` in `mobile/`. An empty bundler cache notice during this rebuild is expected. The phone and computer need LAN access to each other, with the backend listening on `0.0.0.0:8000` for API requests.
+
+SDK 58 migration changes follow the [release notes](https://expo.dev/changelog/sdk-58): input refs and shared styles use React Native's strict public types, refresh handlers resolve to void, and file exports await asynchronous writes before opening the share sheet. Prep date pickers leave status-bar management to the app. Obsolete architecture/edge-to-edge flags and legacy splash config are removed; the existing splash image is configured with `expo-splash-screen`, automatic appearance uses `expo-system-ui`, and `babel-preset-expo` configures Worklets without a duplicate Babel plugin. Existing Paper, React Navigation, calendar and Victory APIs are retained.
+
+The SDK 58 graph passed a clean `npm ci`, the online compatibility check, all 20 Expo Doctor checks, 37 native regressions, TypeScript, client structure checks, iOS/Android Hermes production exports and Expo Go development bundles. The local development manifest reports SDK `58.0.0` and generates a LAN bundle URL. Physical phone interaction remains a separate manual check.
 
 ## App Composition
 
@@ -121,7 +127,7 @@ Important rules:
 
 Auth transitions cancel pending queries and clear TanStack Query data before another account can reuse the cache.
 
-Spreadsheet templates and sales exports use the authenticated transport, then `utils/shareDownload.ts` writes the returned bytes to a temporary private cache file and opens the OS save/share sheet. The helper supports React Native Blob via FileReader, sanitizes response filenames and deletes the temporary file after sharing completes or fails. Expo FileSystem/Sharing use the versions bundled with SDK 54. The client does not claim a document was saved when the user dismisses the sheet. The sales export includes the selected menu-item filter.
+Spreadsheet templates and sales exports use the authenticated transport, then `utils/shareDownload.ts` awaits writing the returned bytes to a temporary private cache file before opening the OS save/share sheet. The helper supports React Native Blob via FileReader, sanitizes response filenames and deletes the temporary file after sharing completes or fails, including a partially written file on write failure. Expo FileSystem/Sharing use the versions bundled with SDK 58. The client does not claim a document was saved when the user dismisses the sheet. The sales export includes the selected menu-item filter.
 
 Identity administration uses typed create/update contracts. Employee creation includes required username/password and explicit nullable phone/pay-rate keys; the role starts unselected. Editing preserves existing account and pay details, and a blank password is omitted from the patch. The employee editor owns validation, a synchronous pending guard, inline errors and retryable drafts; pending requests block dismissal and duplicate submissions. Deactivation follows the same pending/error behavior. Restaurant profile edits accept overnight service hours, require valid times on open days, and retain the dialog/draft when the server rejects a save. The screen propagates save failures to its active editor. Native administration inherits the app's console theme rather than introducing a default Paper provider.
 
@@ -132,12 +138,16 @@ Prep transport maps UI schedule aliases to `prep_date`/`quantity_needed` for cre
 Run in `mobile/`:
 
 ```sh
+# Use Node 24 (nvm use, or the Homebrew PATH above).
+npm ci --legacy-peer-deps --no-audit --no-fund
+CI=1 npx expo install --check
+npx expo-doctor
 npm test
 npm run typecheck
 CI=1 ./node_modules/.bin/expo export --platform ios --platform android --output-dir /tmp/prepiq-mobile-console
 ```
 
-The 35 Node built-in regression tests execute production TypeScript with native/HTTP boundaries replaced. They cover auth/logout races, query-cache isolation, mounted API contracts, batch/receipt identities, appearance fallback, semantic contrast, reactive styles, shared control behavior, real Full overview selection, treemap area, missing forecast observations, honest waste trends, strict demo notice metadata, private export file lifecycle, complete employee payloads and pending/error drafts, and overnight restaurant profile validation. A source guard rejects scattered colors, direct Paper screen imports and theme hooks in plain helpers.
+The 37 Node built-in regression tests execute production TypeScript with native/HTTP boundaries replaced. They cover auth/logout races, query-cache isolation, mounted API contracts, batch/receipt identities, appearance fallback, semantic contrast, reactive styles, shared control behavior, real Full overview selection, treemap area, missing forecast observations, honest waste trends, strict demo notice metadata, private export file lifecycle including asynchronous writes and rejection cleanup, complete employee payloads and pending/error drafts, and overnight restaurant profile validation. A source guard rejects scattered colors, direct Paper screen imports and theme hooks in plain helpers.
 
 From the repository root, `node scripts/check_client_structure.cjs` checks client structure and literal API targets against mounted backend operations. Current TypeScript and production iOS/Android exports pass; artifacts are emitted under `/tmp/prepiq-mobile-console` rather than the repository.
 

@@ -174,7 +174,7 @@ Some older internal and experimental surfaces still exist in the repository whil
 ### Requirements
 
 - Python 3.13+
-- Node.js
+- Node.js (mobile uses Node 24 LTS, at least 24.3.0)
 - MySQL or MariaDB
 
 ### Backend
@@ -196,11 +196,15 @@ npm start
 
 ### Mobile
 
+Use Node 24 and Expo Go supporting SDK 58. With nvm, run `nvm install && nvm use` after entering `mobile/`; on the development Mac, the separate Homebrew installation is available with `export PATH="/opt/homebrew/opt/node@24/bin:$PATH"`.
+
 ```bash
 cd mobile
-npm install
-npm start -- --clear
+npm ci --legacy-peer-deps --no-audit --no-fund
+npm start -- --go --clear
 ```
+
+Stop an existing Metro process before restarting after the SDK upgrade. Keep the phone and computer on the same accessible network; the backend command above binds to all interfaces so mobile API requests can reach it.
 
 ### API Docs
 

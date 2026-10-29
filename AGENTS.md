@@ -186,7 +186,7 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 
 ### 4.1 Stack
 
-- React Native (Expo-style structure) with TypeScript.
+- Expo SDK 58 with React Native 0.88, React 19.3 and TypeScript 6. Use Node 24 LTS (24.3+) as selected by `mobile/.nvmrc` and CI.
 - Native controls use PrepIQ adapters over React Native Paper, with coordinated graphite/amber semantic tokens and dark/light/system appearance.
 - Navigation defined in `mobile/src/navigation/` (React Navigation stack/tab config).
 - API clients in `mobile/src/api/` mirror the web Axios wrappers.
@@ -250,12 +250,12 @@ mobile/src/
 1. **Environment Setup**
    - Backend: `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`.
    - Web: `cd frontend && npm install`.
-   - Mobile: Install dependencies via `npm install` or `yarn` inside `mobile/` (Expo or React Native CLI tooling as configured).
+   - Mobile: Select Node 24 (24.3+), then run `npm ci --legacy-peer-deps --no-audit --no-fund` inside `mobile/`. Keep SDK-aware packages aligned with `expo install`; see `docs/MOBILE_ARCHITECTURE.md`.
 
 2. **Running Services**
    - Backend: `uvicorn main:app --reload --host 0.0.0.0 --port 8000` (task available in VS Code).
    - Web frontend: `cd frontend && npm start` (CRA dev server on port 3000).
-   - Mobile: `cd mobile && npm start` (Expo) or `npx react-native run-...` depending on platform.
+   - Mobile: `cd mobile && npm start -- --go --clear` with a matching SDK 58 Expo Go client. Restart old Metro processes after SDK updates.
 
 3. **Database**
    - Configure `.env` with MySQL credentials. For local dev, seed using scripts in `scripts/`.

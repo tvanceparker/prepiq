@@ -127,7 +127,14 @@ export default function BasicRestaurantSettingsMobile() {
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16 }}
-      refreshControl={<RefreshControl refreshing={!!isFetching} onRefresh={() => refetch()} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={!!isFetching}
+          onRefresh={async () => {
+            await refetch();
+          }}
+        />
+      }
     >
       <Card style={{ marginBottom: 12 }}>
         <Card.Content>

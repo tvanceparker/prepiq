@@ -809,3 +809,109 @@ test('tenant dialog blocks pending back/dismissal and preserves its draft with a
   element.props.onRequestClose();
   assert.equal(closed, 1);
 });
+
+test('asynchronous SDK58 file writes finish before sharing or cache cleanup begins', async () => {
+  let finishWrite,
+    finishShare,
+    file,
+    shares = 0,
+    deletes = 0;
+  const writing = new Promise(resolve => {
+    finishWrite = resolve;
+  });
+  const sharing = new Promise(resolve => {
+    finishShare = resolve;
+  });
+  const local = loader({
+    'expo-file-system': {
+      Paths: { cache: 'file:///cache' },
+      File: class {
+        constructor() {
+          file = this;
+          this.uri = 'file:///cache/sales.xlsx';
+          this.exists = false;
+        }
+        async write(bytes) {
+          assert.deepEqual([...bytes], [80, 75]);
+          await writing;
+          this.exists = true;
+        }
+        delete() {
+          deletes++;
+          this.exists = false;
+        }
+      },
+    },
+    'expo-sharing': {
+      isAvailableAsync: async () => true,
+      shareAsync: async () => {
+        shares++;
+        assert.ok(file.exists);
+        await sharing;
+      },
+    },
+  });
+  const download = local('src/utils/shareDownload.ts').shareDownload({
+    blob: { arrayBuffer: async () => Uint8Array.of(80, 75).buffer },
+    filename: 'sales.xlsx',
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(shares, 0);
+  assert.equal(deletes, 0);
+  finishWrite();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(shares, 1);
+  assert.equal(deletes, 0);
+  finishShare();
+  await download;
+  assert.equal(deletes, 1);
+  assert.equal(file.exists, false);
+});
+
+test('a rejected asynchronous native file write prevents sharing and cleans a partial file', async () => {
+  let failWrite,
+    file,
+    shares = 0,
+    deletes = 0;
+  const writing = new Promise((resolve, reject) => {
+    failWrite = reject;
+  });
+  const local = loader({
+    'expo-file-system': {
+      Paths: { cache: 'file:///cache' },
+      File: class {
+        constructor() {
+          file = this;
+          this.exists = false;
+        }
+        async write() {
+          this.exists = true;
+          await writing;
+        }
+        delete() {
+          deletes++;
+          this.exists = false;
+        }
+      },
+    },
+    'expo-sharing': {
+      isAvailableAsync: async () => true,
+      shareAsync: async () => {
+        shares++;
+      },
+    },
+  });
+  const download = local('src/utils/shareDownload.ts').shareDownload({
+    blob: { arrayBuffer: async () => new ArrayBuffer(0) },
+    filename: 'sales.xlsx',
+  });
+  const rejected = assert.rejects(download, /Disk write failed/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(shares, 0);
+  assert.equal(deletes, 0);
+  failWrite(new Error('Disk write failed'));
+  await rejected;
+  assert.equal(shares, 0);
+  assert.equal(deletes, 1);
+  assert.equal(file.exists, false);
+});

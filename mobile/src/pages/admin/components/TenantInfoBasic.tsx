@@ -63,7 +63,14 @@ export default function TenantInfoBasic() {
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={[styles.container, { backgroundColor: theme.colors.background }]}
-      refreshControl={<RefreshControl refreshing={!!isFetching} onRefresh={() => refetch()} />}
+      refreshControl={
+        <RefreshControl
+          refreshing={!!isFetching}
+          onRefresh={async () => {
+            await refetch();
+          }}
+        />
+      }
     >
       <Card style={styles.hero}>
         <Card.Title

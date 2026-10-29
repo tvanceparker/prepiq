@@ -56,6 +56,10 @@ jobs:
         working-directory: frontend
       - run: npm run test:ui
         working-directory: frontend
+      # SDK 58 requires a supported Node release; keep web tooling independent.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.nvmrc
       # Reproduce the validated native dependency graph.
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
         working-directory: mobile
@@ -63,3 +67,7 @@ jobs:
         working-directory: mobile
       - run: npm run typecheck
         working-directory: mobile
+      - run: npx expo export --platform ios --platform android --output-dir /tmp/prepiq-mobile-export
+        working-directory: mobile
+        env:
+          CI: 'true'
