@@ -1,76 +1,49 @@
-import { useEffect, useState } from 'react';
-import {
-  getMenuItems,
-  createMenuItem,
-  updateMenuItem,
-  deleteMenuItem,
-} from '../../../api/dashboard';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getMenuItems, createMenuItem, updateMenuItem } from '../../../api/dashboard';
 import type { MenuItemDTO } from '../../../interfaces/dashboardInterfaceFrontend';
 
+const menuKey = ['dashboard-menu-items'];
+
 export function useDashboardForm() {
-  const [menuItems, setMenuItems] = useState<MenuItemDTO[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    let isActive = true;
-    const loadMenuItems = async () => {
-      setLoading(true);
-      try {
-        const items = await getMenuItems();
-        if (isActive) setMenuItems(items || []);
-      } catch (err: any) {
-        if (isActive) setError(err);
-      } finally {
-        if (isActive) setLoading(false);
-      }
-    };
-    loadMenuItems();
-    return () => {
-      isActive = false;
-    };
-  }, []);
-
-  const addItem = async (item: Partial<MenuItemDTO>) => {
-    setLoading(true);
-    try {
-      const created = await createMenuItem(item as any);
-      setMenuItems(prev => [...prev, created as any]);
-      return created;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: menuKey, queryFn: getMenuItems });
+  const create = useMutation({
+    mutationFn: (item: Partial<MenuItemDTO>) => createMenuItem(item),
+    onSuccess: created => {
+      client.setQueryData<MenuItemDTO[]>(menuKey, items => [
+        ...(items || []),
+        created as MenuItemDTO,
+      ]);
+    },
+  });
+  const edit = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Partial<MenuItemDTO> }) =>
+      updateMenuItem(id, data),
+    onSuccess: (updated, { id }) => {
+      client.setQueryData<MenuItemDTO[]>(menuKey, items =>
+        (items || []).map(item => (item.menu_item_id === id ? (updated as MenuItemDTO) : item))
+      );
+    },
+  });
+  const resetErrors = () => {
+    create.reset();
+    edit.reset();
   };
-
-  const editItem = async (id: number, data: Partial<MenuItemDTO>) => {
-    setLoading(true);
-    try {
-      const updated = await updateMenuItem(id, data as any);
-      setMenuItems(prev => prev.map(m => (m.menu_item_id === id ? (updated as any) : m)));
-      return updated;
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
+  return {
+    menuItems: query.data || [],
+    loading: query.isLoading || create.isPending || edit.isPending,
+    error: query.error || create.error || edit.error,
+    retry: () => {
+      resetErrors();
+      return query.refetch();
+    },
+    addItem: (item: Partial<MenuItemDTO>) => {
+      resetErrors();
+      return create.mutateAsync(item);
+    },
+    editItem: (id: number, data: Partial<MenuItemDTO>) => {
+      resetErrors();
+      return edit.mutateAsync({ id, data });
+    },
   };
-
-  const removeItem = async (id: number) => {
-    setLoading(true);
-    try {
-      await deleteMenuItem(id);
-      setMenuItems(prev => prev.filter(m => m.menu_item_id !== id));
-    } catch (err: any) {
-      setError(err);
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return { menuItems, loading, error, addItem, editItem, removeItem };
 }

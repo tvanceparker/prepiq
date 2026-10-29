@@ -1,4 +1,4 @@
-// Production pilot checks with deterministic API fixtures. No live backend writes.
+// Production workflow and whole-screen checks with deterministic API fixtures. No live backend writes.
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -6,6 +6,7 @@ const os = require('node:os');
 const assert = require('node:assert/strict');
 const { chromium, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { additionalFixture, emptyFixture } = require('./ui-fixtures.cjs');
 
 const build = path.resolve(process.argv[2] || path.join(__dirname, '../build'));
 const output = process.env.UI_REVIEW_OUTPUT || path.join(os.tmpdir(), 'prepiq-ui-review');
@@ -156,6 +157,11 @@ const dashboard = {
     receiptAttempts = 0,
     uploadAttempts = 0;
   const extraDrafts = [];
+  let reviewTier = 'full';
+  let reviewState = 'populated';
+  let saleWriteAttempts = 0,
+    menuWriteAttempts = 0,
+    editedSale = null;
   const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
@@ -314,6 +320,38 @@ const dashboard = {
         status: 'active',
         supplier: { supplier_name: 'Northside Produce', cost_per_unit: 2.5 },
       };
+    const additional = additionalFixture(endpoint, url, today, reviewTier);
+    if (additional !== undefined) body = additional;
+    if (endpoint === '/sales_forecast/sales/42' && request.method() === 'PATCH') {
+      saleWriteAttempts++;
+      if (saleWriteAttempts === 1) {
+        status = 409;
+        body = { detail: 'Review the sale quantity before saving.' };
+      } else {
+        editedSale = {
+          ...additionalFixture('/sales_forecast/sales_explorer/table', url, today)[0],
+          ...request.postDataJSON(),
+        };
+        body = editedSale;
+      }
+    }
+    if (endpoint === '/sales_forecast/sales_explorer/table' && editedSale) body = [editedSale];
+    if (endpoint === '/dashboard/create_menu_item' && request.method() === 'POST') {
+      menuWriteAttempts++;
+      if (menuWriteAttempts === 1) {
+        status = 409;
+        body = { detail: 'Review the new category before saving.' };
+      } else body = { ...request.postDataJSON(), menu_item_id: 81 };
+    }
+    if (request.method() === 'GET' && !endpoint.startsWith('/auth/')) {
+      if (reviewState === 'empty') body = emptyFixture(body);
+      if (reviewState === 'error') {
+        status = 503;
+        body = {
+          detail: 'Review fixture: the service is temporarily unavailable. Retry this request.',
+        };
+      }
+    }
     await route.fulfill({
       status,
       contentType: 'application/json',
@@ -343,6 +381,11 @@ const dashboard = {
       path.join(output, 'accessibility.json'),
       JSON.stringify(accessibility, null, 2)
     );
+    await page.screenshot({
+      path: path.join(output, `${name}.png`),
+      fullPage: true,
+      animations: 'disabled',
+    });
     assert.deepEqual(
       violations,
       [],
@@ -434,7 +477,19 @@ const dashboard = {
     await page.getByRole('button', { name: 'By ingredient', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     const wizard = page.getByRole('dialog', { name: 'Ingredient order workspace' });
-    await wizard.getByRole('combobox', { name: 'Ingredient to order', exact: true }).fill('Tom');
+    await wizard.waitFor();
+    // Settle the dialog's scheduled focus restoration before typing into its new step.
+    await page.evaluate(
+      () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    );
+    const ingredientSearch = wizard.getByRole('combobox', {
+      name: 'Ingredient to order',
+      exact: true,
+    });
+    await ingredientSearch.click();
+    await expect(ingredientSearch).toBeFocused();
+    await ingredientSearch.fill('Tom');
+    await expect(ingredientSearch).toHaveValue('Tom');
     await page.getByRole('option', { name: /^Tomatoes/ }).click();
     await wizard.getByRole('button', { name: /^Select.*Supplier$/ }).click();
     await page.getByRole('option', { name: /^Northside Produce/ }).click();
@@ -549,6 +604,267 @@ const dashboard = {
     });
     await touchContext.close();
     checks.push('Actual touch context: navigation and 44px header controls');
+    // Exercise every registered screen in both tier experiences and palettes.
+    // Requests stay intercepted; the matrix never writes to the live backend.
+    const registered = [
+      ...fs
+        .readFileSync(path.join(__dirname, '../src/routes/AppRoutes.tsx'), 'utf8')
+        .matchAll(/<Route\s+path="([^"?]+)"/g),
+    ]
+      .map(match => match[1])
+      .filter(value => value.startsWith('/') && !['/', '/login'].includes(value));
+    const broadRoutes = [...new Set(registered), '/review-missing-page'];
+    const broadResults = [];
+    const broadFailures = [];
+    const reviewTiers = (process.env.UI_REVIEW_TIERS || 'full,basic').split(',');
+    assert(reviewTiers.length && reviewTiers.every(tier => ['full', 'basic'].includes(tier)));
+    for (const tier of reviewTiers) {
+      reviewTier = tier;
+      const broad = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+      await broad.route('**/api/v1/**', mockApi);
+      await broad.addInitScript(
+        ({ tier }) => {
+          localStorage.setItem(
+            'prepiq.auth',
+            JSON.stringify({
+              id: `review-${tier}`,
+              token: 'fixture',
+              tier,
+              user: { restaurant_id: 1, employee_id: 1, name: 'Alex Morgan' },
+            })
+          );
+          localStorage.setItem(
+            'preferences',
+            JSON.stringify({ theme: 'dark', auto_logout_minutes: 30 })
+          );
+        },
+        { tier }
+      );
+      const screen = await broad.newPage();
+      screen.on('pageerror', error => errors.push(error.message));
+      const reviewScreen = async (route, palette, state, phone = false) => {
+        reviewState = state;
+        const key = `${tier}-${palette}-${state}${phone ? '-phone' : ''}-${route.replace(/^\//, '').replaceAll('/', '-')}`;
+        await screen.setViewportSize(
+          phone ? { width: 390, height: 844 } : { width: 1440, height: 1100 }
+        );
+        await screen.goto(base + route);
+        await screen.locator('h1').first().waitFor({ timeout: 15000 });
+        if (route === '/inventory/pos')
+          await expect(screen).toHaveURL(/\/inventory\/purchase-orders$/);
+        if (route === '/review-missing-page')
+          await expect(
+            screen.getByRole('heading', { name: '404 - Page Not Found', exact: true })
+          ).toBeVisible();
+        if (palette === 'light') {
+          await screen.getByRole('button', { name: /Appearance$/ }).click();
+          await screen.getByRole('option', { name: 'Light', exact: true }).click();
+        }
+        await screen.waitForLoadState('networkidle');
+        if (tier === 'basic' && route === '/inventory/stock-movements') {
+          await expect(
+            screen.getByRole('heading', { name: 'Upgrade Required', exact: true })
+          ).toBeVisible();
+        } else if (state === 'error') {
+          // Query retries are real behavior; wait for the accessible failure state.
+          await screen.getByRole('alert').first().waitFor({ timeout: 15000 });
+        }
+        if (state === 'populated') {
+          const markers = {
+            '/dashboard/daily-overview': 'House burger',
+            '/dashboard/alerts': 'tomato',
+            '/dashboard/eod-summary': 'Reconcile tomato stock',
+            '/dashboard/quick-analytics': 'House burger',
+            '/dashboard/menu-item-entry': 'House burger',
+            '/sales/forecast-accuracy': 'House burger',
+            '/sales/menu-mix': 'House burger',
+            '/sales/patterns': 'Dine-in',
+            '/sales/explorer': 'House burger',
+            '/sales/upcoming': 'House burger',
+            '/menu/builder': 'House burger',
+            '/menu/recipe-editor': 'House burger build',
+            '/menu/prep-batches': 'House tomato sauce',
+            '/inventory/table': 'Tomatoes',
+            '/inventory/stock-movements': tier === 'full' ? 'Tomatoes' : null,
+            '/inventory/suppliers': 'Northside Produce',
+            '/menu/ingredient-costing': 'Tomatoes',
+            '/analytics/ingredient-trends': 'Tomatoes',
+            '/analytics/dish-profitability': 'House burger',
+            '/analytics/waste': 'Tomatoes',
+            '/analytics/insights': 'Review tomato handling',
+            '/prep/schedule': 'House tomato sauce',
+            '/prep/batch-recipes': 'House tomato sauce',
+            '/prep/logs': 'House tomato sauce',
+            '/prep/waste-logs': 'Tomatoes',
+            '/admin/tenant-info': 'PrepIQ Review Kitchen',
+            '/admin/users': 'Alex Morgan',
+            '/settings/restaurant': 'America/Boise',
+            '/settings/account-settings': 'operator@example.test',
+          };
+          const marker = markers[route];
+          if (marker) {
+            await expect
+              .poll(
+                async () => {
+                  const main = screen.getByRole('main');
+                  const text = await main.innerText();
+                  const values = await main
+                    .locator('input,select')
+                    .evaluateAll(elements => elements.map(element => element.value).join(' '));
+                  return (text + ' ' + values).toLowerCase().includes(marker.toLowerCase());
+                },
+                { message: `Populated fixture missing in ${key}`, timeout: 10000 }
+              )
+              .toBe(true);
+          }
+        }
+        const result = await new AxeBuilder({ page: screen })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        const violations = result.violations.map(item => ({
+          id: item.id,
+          impact: item.impact,
+          description: item.description,
+          nodes: item.nodes.map(node => ({ target: node.target, failure: node.failureSummary })),
+        }));
+        accessibility.push({ name: key, violations });
+        fs.writeFileSync(
+          path.join(output, 'accessibility.json'),
+          JSON.stringify(accessibility, null, 2)
+        );
+        await screen.screenshot({
+          path: path.join(output, `${key}.png`),
+          fullPage: true,
+          animations: 'disabled',
+        });
+        if (violations.length) broadFailures.push({ name: key, type: 'accessibility', violations });
+        const content = await screen.locator('body').innerText();
+        assert(
+          !/Maximum update depth exceeded|Something went wrong/.test(content),
+          `Runtime fallback in ${key}`
+        );
+        assert.equal(
+          await screen
+            .locator('body')
+            .evaluate(element => element.scrollWidth > window.innerWidth + 2),
+          false,
+          `Page overflows horizontally in ${key}`
+        );
+        broadResults.push({ route, tier, theme: palette, state, phone });
+        fs.writeFileSync(
+          path.join(output, 'screen-matrix.json'),
+          JSON.stringify(broadResults, null, 2)
+        );
+        if (broadResults.length % 12 === 0)
+          console.log(`Reviewed ${broadResults.length} complete screen states`);
+      };
+      const safeReview = async (...args) => {
+        try {
+          await reviewScreen(...args);
+        } catch (error) {
+          const name = `${tier}-${args.join('-').replaceAll('/', '-')}`;
+          broadFailures.push({ name, type: 'screen', message: String(error) });
+          console.error('Screen review failed:', name, String(error));
+          await screen
+            .screenshot({ path: path.join(output, `${name}-failure.png`), fullPage: true })
+            .catch(() => {});
+          fs.writeFileSync(
+            path.join(output, 'screen-failures.json'),
+            JSON.stringify(broadFailures, null, 2)
+          );
+        }
+      };
+      for (const palette of ['dark', 'light'])
+        for (const route of broadRoutes) await safeReview(route, palette, 'populated');
+      for (const route of broadRoutes) await safeReview(route, 'dark', 'empty');
+      for (const route of broadRoutes.filter(
+        value => !['/settings/pos-callback', '/review-missing-page'].includes(value)
+      ))
+        await safeReview(route, 'dark', 'error');
+      for (const route of broadRoutes) await safeReview(route, 'dark', 'populated', true);
+      await broad.close();
+    }
+    fs.writeFileSync(
+      path.join(output, 'screen-failures.json'),
+      JSON.stringify(broadFailures, null, 2)
+    );
+    assert.deepEqual(
+      broadFailures,
+      [],
+      `Screen matrix failures; see ${output}/screen-failures.json`
+    );
+    reviewTier = 'full';
+    reviewState = 'populated';
+    fs.writeFileSync(
+      path.join(output, 'screen-matrix.json'),
+      JSON.stringify(broadResults, null, 2)
+    );
+    checks.push(
+      `${registered.length} registered authenticated routes and the 404 fallback: ${reviewTiers.join('/')}, dark/light populated and dark phone/empty/error states (${broadResults.length} states)`
+    );
+
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    await page.goto(base + '/sales/patterns');
+    const firstPattern = page.getByRole('region', { name: 'Sales Over Time by Item', exact: true });
+    const secondPattern = page.getByRole('region', { name: 'Sales Heatmap', exact: true });
+    await firstPattern.waitFor();
+    let firstBounds = await firstPattern.boundingBox();
+    let secondBounds = await secondPattern.boundingBox();
+    assert(
+      Math.abs(firstBounds.y - secondBounds.y) < 4,
+      'Grid View must place charts side by side'
+    );
+    await page.getByRole('button', { name: 'Single Column View', exact: true }).click();
+    firstBounds = await firstPattern.boundingBox();
+    secondBounds = await secondPattern.boundingBox();
+    assert(
+      secondBounds.y >= firstBounds.y + firstBounds.height,
+      'Single Column View must stack charts'
+    );
+    await page.getByRole('button', { name: 'Grid View', exact: true }).click();
+    await scan('sales-pattern-grid');
+    checks.push('Sales pattern Grid and Single Column controls change the actual chart layout');
+
+    await page.goto(base + '/sales/explorer');
+    await page.getByRole('button', { name: 'Edit sale 42', exact: true }).click();
+    const saleEditor = page.getByRole('dialog', { name: 'Edit Sale', exact: true });
+    await saleEditor.getByLabel('Quantity', { exact: true }).fill('14');
+    await saleEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(saleEditor.getByRole('alert')).toBeVisible();
+    await expect(saleEditor.getByLabel('Quantity', { exact: true })).toHaveValue('14');
+    await scan('sales-edit-error');
+    await saleEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(saleEditor).toBeHidden();
+    const saleWrites = mutations.filter(item => item.endpoint === '/sales_forecast/sales/42');
+    assert.equal(saleWrites.length, 2);
+    assert.deepEqual(saleWrites[0].body, saleWrites[1].body);
+    assert.equal(saleWrites[1].body.quantity_sold, 14);
+    assert.equal(saleWrites[1].body.menu_item_id, 1);
+    await page.getByText('Sale updated successfully!', { exact: true }).waitFor();
+    checks.push('Sale edit failure retains quantity and retries the original sale/menu identities');
+
+    await page.goto(base + '/dashboard/menu-item-entry');
+    await page.getByRole('button', { name: 'Add New Item', exact: true }).click();
+    const menuEditor = page.getByRole('dialog', { name: 'Add Menu Item', exact: true });
+    await menuEditor.getByLabel('Name', { exact: true }).fill('Market soup');
+    await menuEditor.getByLabel('Category', { exact: true }).fill('Daily specials');
+    await menuEditor.getByLabel('Price', { exact: true }).fill('8.5');
+    await menuEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(menuEditor.getByRole('alert')).toBeVisible();
+    await expect(menuEditor.getByLabel('Category', { exact: true })).toHaveValue('Daily specials');
+    await scan('menu-create-error');
+    await menuEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(menuEditor).toBeHidden();
+    await page.getByRole('cell', { name: 'Market soup', exact: true }).waitFor();
+    const menuWrites = mutations.filter(item => item.endpoint === '/dashboard/create_menu_item');
+    assert.equal(menuWrites.length, 2);
+    assert.deepEqual(menuWrites[0].body, menuWrites[1].body);
+    assert.equal(menuWrites[1].body.category, 'Daily specials');
+    assert.equal(menuWrites[1].body.price, 8.5);
+    checks.push(
+      'Menu creation preserves free-text category, price and draft through failure/retry'
+    );
+
     await page.keyboard.press('Tab');
     await page.getByRole('button', { name: 'Logout', exact: true }).click();
     await page.getByRole('heading', { name: 'Login to PrepIQ' }).waitFor();
@@ -561,6 +877,9 @@ const dashboard = {
           checks,
           errors,
           accessibilityScans: accessibility.length,
+          screenStates: broadResults.length,
+          registeredRoutes: registered.length,
+          reviewedTiers: reviewTiers,
           apiFixtureScope: 'mocked, no live backend',
         },
         null,

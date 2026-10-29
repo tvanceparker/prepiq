@@ -1,10 +1,12 @@
-import React, { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Typography, TextField, Button, Paper, Alert, Box } from '@mui/material';
 import { useLoginForm } from './hooks/useLoginForm';
 import { AuthContext } from '../../contexts/AuthContext';
+import { Button, Field, Notice } from '../../ui/controls';
+import { workspaceStyles as s } from '../../ui/workspace';
+import styles from './Login.module.css';
 
-export default function Login(): JSX.Element {
+export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const { handleLogin, loading, errorMsg } = useLoginForm();
@@ -19,77 +21,43 @@ export default function Login(): JSX.Element {
     pathname?.startsWith('/') && !pathname.startsWith('//') && pathname !== '/login'
       ? `${pathname}${from?.search ?? ''}${from?.hash ?? ''}`
       : '/dashboard/daily-overview';
-
   useEffect(() => {
     if (token) navigate(destination, { replace: true });
   }, [token, destination, navigate]);
-
-  const onSubmit = (event: React.FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!loading) void handleLogin(username, password);
   };
-
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        bgcolor: 'background.default',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        px: 2,
-      }}
-    >
-      <Paper
-        elevation={6}
-        sx={{
-          p: 4,
-          maxWidth: 400,
-          width: '100%',
-          borderRadius: 2,
-          bgcolor: 'background.paper',
-          boxShadow: theme => theme.shadows[6],
-        }}
-      >
-        <Typography variant="h5" component="h1" sx={{ mb: 3, fontWeight: 'bold' }}>
-          Login to PrepIQ
-        </Typography>
-        <Box component="form" onSubmit={onSubmit} sx={{ mt: 1 }}>
-          <TextField
+    <main className={styles.page}>
+      <section className={`${styles.card} ${s.stack}`} aria-labelledby="login-title">
+        <span className={s.eyebrow}>PrepIQ · Operations console</span>
+        <h1 id="login-title">Login to PrepIQ</h1>
+        <p className={s.muted}>Your restaurant, ready for the day.</p>
+        <form onSubmit={submit} className={s.stack} aria-busy={loading}>
+          <Field
             label="Username"
-            fullWidth
             required
-            margin="normal"
-            value={username}
-            onChange={event => setUsername(event.target.value)}
             autoComplete="username"
-          />
-          <TextField
-            label="Password"
-            fullWidth
-            required
-            margin="normal"
-            type="password"
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            autoComplete="current-password"
-          />
-          {errorMsg && (
-            <Alert severity="error" sx={{ mt: 1 }}>
-              {errorMsg}
-            </Alert>
-          )}
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
+            value={username}
+            onChange={e => setUsername(e.target.value)}
             disabled={loading}
-            sx={{ mt: 3, py: 1.5, fontWeight: 600 }}
-          >
-            {loading ? 'Logging in...' : 'Login'}
+          />
+          <Field
+            label="Password"
+            required
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            disabled={loading}
+          />
+          {errorMsg && <Notice tone="error">{errorMsg}</Notice>}
+          <Button type="submit" variant="primary" pending={loading}>
+            Login
           </Button>
-        </Box>
-      </Paper>
-    </Box>
+        </form>
+      </section>
+    </main>
   );
 }

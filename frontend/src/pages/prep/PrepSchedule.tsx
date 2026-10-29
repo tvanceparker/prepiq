@@ -1,429 +1,380 @@
-import React, { useState } from 'react';
-import type { AlertColor } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { CalendarPlus, Pencil, RefreshCw } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import type { BatchRecipe, PrepScheduleRecord } from '../../interfaces/prep';
+import { Badge, Button, Field, ModalDialog, Notice, SelectField, Toast } from '../../ui/controls';
+import { DataTable } from '../../ui/DataTable';
 import {
-  Box,
-  Grid,
-  Card,
-  CardContent,
-  Typography,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Snackbar,
-  Alert,
-  CircularProgress,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Chip,
-} from '@mui/material';
-
-import {
-  usePrepSchedules,
-  usePrepRecommendations,
-  useCreatePrepSchedule,
-  useUpdatePrepSchedule,
-} from './hooks/usePrepSchedule';
-import { useBatchRecipes } from './hooks/useBatchRecipes';
-
+  EmptyState,
+  Panel,
+  Stat,
+  Workspace,
+  WorkspaceHeader,
+  workspaceStyles as s,
+} from '../../ui/workspace';
+import { getErrorMessage } from '../../utils/errors';
+import { usePrepScheduleWorkspace } from './hooks/usePrepScheduleWorkspace';
 export default function PrepSchedule() {
-  const { data: recommendations, error: recommendationError } = usePrepRecommendations();
-  const [createDate, setCreateDate] = useState(new Date().toISOString().split('T')[0]);
-  // Load batch recipes and prep schedules with hooks
-  const {
-    data: batchRecipes,
-    loading: loadingBatchRecipes,
-    error: errorBatchRecipes,
-  } = useBatchRecipes();
-
-  const {
-    data: prepSchedules,
-    loading: loadingPrepSchedules,
-    error: errorPrepSchedules,
-  } = usePrepSchedules();
-
-  // Create and update hooks
-  const { create: createPrep, loading: loadingCreate } = useCreatePrepSchedule();
-  const { update: updatePrep, loading: loadingUpdate } = useUpdatePrepSchedule();
-
-  // Local UI state
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
-  const [selectedBatchRecipe, setSelectedBatchRecipe] = useState(null);
-  const [selectedPrepSchedule, setSelectedPrepSchedule] = useState(null);
-
-  const [createQuantity, setCreateQuantity] = useState('');
-  const [updateStatus, setUpdateStatus] = useState<'in_progress' | 'completed'>('in_progress');
-  const [updateTime, setUpdateTime] = useState('');
-  const [updateBatchCount, setUpdateBatchCount] = useState('');
-
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: AlertColor;
-  }>({
-    open: false,
-    message: '',
-    severity: 'success',
-  });
-
-  // Create dialog handlers
-  const handleOpenCreateDialog = batchRecipe => {
-    setSelectedBatchRecipe(batchRecipe);
-    setCreateQuantity('');
-    setCreateDate(recommendations?.as_of_date || new Date().toISOString().split('T')[0]);
-    setCreateDialogOpen(true);
+  const data = usePrepScheduleWorkspace();
+  const [createBatch, setCreateBatch] = useState<BatchRecipe | null>(null);
+  const [createDate, setCreateDate] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [updatePrep, setUpdatePrep] = useState<PrepScheduleRecord | null>(null);
+  const [status, setStatus] = useState<'in_progress' | 'completed'>('in_progress');
+  const [time, setTime] = useState('');
+  const [batchCount, setBatchCount] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const batches = data.batches.data;
+  const plan = data.recommendations.data;
+  const openCreate = (
+    batch: BatchRecipe,
+    date = plan?.as_of_date || new Date().toLocaleDateString('en-CA'),
+    amount = ''
+  ) => {
+    setError(null);
+    setCreateBatch(batch);
+    setCreateDate(date);
+    setQuantity(amount);
   };
-  const handleCloseCreateDialog = () => setCreateDialogOpen(false);
-
-  const handleCreatePrepSchedule = async () => {
-    const qty = Number(createQuantity);
-    if (!createQuantity || !Number.isFinite(qty) || qty <= 0) {
-      setSnackbar({
-        open: true,
-        message: 'Please enter a valid quantity',
-        severity: 'warning',
-      });
-      return;
-    }
+  const openUpdate = (prep: PrepScheduleRecord) => {
+    setError(null);
+    setUpdatePrep(prep);
+    setStatus(prep.status === 'completed' ? 'completed' : 'in_progress');
+    setTime(prep.actual_time == null ? '' : String(prep.actual_time));
+    setBatchCount(prep.prep_batch_count == null ? '' : String(prep.prep_batch_count));
+  };
+  async function create() {
+    if (!createBatch) return;
+    setError(null);
     try {
-      await createPrep({
-        batch_recipe_id: selectedBatchRecipe.batch_recipe_id,
-        quantity_needed: Number(createQuantity),
-        prep_date: createDate,
-      });
-      setSnackbar({
-        open: true,
-        message: 'Prep schedule created',
-        severity: 'success',
-      });
-      setCreateDialogOpen(false);
-    } catch (e) {
-      setSnackbar({
-        open: true,
-        message: 'Failed to create prep schedule',
-        severity: 'error',
-      });
+      await data.create(createBatch.batch_recipe_id, createDate, quantity);
+      setCreateBatch(null);
+      setMessage('Prep schedule created.');
+    } catch (error) {
+      setError(getErrorMessage(error, 'Failed to create prep schedule.'));
     }
-  };
-
-  // Update dialog handlers
-  const handleOpenUpdateDialog = prep => {
-    setSelectedPrepSchedule(prep);
-    setUpdateStatus(prep.status === 'completed' ? 'completed' : 'in_progress');
-    setUpdateTime(prep.actual_time != null ? String(prep.actual_time) : '');
-    setUpdateBatchCount(prep.prep_batch_count != null ? String(prep.prep_batch_count) : '');
-    setUpdateDialogOpen(true);
-  };
-  const handleCloseUpdateDialog = () => setUpdateDialogOpen(false);
-
-  const handleUpdatePrepSchedule = async () => {
-    if (updateStatus === 'completed') {
-      const time = Number(updateTime);
-      if (!updateTime || !Number.isFinite(time) || time <= 0) {
-        setSnackbar({
-          open: true,
-          message: 'Please enter a valid actual time',
-          severity: 'warning',
-        });
-        return;
-      }
-      const batchCount = Number(updateBatchCount);
-      if (!updateBatchCount || !Number.isFinite(batchCount) || batchCount <= 0) {
-        setSnackbar({
-          open: true,
-          message: 'Please enter a valid batch count',
-          severity: 'warning',
-        });
-        return;
-      }
-    }
-
+  }
+  async function update() {
+    if (!updatePrep) return;
+    setError(null);
     try {
-      await updatePrep({
-        prep_id: selectedPrepSchedule.prep_id,
-        status: updateStatus,
-        prep_time_minutes_actual: updateStatus === 'completed' ? Number(updateTime) : null,
-        prep_batch_count: updateStatus === 'completed' ? Number(updateBatchCount) : null,
-      });
-      setSnackbar({
-        open: true,
-        message: 'Prep schedule updated',
-        severity: 'success',
-      });
-      setUpdateDialogOpen(false);
-    } catch (e) {
-      setSnackbar({
-        open: true,
-        message: 'Failed to update prep schedule',
-        severity: 'error',
-      });
+      await data.update(updatePrep.prep_id, status, time, batchCount);
+      setUpdatePrep(null);
+      setMessage('Prep schedule updated.');
+    } catch (error) {
+      setError(getErrorMessage(error, 'Failed to update prep schedule.'));
     }
-  };
-
-  const loading = loadingBatchRecipes || loadingPrepSchedules || loadingCreate || loadingUpdate;
-
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 10 }}>
-        <CircularProgress size={48} />
-      </Box>
-    );
   }
-
-  if (errorBatchRecipes || errorPrepSchedules) {
-    return (
-      <Box sx={{ mt: 5 }}>
-        <Alert severity="error">Failed to load data. Please refresh or try again later.</Alert>
-      </Box>
-    );
-  }
-
+  const columns = useMemo<ColumnDef<PrepScheduleRecord, any>[]>(
+    () => [
+      {
+        accessorKey: 'batch_recipe_name',
+        header: 'Batch Recipe',
+        cell: ({ getValue }) => getValue() || 'Unknown batch',
+      },
+      { accessorKey: 'prep_date', header: 'Prep Date' },
+      {
+        accessorKey: 'quantity_needed',
+        header: 'Quantity Needed',
+        cell: ({ row, getValue }) =>
+          `${getValue()} ${batches.find(batch => batch.batch_recipe_id === row.original.batch_recipe_id)?.yield_unit || ''}`,
+      },
+      {
+        accessorKey: 'quantity_prepped',
+        header: 'Quantity Prepped',
+        cell: ({ row, getValue }) =>
+          `${getValue()} ${batches.find(batch => batch.batch_recipe_id === row.original.batch_recipe_id)?.yield_unit || ''}`,
+      },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: ({ getValue }) => (
+          <Badge
+            tone={
+              getValue() === 'completed' ? 'success' : getValue() === 'cancelled' ? 'error' : 'info'
+            }
+          >
+            {getValue()}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: 'estimated_time',
+        header: 'Estimated Time (min)',
+        cell: ({ getValue }) => getValue() ?? '—',
+      },
+      {
+        accessorKey: 'actual_time',
+        header: 'Actual Time (min)',
+        cell: ({ getValue }) => getValue() ?? '—',
+      },
+      {
+        accessorKey: 'prep_batch_count',
+        header: 'Batch Count',
+        cell: ({ getValue }) => getValue() ?? '—',
+      },
+      {
+        id: 'actions',
+        header: 'Actions',
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Button
+            size="small"
+            isDisabled={data.pending}
+            onPress={() => openUpdate(row.original)}
+            aria-label={`Update ${row.original.batch_recipe_name || 'batch'} prep ${row.original.prep_id}`}
+          >
+            <Pencil aria-hidden="true" />
+            Update
+          </Button>
+        ),
+      },
+    ],
+    [batches, data.pending]
+  );
   return (
-    <Box sx={{ p: 4 }}>
-      <Typography variant="h3" gutterBottom>
-        Prep Schedule Management
-      </Typography>
-
-      <Typography variant="h5" sx={{ mt: 3, mb: 1 }}>Forecast prep plan</Typography>
-      {recommendationError ? <Alert severity="warning">Prep recommendations need review. Reconcile batch stock and rerun the forecast.</Alert> : (
-        <>
-          <Typography variant="body2" sx={{ mb: 1 }}>Usable stock and scheduled production are already included. Child batches appear before their parents.</Typography>
-          {recommendations?.review_required && <Alert severity="warning">Review sales history, overdue prep, or excess scheduled output before scheduling from this plan.</Alert>}
-          {recommendations?.warnings?.map(message => <Alert key={message} severity="warning">{message}</Alert>)}
-          {recommendations?.incomplete_preps?.map(item => <Alert key={item.prep_id} severity="warning">Prep #{item.prep_id}: {item.message}</Alert>)}
-          {!recommendations?.batches?.length && <Typography color="text.secondary">No current forecast prep plan. Run EOD to generate one.</Typography>}
-          {recommendations?.batches?.filter(row => row.additional_quantity > 0).map(row => (
-            <Box key={`${row.forecast_date}-${row.batch_recipe_id}`} sx={{ my: 1, display: 'flex', gap: 2, alignItems: 'center' }}>
-              <Typography>{row.forecast_date}: {batchRecipes.find(batch => batch.batch_recipe_id === row.batch_recipe_id)?.name || `Batch #${row.batch_recipe_id}`} — {Number(row.additional_quantity).toFixed(3)} {row.unit} additional ({Number(row.additional_batch_count).toFixed(3)} batches)</Typography>
-              <Button disabled={recommendations.review_required || row.review_required || loadingCreate} onClick={() => {
-                const batch = batchRecipes.find(batch => batch.batch_recipe_id === row.batch_recipe_id);
-                if (batch) { handleOpenCreateDialog(batch); setCreateQuantity(String(row.additional_quantity)); setCreateDate(row.forecast_date); }
-              }}>Plan prep</Button>
-            </Box>
-          ))}
-        </>
-      )}
-
-      {/* Batch Recipes */}
-      <Typography variant="h5" sx={{ mt: 4, mb: 2 }}>
-        Batch Recipes
-      </Typography>
-      {batchRecipes.length === 0 ? (
-        <Typography>No batch recipes found.</Typography>
-      ) : (
-        <Grid container spacing={3}>
-          {batchRecipes.map(batch => (
-            <Grid item xs={12} sm={6} md={4} key={batch.batch_recipe_id}>
-              <Card
-                sx={{
-                  cursor: 'pointer',
-                  transition: 'transform 0.15s ease-in-out',
-                  '&:hover': { transform: 'scale(1.05)' },
-                }}
-                onClick={() => handleOpenCreateDialog(batch)}
-                variant="outlined"
-              >
-                <CardContent>
-                  <Typography variant="h6">{batch.name}</Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                    {batch.description || 'No description'}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                    Yield: {batch.yield_quantity} {batch.yield_unit}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Estimated Prep Time: {batch.estimated_prep_time_minutes ?? '-'} mins
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
-      )}
-
-      {/* Prep Schedules */}
-      <Typography variant="h5" sx={{ mt: 6, mb: 2 }}>
-        Current Prep Schedules
-      </Typography>
-      {prepSchedules.length === 0 ? (
-        <Typography>No prep schedules found.</Typography>
-      ) : (
-        <TableContainer component={Paper}>
-          <Table aria-label="prep schedule table" size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Batch Recipe</TableCell>
-                <TableCell>Prep Date</TableCell>
-                <TableCell>Quantity Needed</TableCell>
-                <TableCell>Quantity Prepped</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Estimated Time (min)</TableCell>
-                <TableCell>Actual Time (min)</TableCell>
-                <TableCell>Batch Count</TableCell>
-                <TableCell align="right">Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {prepSchedules.map(prep => (
-                <TableRow key={prep.prep_id} hover>
-                  <TableCell>{prep.batch_recipe_name || 'Unknown'}</TableCell>
-                  <TableCell>{prep.prep_date}</TableCell>
-                  <TableCell>{prep.quantity_needed}</TableCell>
-                  <TableCell>{prep.quantity_prepped}</TableCell>
-                  <TableCell>
-                    <Chip
-                      label={prep.status}
-                      color={
-                        prep.status === 'completed'
-                          ? 'success'
-                          : prep.status === 'in_progress'
-                            ? 'info'
-                            : 'default'
-                      }
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell>{prep.estimated_time ?? '-'}</TableCell>
-                  <TableCell>{prep.actual_time ?? '-'}</TableCell>
-                  <TableCell>{prep.prep_batch_count ?? '-'}</TableCell>
-                  <TableCell align="right">
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      onClick={() => handleOpenUpdateDialog(prep)}
-                    >
-                      Update
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
-
-      {/* Create Prep Schedule Dialog */}
-      <Dialog open={createDialogOpen} onClose={handleCloseCreateDialog} maxWidth="xs" fullWidth>
-        <DialogTitle>Create New Prep Schedule</DialogTitle>
-        <DialogContent>
-          <Typography variant="subtitle1" gutterBottom>
-            {selectedBatchRecipe?.name}
-          </Typography>
-          <Typography variant="body2" gutterBottom>
-            Yield: {selectedBatchRecipe?.yield_quantity} {selectedBatchRecipe?.yield_unit}
-          </Typography>
-          <TextField label="Prep Date" type="date" value={createDate}
-            onChange={event => setCreateDate(event.target.value)} fullWidth InputLabelProps={{ shrink: true }} sx={{ mt: 2 }} />
-          <TextField
-            label="Quantity Needed"
-            type="number"
-            value={createQuantity}
-            onChange={e => setCreateQuantity(e.target.value)}
-            fullWidth
-            autoFocus
-            inputProps={{ min: 1 }}
-            sx={{ mt: 2 }}
-            disabled={loadingCreate}
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleCloseCreateDialog} disabled={loadingCreate}>
-            Cancel
+    <Workspace>
+      <WorkspaceHeader
+        title="Prep Schedule"
+        eyebrow="Production"
+        description="Plan prepared stock from forecast demand and record completed production."
+        actions={
+          <Button onPress={() => void data.retry()}>
+            <RefreshCw aria-hidden="true" />
+            Refresh
           </Button>
-          <Button variant="contained" onClick={handleCreatePrepSchedule} disabled={loadingCreate}>
-            Create
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Update Prep Schedule Dialog */}
-      <Dialog open={updateDialogOpen} onClose={handleCloseUpdateDialog} maxWidth="xs" fullWidth>
-        <DialogTitle>Update Prep Schedule</DialogTitle>
-        <DialogContent>
-          <Typography variant="subtitle1" gutterBottom>
-            {selectedPrepSchedule?.batch_recipe_name} - {selectedPrepSchedule?.prep_date}
-          </Typography>
-          <Typography variant="body2" gutterBottom>
-            Current Status: <Chip label={selectedPrepSchedule?.status} size="small" />
-          </Typography>
-
-          {/* Status toggle */}
-          <Box sx={{ mt: 1, mb: 2 }}>
-            <Button
-              variant={updateStatus === 'in_progress' ? 'contained' : 'outlined'}
-              onClick={() => setUpdateStatus('in_progress')}
-              sx={{ mr: 1 }}
-              disabled={loadingUpdate}
-            >
-              In Progress
-            </Button>
-            <Button
-              variant={updateStatus === 'completed' ? 'contained' : 'outlined'}
-              onClick={() => setUpdateStatus('completed')}
-              disabled={loadingUpdate}
-            >
-              Completed
-            </Button>
-          </Box>
-
-          {/* If completed, show fields for time and batch count */}
-          {updateStatus === 'completed' && (
+        }
+      />
+      <div className={s.stats}>
+        <Stat
+          label="Scheduled"
+          value={data.schedules.data.filter(item => item.status === 'scheduled').length}
+        />
+        <Stat
+          label="In progress"
+          value={data.schedules.data.filter(item => item.status === 'in_progress').length}
+        />
+        <Stat
+          label="Completed"
+          value={data.schedules.data.filter(item => item.status === 'completed').length}
+        />
+        <Stat label="Batch recipes" value={batches.length} />
+      </div>
+      <Panel
+        title="Forecast prep plan"
+        description="Usable stock and scheduled production are already included. Child batches appear before their parents."
+      >
+        <div className={s.stack}>
+          {data.recommendations.isLoading && <Notice live>Loading prep recommendations…</Notice>}
+          {data.recommendations.error ? (
+            <Notice tone="warning">
+              Prep recommendations could not load. Reconcile batch stock and retry.{' '}
+              <Button onPress={() => void data.recommendations.refetch()}>
+                Retry recommendations
+              </Button>
+            </Notice>
+          ) : (
             <>
-              <TextField
+              {plan?.review_required && (
+                <Notice tone="warning">
+                  Review sales history, overdue prep or excess scheduled output before scheduling
+                  from this plan.
+                </Notice>
+              )}
+              {plan?.warnings?.map((warning, index) => (
+                <Notice key={index} tone="warning">
+                  {warning}
+                </Notice>
+              ))}
+              {plan?.incomplete_preps?.map(item => (
+                <Notice key={item.prep_id} tone="warning">
+                  Prep #{item.prep_id}: {item.message}
+                </Notice>
+              ))}
+              {!data.recommendations.isLoading && !plan?.batches?.length && (
+                <p className={s.muted}>No current forecast prep plan. Run EOD to generate one.</p>
+              )}
+              {plan?.batches
+                ?.filter(row => row.additional_quantity > 0)
+                .map(row => {
+                  const batch = batches.find(item => item.batch_recipe_id === row.batch_recipe_id);
+                  return (
+                    <div className={s.between} key={`${row.forecast_date}:${row.batch_recipe_id}`}>
+                      <p>
+                        <strong>
+                          {row.forecast_date} · {batch?.name || `Batch #${row.batch_recipe_id}`}
+                        </strong>
+                        <br />
+                        {Number(row.additional_quantity).toFixed(3)} {row.unit} additional ·{' '}
+                        {Number(row.additional_batch_count).toFixed(3)} batches
+                      </p>
+                      <Button
+                        isDisabled={
+                          data.pending || !batch || plan.review_required || row.review_required
+                        }
+                        onPress={() =>
+                          openCreate(batch, row.forecast_date, String(row.additional_quantity))
+                        }
+                      >
+                        <CalendarPlus aria-hidden="true" />
+                        Plan prep
+                      </Button>
+                    </div>
+                  );
+                })}
+            </>
+          )}
+        </div>
+      </Panel>
+      <Panel title="Batch Recipes" description="Choose a batch to create a prep schedule.">
+        <div className={s.grid}>
+          {data.batches.loading && <Notice live>Loading batch recipes…</Notice>}
+          {data.batches.error && (
+            <Notice tone="error">
+              Batch recipes could not load.{' '}
+              <Button onPress={() => void data.batches.refetch()}>Retry batches</Button>
+            </Notice>
+          )}
+          {batches.map(batch => (
+            <button
+              key={batch.batch_recipe_id}
+              type="button"
+              className={s.queueButton}
+              disabled={data.pending || batch.is_active === false}
+              onClick={() => openCreate(batch)}
+            >
+              <strong>{batch.name}</strong>
+              <span className={s.muted}>{batch.description || 'No description'}</span>
+              <span>
+                Yield: {batch.yield_quantity ?? '—'} {batch.yield_unit} ·{' '}
+                {batch.estimated_prep_time_minutes ?? '—'} min
+              </span>
+            </button>
+          ))}
+          {!data.batches.loading && !data.batches.error && !batches.length && (
+            <EmptyState title="No batch recipes">
+              Add a batch recipe before scheduling prep.
+            </EmptyState>
+          )}
+        </div>
+      </Panel>
+      <Panel title="Current Prep Schedules" flush>
+        {data.schedules.loading && <Notice live>Loading prep schedules…</Notice>}
+        {data.schedules.error ? (
+          <Notice tone="error">
+            Schedules could not load.{' '}
+            <Button onPress={() => void data.schedules.refetch()}>Retry schedules</Button>
+          </Notice>
+        ) : (
+          <DataTable
+            label="Prep schedules"
+            data={data.schedules.data}
+            columns={columns}
+            getRowId={row => String(row.prep_id)}
+            emptyMessage="No prep schedules found."
+          />
+        )}
+      </Panel>
+      <ModalDialog
+        open={Boolean(createBatch)}
+        onClose={() => setCreateBatch(null)}
+        title="Create New Prep Schedule"
+        pending={data.pending}
+        actions={
+          <>
+            <Button isDisabled={data.pending} onPress={() => setCreateBatch(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" pending={data.pending} onPress={() => void create()}>
+              Create Prep Schedule
+            </Button>
+          </>
+        }
+      >
+        <div className={s.stack}>
+          {error && <Notice tone="error">{error}</Notice>}
+          <p>
+            <strong>{createBatch?.name}</strong> · Yield: {createBatch?.yield_quantity}{' '}
+            {createBatch?.yield_unit}
+          </p>
+          <Field
+            label="Prep Date"
+            type="date"
+            required
+            value={createDate}
+            disabled={data.pending}
+            onChange={event => setCreateDate(event.target.value)}
+          />
+          <Field
+            label={`Quantity Needed${createBatch?.yield_unit ? ` (${createBatch.yield_unit})` : ''}`}
+            type="number"
+            min="0"
+            step="any"
+            required
+            value={quantity}
+            disabled={data.pending}
+            onChange={event => setQuantity(event.target.value)}
+          />
+        </div>
+      </ModalDialog>
+      <ModalDialog
+        open={Boolean(updatePrep)}
+        onClose={() => setUpdatePrep(null)}
+        title="Update Prep Schedule"
+        pending={data.pending}
+        actions={
+          <>
+            <Button isDisabled={data.pending} onPress={() => setUpdatePrep(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" pending={data.pending} onPress={() => void update()}>
+              Update Prep Schedule
+            </Button>
+          </>
+        }
+      >
+        <div className={s.stack}>
+          {error && <Notice tone="error">{error}</Notice>}
+          <p>{updatePrep?.batch_recipe_name}</p>
+          <SelectField
+            label="Status"
+            value={status}
+            onChange={value => setStatus(value as typeof status)}
+            disabled={data.pending}
+            options={[
+              { id: 'in_progress', label: 'In Progress' },
+              { id: 'completed', label: 'Completed' },
+            ]}
+          />
+          {status === 'completed' && (
+            <>
+              <Notice>Completing prep consumes material stock and receives prepared output.</Notice>
+              <Field
                 label="Actual Prep Time (minutes)"
                 type="number"
-                value={updateTime}
-                onChange={e => setUpdateTime(e.target.value)}
-                fullWidth
-                inputProps={{ min: 1 }}
-                sx={{ mb: 2 }}
-                disabled={loadingUpdate}
+                min="0"
+                step="any"
+                required
+                value={time}
+                disabled={data.pending}
+                onChange={event => setTime(event.target.value)}
               />
-              <TextField
-                label="Batch Count"
+              <Field
+                label="Completed Batch Count"
                 type="number"
-                value={updateBatchCount}
-                onChange={e => setUpdateBatchCount(e.target.value)}
-                fullWidth
-                inputProps={{ min: 1 }}
-                disabled={loadingUpdate}
+                min="0"
+                step="any"
+                required
+                value={batchCount}
+                disabled={data.pending}
+                onChange={event => setBatchCount(event.target.value)}
               />
             </>
           )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleCloseUpdateDialog} disabled={loadingUpdate}>
-            Cancel
-          </Button>
-          <Button variant="contained" onClick={handleUpdatePrepSchedule} disabled={loadingUpdate}>
-            Save
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Snackbar for messages */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          severity={snackbar.severity}
-          variant="filled"
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Box>
+        </div>
+      </ModalDialog>
+      {message && <Toast message={message} tone="success" onClose={() => setMessage('')} />}
+    </Workspace>
   );
 }

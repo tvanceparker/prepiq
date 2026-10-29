@@ -1,713 +1,344 @@
-import React, { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, ClipboardList, RefreshCw } from 'lucide-react';
 import { useStockMovements } from './hooks/useStockMovements';
-import { MaterialReactTable, type MRT_ColumnDef } from 'material-react-table';
-import type { IngredientName } from '../../interfaces/inventory';
-import { InventoryDiscrepancyHistoryItem, StockMovement } from '../../interfaces/inventory';
+import { DataTable, type ColumnDef } from '../../ui/DataTable';
 import {
-  Box,
-  Typography,
-  Paper,
-  CircularProgress,
-  TextField,
-  Autocomplete,
-  Chip,
-  Stack,
-  useTheme,
+  Badge,
   Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Alert,
-  ToggleButton,
-  ToggleButtonGroup,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import NorthEastIcon from '@mui/icons-material/NorthEast';
-import SouthWestIcon from '@mui/icons-material/SouthWest';
-import TimelineIcon from '@mui/icons-material/Timeline';
-import HistoryEduIcon from '@mui/icons-material/HistoryEdu';
+  ComboBoxField,
+  Field,
+  ModalDialog,
+  Notice,
+  SelectField,
+} from '../../ui/controls';
+import { Panel, Stat, Workspace, WorkspaceHeader, workspaceStyles as s } from '../../ui/workspace';
+import type { InventoryDiscrepancyHistoryItem, StockMovement } from '../../interfaces/inventory';
 
-const today = new Date().toISOString().slice(0, 10);
-const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const day = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+const movementColumns: ColumnDef<StockMovement>[] = [
+  {
+    accessorKey: 'date',
+    header: 'Date',
+    cell: ({ getValue }) => new Date(String(getValue())).toLocaleDateString(),
+  },
+  {
+    accessorKey: 'type',
+    header: 'Type',
+    cell: ({ row }) => (
+      <Badge tone={row.original.quantity < 0 ? 'warning' : 'success'}>{row.original.type}</Badge>
+    ),
+  },
+  { accessorKey: 'ingredient_name', header: 'Ingredient' },
+  {
+    accessorKey: 'quantity',
+    header: 'Quantity',
+    cell: ({ getValue }) => {
+      const n = Number(getValue());
+      return (
+        <strong>
+          {n > 0 ? '+' : ''}
+          {n}
+        </strong>
+      );
+    },
+  },
+  { accessorKey: 'unit', header: 'Unit', size: 100 },
+  {
+    accessorKey: 'source_or_destination',
+    header: 'Source / destination',
+    cell: ({ getValue }) => String(getValue() || '—'),
+  },
+  {
+    accessorKey: 'lot_id',
+    header: 'Lot',
+    size: 100,
+    cell: ({ getValue }) => (getValue() as number) ?? '—',
+  },
+  { accessorKey: 'notes', header: 'Notes', size: 280 },
+  {
+    accessorKey: 'running_balance',
+    header: 'Running balance',
+    cell: ({ getValue }) => (getValue() == null ? '—' : Number(getValue()).toFixed(2)),
+  },
+];
+const historyColumns: ColumnDef<InventoryDiscrepancyHistoryItem>[] = [
+  {
+    accessorKey: 'last_updated',
+    header: 'Updated',
+    cell: ({ getValue }) => new Date(String(getValue())).toLocaleString(),
+  },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    cell: ({ getValue }) => (
+      <Badge
+        tone={
+          getValue() === 'Resolved'
+            ? 'success'
+            : getValue() === 'Acknowledged'
+              ? 'warning'
+              : 'error'
+        }
+      >
+        {String(getValue())}
+      </Badge>
+    ),
+  },
+  {
+    accessorKey: 'item_name',
+    header: 'Item',
+    cell: ({ row }) => (
+      <div>
+        <strong>{row.original.item_name || 'Unknown item'}</strong>
+        <p className={s.muted}>
+          {row.original.item_kind === 'batch' ? 'Batch recipe' : 'Ingredient'}
+        </p>
+      </div>
+    ),
+  },
+  {
+    accessorKey: 'shortfall_quantity',
+    header: 'Shortfall',
+    cell: ({ row }) => `${row.original.shortfall_quantity} ${row.original.unit || ''}`,
+  },
+  {
+    accessorKey: 'current_quantity_on_hand',
+    header: 'On hand',
+    cell: ({ row }) => `${row.original.current_quantity_on_hand} ${row.original.unit || ''}`,
+  },
+  {
+    accessorKey: 'required_quantity',
+    header: 'Required',
+    cell: ({ row }) => `${row.original.required_quantity} ${row.original.unit || ''}`,
+  },
+  {
+    accessorKey: 'reference_type',
+    header: 'Source',
+    cell: ({ row }) =>
+      row.original.reference_type
+        ? `${row.original.reference_type}${row.original.reference_id ? ` #${row.original.reference_id}` : ''}`
+        : '—',
+  },
+  { accessorKey: 'attempted_day', header: 'Attempted' },
+  {
+    accessorKey: 'date_resolved',
+    header: 'Resolved',
+    cell: ({ getValue }) => (getValue() ? new Date(String(getValue())).toLocaleString() : '—'),
+  },
+  { accessorKey: 'message', header: 'Details', size: 360 },
+];
 
-export default function StockMovementsPage() {
-  const theme = useTheme();
+export default function StockMovements() {
   const navigate = useNavigate();
-  const [startDate, setStartDate] = useState(weekAgo);
-  const [endDate, setEndDate] = useState(today);
-
-  const [ingredient, setIngredient] = useState<IngredientName | null>(null);
-  const {
-    ingredientOptions, movements, historyItems, loading, historyLoading,
-    error, historyError, refreshData,
-  } = useStockMovements(startDate, endDate, ingredient?.ingredient_id);
-  const [typeFilter, setTypeFilter] = useState<string | null>(null);
-  const [historyStatusFilter, setHistoryStatusFilter] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'movements' | 'discrepancies'>('movements');
-
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedIngredient, setSelectedIngredient] = useState<IngredientName | null>(null);
-  const handleAdjustment = () => {
-    if (!selectedIngredient) return;
-    navigate('/inventory/table', {
-      state: { focusStock: { ingredientId: selectedIngredient.ingredient_id } },
-    });
-  };
-
-  const filteredMovements = useMemo(() => {
-    if (!typeFilter) return movements;
-    return movements.filter(m => m.type === typeFilter);
-  }, [movements, typeFilter]);
-
-  const allTypes = useMemo(() => Array.from(new Set(movements.map(m => m.type))), [movements]);
-
-  const filteredHistory = useMemo(() => {
-    if (!historyStatusFilter) return historyItems;
-    return historyItems.filter(item => item.status === historyStatusFilter);
-  }, [historyItems, historyStatusFilter]);
-
-  const allHistoryStatuses = useMemo(
-    () => Array.from(new Set(historyItems.map(item => item.status))).sort(),
-    [historyItems]
+  const [startDate, setStartDate] = useState(() => day(-7));
+  const [endDate, setEndDate] = useState(() => day());
+  const [ingredientId, setIngredientId] = useState<string | null>(null);
+  const stock = useStockMovements(
+    startDate,
+    endDate,
+    ingredientId ? Number(ingredientId) : undefined
   );
-
-  const movementSummary = useMemo(() => {
-    const inboundCount = filteredMovements.filter(item => item.quantity > 0).length;
-    const outboundCount = filteredMovements.filter(item => item.quantity < 0).length;
-    const netQuantity = filteredMovements.reduce(
-      (sum, item) => sum + Number(item.quantity || 0),
-      0
-    );
-
-    return {
-      total: filteredMovements.length,
-      inboundCount,
-      outboundCount,
-      netQuantity,
-    };
-  }, [filteredMovements]);
-
-  const historySummary = useMemo(() => {
-    const resolvedCount = filteredHistory.filter(item => item.status === 'Resolved').length;
-    const acknowledgedCount = filteredHistory.filter(item => item.status === 'Acknowledged').length;
-    const activeCount = filteredHistory.filter(item => item.status === 'Active').length;
-
-    return {
-      total: filteredHistory.length,
-      resolvedCount,
-      acknowledgedCount,
-      activeCount,
-    };
-  }, [filteredHistory]);
-
-  const pageTitle = viewMode === 'movements' ? 'Stock Movements' : 'Discrepancy History';
-  const pageDescription =
-    viewMode === 'movements'
-      ? 'Track every inventory increase and decrease in one place, with filters that make additions, removals, and source context easy to scan.'
-      : 'Review blocked deduction events, what triggered them, and how operators resolved them over time.';
-
-  const movementColumns = useMemo<MRT_ColumnDef<StockMovement>[]>(
-    () => [
-      {
-        accessorKey: 'date',
-        header: 'Date',
-        size: 110,
-        Cell: ({ cell }) => new Date(cell.getValue<string>()).toLocaleDateString(),
-      },
-      {
-        accessorKey: 'type',
-        header: 'Type',
-        size: 150,
-        Cell: ({ cell }) => {
-          const quantity = cell.row.original.quantity;
-          return (
-            <Chip
-              label={cell.getValue<string>()}
-              size="small"
-              color={quantity < 0 ? 'error' : 'success'}
-              sx={{ textTransform: 'capitalize' }}
-            />
-          );
-        },
-      },
-      {
-        accessorKey: 'ingredient_name',
-        header: 'Ingredient',
-        size: 180,
-      },
-      {
-        accessorKey: 'quantity',
-        header: 'Quantity',
-        size: 100,
-        Cell: ({ cell }) => {
-          const value = cell.getValue<number>();
-          return (
-            <Typography
-              sx={{
-                color: value < 0 ? theme.palette.error.main : theme.palette.success.main,
-                fontWeight: 600,
-              }}
-            >
-              {value > 0 ? `+${value}` : value}
-            </Typography>
-          );
-        },
-      },
-      {
-        accessorKey: 'unit',
-        header: 'Unit',
-        size: 80,
-      },
-      {
-        accessorKey: 'source_or_destination',
-        header: 'Source/Dest',
-        size: 140,
-        Cell: ({ cell }) => cell.getValue<string>() || '-',
-      },
-      {
-        accessorKey: 'lot_id',
-        header: 'Lot',
-        size: 80,
-        Cell: ({ cell }) => cell.getValue<number>() ?? '-',
-      },
-      {
-        accessorKey: 'notes',
-        header: 'Notes',
-        size: 180,
-        Cell: ({ cell }) => cell.getValue<string>() || '',
-      },
-      {
-        accessorKey: 'running_balance',
-        header: 'Running Balance',
-        size: 130,
-        Cell: ({ cell }) => {
-          const value = cell.getValue<number>();
-          return (
-            <Typography sx={{ fontWeight: 600 }}>
-              {value !== null && value !== undefined ? value.toFixed(2) : '-'}
-            </Typography>
-          );
-        },
-      },
-    ],
-    [theme]
+  const [mode, setMode] = useState('movements');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [historyFilter, setHistoryFilter] = useState('all');
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [adjustIngredientId, setAdjustIngredientId] = useState<string | null>(null);
+  const options = stock.ingredientOptions.map(item => ({
+    id: String(item.ingredient_id),
+    label: item.ingredient_name,
+  }));
+  const movements = useMemo(
+    () => stock.movements.filter(item => typeFilter === 'all' || item.type === typeFilter),
+    [stock.movements, typeFilter]
   );
-
-  const historyColumns = useMemo<MRT_ColumnDef<InventoryDiscrepancyHistoryItem>[]>(
-    () => [
-      {
-        accessorKey: 'last_updated',
-        header: 'Updated',
-        size: 150,
-        Cell: ({ cell }) => new Date(cell.getValue<string>()).toLocaleString(),
-      },
-      {
-        accessorKey: 'status',
-        header: 'Status',
-        size: 120,
-        Cell: ({ row }) => {
-          const status = row.original.status;
-          const color =
-            status === 'Resolved' ? 'success' : status === 'Acknowledged' ? 'warning' : 'error';
-          return <Chip label={status} size="small" color={color} />;
-        },
-      },
-      {
-        accessorKey: 'item_name',
-        header: 'Item',
-        size: 180,
-        Cell: ({ row }) => (
-          <Stack spacing={0.5}>
-            <Typography fontWeight={600}>{row.original.item_name || 'Unknown item'}</Typography>
-            <Typography variant="caption" color="text.secondary">
-              {row.original.item_kind === 'batch' ? 'Batch recipe' : 'Ingredient'}
-            </Typography>
-          </Stack>
-        ),
-      },
-      {
-        accessorKey: 'shortfall_quantity',
-        header: 'Shortfall',
-        size: 110,
-        Cell: ({ row }) => `${row.original.shortfall_quantity} ${row.original.unit || ''}`.trim(),
-      },
-      {
-        accessorKey: 'current_quantity_on_hand',
-        header: 'Qty On Hand',
-        size: 130,
-        Cell: ({ row }) =>
-          `${row.original.current_quantity_on_hand} ${row.original.unit || ''}`.trim(),
-      },
-      {
-        accessorKey: 'required_quantity',
-        header: 'Needed',
-        size: 120,
-        Cell: ({ row }) => `${row.original.required_quantity} ${row.original.unit || ''}`.trim(),
-      },
-      {
-        accessorKey: 'reference_type',
-        header: 'Source',
-        size: 150,
-        Cell: ({ row }) => {
-          if (!row.original.reference_type) return '-';
-          return row.original.reference_id
-            ? `${row.original.reference_type} #${row.original.reference_id}`
-            : row.original.reference_type;
-        },
-      },
-      {
-        accessorKey: 'attempted_day',
-        header: 'Attempted',
-        size: 120,
-        Cell: ({ cell }) => cell.getValue<string>() || '-',
-      },
-      {
-        accessorKey: 'date_resolved',
-        header: 'Resolved',
-        size: 150,
-        Cell: ({ cell }) => {
-          const value = cell.getValue<string | null>();
-          return value ? new Date(value).toLocaleString() : '-';
-        },
-      },
-      {
-        accessorKey: 'message',
-        header: 'Details',
-        size: 320,
-      },
-    ],
-    []
+  const history = useMemo(
+    () =>
+      stock.historyItems.filter(item => historyFilter === 'all' || item.status === historyFilter),
+    [stock.historyItems, historyFilter]
   );
-
+  const isHistory = mode === 'discrepancies';
+  const error = isHistory ? stock.historyError : stock.error;
+  const loading = isHistory ? stock.historyLoading : stock.loading;
   return (
-    <Box sx={{ p: 3, bgcolor: 'background.default' }}>
-      <Paper
-        elevation={0}
-        sx={{
-          mb: 2.5,
-          p: { xs: 2.5, md: 3 },
-          borderRadius: 4,
-          position: 'relative',
-          overflow: 'hidden',
-          color: 'common.white',
-          background: 'linear-gradient(135deg, #0c4a6e 0%, #0f766e 48%, #22d3ee 100%)',
-        }}
-      >
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              'radial-gradient(circle at top right, rgba(255,255,255,0.18), transparent 34%), radial-gradient(circle at bottom left, rgba(8,47,73,0.42), transparent 42%)',
-          }}
-        />
-        <Stack
-          direction={{ xs: 'column', lg: 'row' }}
-          justifyContent="space-between"
-          spacing={3}
-          sx={{ position: 'relative' }}
+    <Workspace>
+      <WorkspaceHeader
+        eyebrow="Inventory ledger"
+        title={isHistory ? 'Discrepancy History' : 'Stock Movements'}
+        description="Trace physical receipts, consumption and stock reviews without changing historical movement records."
+        actions={
+          <>
+            <Button onPress={stock.refreshData}>
+              <RefreshCw aria-hidden="true" />
+              Refresh
+            </Button>
+            <Button variant="primary" onPress={() => setAdjustOpen(true)}>
+              <ClipboardList aria-hidden="true" />
+              Adjust Inventory
+            </Button>
+          </>
+        }
+      />
+      <div className={s.tabs} aria-label="Ledger view">
+        <Button
+          variant={!isHistory ? 'primary' : 'secondary'}
+          aria-pressed={!isHistory}
+          onPress={() => setMode('movements')}
         >
-          <Box sx={{ maxWidth: 760 }}>
-            <Typography variant="overline" sx={{ letterSpacing: 1.6, opacity: 0.88 }}>
-              Inventory Ledger
-            </Typography>
-            <Typography variant="h3" sx={{ mt: 0.5, fontWeight: 800, lineHeight: 1.05 }}>
-              {pageTitle}
-            </Typography>
-            <Typography variant="body1" sx={{ mt: 1.25, maxWidth: 640, opacity: 0.92 }}>
-              {pageDescription}
-            </Typography>
-
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 2.25 }}>
-              {viewMode === 'movements' ? (
-                <>
-                  <Chip
-                    icon={<TimelineIcon sx={{ color: 'inherit !important' }} />}
-                    label={`${movementSummary.total} movement rows`}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.16)', color: 'common.white' }}
-                  />
-                  <Chip
-                    icon={<NorthEastIcon sx={{ color: 'inherit !important' }} />}
-                    label={`${movementSummary.inboundCount} inbound`}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.16)', color: 'common.white' }}
-                  />
-                  <Chip
-                    icon={<SouthWestIcon sx={{ color: 'inherit !important' }} />}
-                    label={`${movementSummary.outboundCount} outbound`}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.16)', color: 'common.white' }}
-                  />
-                </>
-              ) : (
-                <>
-                  <Chip
-                    icon={<HistoryEduIcon sx={{ color: 'inherit !important' }} />}
-                    label={`${historySummary.total} history rows`}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.16)', color: 'common.white' }}
-                  />
-                  <Chip
-                    label={`${historySummary.activeCount} active`}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.16)', color: 'common.white' }}
-                  />
-                  <Chip
-                    label={`${historySummary.resolvedCount} resolved`}
-                    sx={{ bgcolor: 'rgba(255,255,255,0.16)', color: 'common.white' }}
-                  />
-                </>
-              )}
-            </Stack>
-          </Box>
-
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <Button
-              variant="outlined"
-              size="large"
-              onClick={() => refreshData()}
-              sx={{
-                px: 3,
-                py: 1.5,
-                borderRadius: 2.5,
-                color: 'common.white',
-                borderColor: 'rgba(255,255,255,0.52)',
-                bgcolor: 'rgba(255,255,255,0.08)',
-                '&:hover': {
-                  borderColor: 'rgba(255,255,255,0.78)',
-                  bgcolor: 'rgba(255,255,255,0.14)',
-                },
-              }}
-            >
-              Refresh Ledger
-            </Button>
-            <Button
-              variant="contained"
-              size="large"
-              startIcon={<AddIcon />}
-              onClick={() => setDialogOpen(true)}
-              sx={{
-                px: 3.5,
-                py: 1.5,
-                borderRadius: 2.5,
-                bgcolor: '#ecfeff',
-                color: '#0f4c5c',
-                boxShadow: '0 18px 36px rgba(8, 47, 73, 0.22)',
-                '&:hover': { bgcolor: '#ffffff' },
-              }}
-            >
-              Adjust Inventory
-            </Button>
-          </Stack>
-        </Stack>
-      </Paper>
-
-      <Paper
-        elevation={0}
-        sx={{
-          p: 2.5,
-          mb: 2,
-          borderRadius: 3,
-          bgcolor: 'background.paper',
-        }}
-      >
-        <Stack spacing={2.5}>
-          <Stack
-            direction={{ xs: 'column', lg: 'row' }}
-            justifyContent="space-between"
-            spacing={2}
-            alignItems={{ lg: 'center' }}
-          >
-            <Box>
-              <Typography variant="subtitle1" fontWeight={700}>
-                Filters and Scope
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Narrow the ledger by date range, ingredient, and movement type without leaving the
-                page.
-              </Typography>
-            </Box>
-            <ToggleButtonGroup
-              value={viewMode}
-              exclusive
-              onChange={(_, nextValue) => {
-                if (nextValue) setViewMode(nextValue);
-              }}
-              size="small"
-              sx={{
-                bgcolor: 'rgba(12,74,110,0.06)',
-                borderRadius: 2,
-                '& .MuiToggleButton-root': {
-                  px: 2,
-                  border: 0,
-                  color: 'text.secondary',
-                },
-                '& .Mui-selected': {
-                  bgcolor: 'rgba(15,118,110,0.14) !important',
-                  color: '#0f4c5c !important',
-                  fontWeight: 700,
-                },
-              }}
-            >
-              <ToggleButton value="movements">Movements</ToggleButton>
-              <ToggleButton value="discrepancies">Discrepancies</ToggleButton>
-            </ToggleButtonGroup>
-          </Stack>
-
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
-            <TextField
-              label="Start Date"
-              type="date"
-              value={startDate}
-              onChange={e => setStartDate(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-            <TextField
-              label="End Date"
-              type="date"
-              value={endDate}
-              onChange={e => setEndDate(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-            />
-            <Autocomplete
-              options={ingredientOptions}
-              getOptionLabel={option => option.ingredient_name}
-              value={ingredient}
-              onChange={(_, value) => setIngredient(value)}
-              sx={{ minWidth: 250, flex: 1 }}
-              size="small"
-              renderInput={params => <TextField {...params} label="Filter by Ingredient" />}
-              isOptionEqualToValue={(left, right) => left.ingredient_id === right.ingredient_id}
-            />
-          </Stack>
-
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
-              gap: 1.5,
-            }}
-          >
-            <Paper
-              variant="outlined"
-              sx={{ p: 1.5, borderRadius: 2.5, bgcolor: 'rgba(34,211,238,0.05)' }}
-            >
-              <Typography variant="caption" color="text.secondary">
-                Visible Window
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {startDate} to {endDate}
-              </Typography>
-            </Paper>
-            <Paper
-              variant="outlined"
-              sx={{ p: 1.5, borderRadius: 2.5, bgcolor: 'rgba(15,118,110,0.05)' }}
-            >
-              <Typography variant="caption" color="text.secondary">
-                Ingredient Scope
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {ingredient?.ingredient_name || 'All ingredients'}
-              </Typography>
-            </Paper>
-            <Paper
-              variant="outlined"
-              sx={{ p: 1.5, borderRadius: 2.5, bgcolor: 'rgba(12,74,110,0.05)' }}
-            >
-              <Typography variant="caption" color="text.secondary">
-                {viewMode === 'movements' ? 'Net Visible Quantity' : 'Open Issues In View'}
-              </Typography>
-              <Typography variant="h6" fontWeight={700}>
-                {viewMode === 'movements'
-                  ? `${movementSummary.netQuantity > 0 ? '+' : ''}${movementSummary.netQuantity.toFixed(2)}`
-                  : historySummary.activeCount + historySummary.acknowledgedCount}
-              </Typography>
-            </Paper>
-          </Box>
-        </Stack>
-      </Paper>
-
-      <Paper sx={{ p: 2.5, bgcolor: 'background.paper', borderRadius: 3 }} elevation={0}>
-        {viewMode === 'movements' ? (
-          <Stack direction="row" spacing={1} mb={2} flexWrap="wrap" gap={1}>
-            <Chip
-              label="All Types"
-              color={!typeFilter ? 'primary' : 'default'}
-              onClick={() => setTypeFilter(null)}
-              size="small"
-              sx={{ fontWeight: !typeFilter ? 700 : 500 }}
-            />
-            {allTypes.map(type => (
-              <Chip
-                key={type}
-                label={type}
-                color={typeFilter === type ? 'primary' : 'default'}
-                onClick={() => setTypeFilter(type)}
-                sx={{ textTransform: 'capitalize', fontWeight: typeFilter === type ? 700 : 500 }}
-                size="small"
-              />
-            ))}
-          </Stack>
-        ) : (
-          <Stack direction="row" spacing={1} mb={2} flexWrap="wrap" gap={1}>
-            <Chip
-              label="All Statuses"
-              color={!historyStatusFilter ? 'primary' : 'default'}
-              onClick={() => setHistoryStatusFilter(null)}
-              size="small"
-              sx={{ fontWeight: !historyStatusFilter ? 700 : 500 }}
-            />
-            {allHistoryStatuses.map(status => (
-              <Chip
-                key={status}
-                label={status}
-                color={historyStatusFilter === status ? 'primary' : 'default'}
-                onClick={() => setHistoryStatusFilter(status)}
-                size="small"
-                sx={{ fontWeight: historyStatusFilter === status ? 700 : 500 }}
-              />
-            ))}
-          </Stack>
-        )}
-
-        {viewMode === 'movements' && loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-            <CircularProgress />
-          </Box>
-        ) : viewMode === 'movements' && error ? (
-          <Alert severity="error">{error}</Alert>
-        ) : viewMode === 'movements' ? (
-          <MaterialReactTable
-            columns={movementColumns}
-            data={filteredMovements}
-            enableRowSelection={false}
-            enableColumnFilters
-            enableSorting
-            enablePagination
-            enableColumnOrdering
-            enableDensityToggle
-            initialState={{
-              density: 'compact',
-              pagination: { pageSize: 25, pageIndex: 0 },
-              sorting: [{ id: 'date', desc: true }],
-            }}
-            muiTablePaperProps={{
-              elevation: 0,
-              sx: {
-                borderRadius: 2.5,
-                border: '1px solid',
-                borderColor: 'divider',
-                overflow: 'hidden',
-              },
-            }}
-            muiTableBodyRowProps={({ row }) => ({
-              sx: {
-                backgroundColor:
-                  row.original.quantity < 0
-                    ? 'rgba(211, 47, 47, 0.04)'
-                    : 'rgba(15, 118, 110, 0.05)',
-              },
-            })}
-            muiTableHeadCellProps={{
-              sx: {
-                backgroundColor: 'rgba(12,74,110,0.06)',
-                fontWeight: 'bold',
-              },
-            }}
+          Stock Movements
+        </Button>
+        <Button
+          variant={isHistory ? 'primary' : 'secondary'}
+          aria-pressed={isHistory}
+          onPress={() => setMode('discrepancies')}
+        >
+          Discrepancy History
+        </Button>
+      </div>
+      <div className={s.stats}>
+        <Stat label="Records" value={isHistory ? history.length : movements.length} />
+        <Stat
+          label={isHistory ? 'Active' : 'Inbound'}
+          value={
+            isHistory
+              ? history.filter(item => item.status === 'Active').length
+              : movements.filter(item => item.quantity > 0).length
+          }
+          icon={<ArrowDownLeft />}
+        />
+        <Stat
+          label={isHistory ? 'Resolved' : 'Outbound'}
+          value={
+            isHistory
+              ? history.filter(item => item.status === 'Resolved').length
+              : movements.filter(item => item.quantity < 0).length
+          }
+          icon={<ArrowUpRight />}
+        />
+        <Stat
+          label={isHistory ? 'Acknowledged' : 'Physical units'}
+          value={
+            isHistory
+              ? history.filter(item => item.status === 'Acknowledged').length
+              : new Set(movements.map(item => item.unit)).size
+          }
+          detail="Quantities remain in their recorded units."
+        />
+      </div>
+      <Panel title="Ledger filters">
+        <div className={s.formGrid}>
+          <Field
+            label="Start Date"
+            type="date"
+            value={startDate}
+            onChange={event => setStartDate(event.target.value)}
           />
-        ) : historyLoading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-            <CircularProgress />
-          </Box>
-        ) : historyError ? (
-          <Alert severity="error">{historyError}</Alert>
-        ) : (
-          <MaterialReactTable
-            columns={historyColumns}
-            data={filteredHistory}
-            enableRowSelection={false}
-            enableColumnFilters
-            enableSorting
-            enablePagination
-            enableColumnOrdering
-            enableDensityToggle
-            initialState={{
-              density: 'compact',
-              pagination: { pageSize: 25, pageIndex: 0 },
-              sorting: [{ id: 'last_updated', desc: true }],
-            }}
-            muiTablePaperProps={{
-              elevation: 0,
-              sx: {
-                borderRadius: 2.5,
-                border: '1px solid',
-                borderColor: 'divider',
-                overflow: 'hidden',
-              },
-            }}
-            muiTableBodyRowProps={({ row }) => ({
-              sx: {
-                backgroundColor:
-                  row.original.status === 'Resolved'
-                    ? 'rgba(15, 118, 110, 0.05)'
-                    : row.original.status === 'Acknowledged'
-                      ? 'rgba(14, 165, 233, 0.06)'
-                      : 'rgba(211, 47, 47, 0.04)',
-              },
-            })}
-            muiTableHeadCellProps={{
-              sx: {
-                backgroundColor: 'rgba(12,74,110,0.06)',
-                fontWeight: 'bold',
-              },
-            }}
+          <Field
+            label="End Date"
+            type="date"
+            value={endDate}
+            onChange={event => setEndDate(event.target.value)}
           />
-        )}
-      </Paper>
-
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ p: 0 }}>
-          <Box
-            sx={{
-              px: 3,
-              py: 2.25,
-              color: 'common.white',
-              background: 'linear-gradient(135deg, #0f4c5c 0%, #0891b2 100%)',
+          <ComboBoxField
+            label="Ingredient filter"
+            value={ingredientId}
+            onChange={setIngredientId}
+            options={options}
+          />
+          {isHistory ? (
+            <SelectField
+              label="History status"
+              value={historyFilter}
+              onChange={setHistoryFilter}
+              options={[
+                { id: 'all', label: 'All Statuses' },
+                ...Array.from(new Set(stock.historyItems.map(item => item.status)))
+                  .sort()
+                  .map(id => ({ id, label: id })),
+              ]}
+            />
+          ) : (
+            <SelectField
+              label="Movement type"
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={[
+                { id: 'all', label: 'All Types' },
+                ...Array.from(new Set(stock.movements.map(item => item.type))).map(id => ({
+                  id,
+                  label: id,
+                })),
+              ]}
+            />
+          )}
+          <Button
+            onPress={() => {
+              setIngredientId(null);
+              setTypeFilter('all');
+              setHistoryFilter('all');
             }}
           >
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>
-              Adjust Inventory
-            </Typography>
-            <Typography variant="body2" sx={{ opacity: 0.9 }}>
-              Select the ingredient to count in the inventory workspace.
-            </Typography>
-          </Box>
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <Alert severity="info" sx={{ mt: 1 }}>
-              Enter the counted quantity against its current inventory and lots. The resulting
-              movement will appear in this ledger.
-            </Alert>
-            <Autocomplete
-              options={ingredientOptions}
-              getOptionLabel={option => option.ingredient_name}
-              value={selectedIngredient}
-              onChange={(_, value) => setSelectedIngredient(value)}
-              renderInput={params => <TextField {...params} label="Select Ingredient" />}
-              isOptionEqualToValue={(left, right) => left.ingredient_id === right.ingredient_id}
-            />
-
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleAdjustment} disabled={!selectedIngredient}>
-            Open Inventory Count
+            Clear item filters
           </Button>
-        </DialogActions>
-      </Dialog>
-
-    </Box>
+        </div>
+      </Panel>
+      <Panel flush>
+        {loading ? (
+          <Notice live>Loading ledger…</Notice>
+        ) : error ? (
+          <Notice tone="error">
+            {String(error)} <Button onPress={stock.refreshData}>Retry</Button>
+          </Notice>
+        ) : isHistory ? (
+          <DataTable
+            label="Discrepancy history"
+            data={history}
+            columns={historyColumns}
+            emptyMessage="No discrepancies match these filters."
+          />
+        ) : (
+          <DataTable
+            label="Stock movements"
+            data={movements}
+            columns={movementColumns}
+            emptyMessage="No movements match these filters."
+          />
+        )}
+      </Panel>
+      <ModalDialog
+        open={adjustOpen}
+        onClose={() => setAdjustOpen(false)}
+        title="Adjust Inventory"
+        actions={
+          <>
+            <Button onPress={() => setAdjustOpen(false)}>Cancel</Button>
+            <Button
+              variant="primary"
+              isDisabled={!adjustIngredientId}
+              onPress={() =>
+                navigate('/inventory/table', {
+                  state: { focusStock: { ingredientId: Number(adjustIngredientId) } },
+                })
+              }
+            >
+              Open Inventory Count
+            </Button>
+          </>
+        }
+      >
+        <div className={s.stack}>
+          <Notice>
+            Count the selected ingredient against its actual inventory and lots. Its signed
+            adjustment will appear in the ledger.
+          </Notice>
+          <ComboBoxField
+            label="Select Ingredient"
+            value={adjustIngredientId}
+            onChange={setAdjustIngredientId}
+            options={options}
+          />
+        </div>
+      </ModalDialog>
+    </Workspace>
   );
 }

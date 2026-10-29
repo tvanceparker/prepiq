@@ -1,5 +1,11 @@
 import { get, put, post, del, patch } from './index';
-import type { TenantInfoResponse, TenantInfoUpdateRequest } from '../interfaces/admin';
+import type {
+  TenantInfoResponse,
+  TenantInfoUpdateRequest,
+  Employee,
+  EmployeeWrite,
+  Role,
+} from '../interfaces/admin';
 
 // ========== Tenant Info ==========
 // Get tenant info
@@ -15,10 +21,10 @@ export const updateTenantInfo = async (
 };
 
 // ========== Employee Management ==========
-export const createEmployee = (data: any) => post('/admin/employees', data);
-export const updateEmployee = (employeeId: string | number, data: any) =>
-  patch(`/admin/employees/${employeeId}`, data);
+export const createEmployee = (data: EmployeeWrite) => post<Employee>('/admin/employees', data);
+export const updateEmployee = (employeeId: string | number, data: EmployeeWrite) =>
+  patch<Employee>(`/admin/employees/${employeeId}`, data);
 export const disableEmployee = (employeeId: string | number) =>
   del(`/admin/employees/${employeeId}`);
-export const getEmployees = () => get('/admin/employees');
-export const getRoles = () => get('/admin/roles');
+export const getEmployees = () => get<Employee[]>('/admin/employees');
+export const getRoles = () => get<Role[]>('/admin/roles');

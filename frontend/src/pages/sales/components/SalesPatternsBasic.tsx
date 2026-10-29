@@ -1,14 +1,6 @@
+import reportStyles from '../Reports.module.css';
+import { Button, Notice } from '../../../ui/controls';
 import React, { useState } from 'react';
-import {
-  Box,
-  Typography,
-  Stack,
-  Alert,
-  CircularProgress,
-  Paper,
-  ButtonGroup,
-  Button as MuiButton,
-} from '@mui/material';
 import { useSalesPatterns } from '../hooks/useSalesPatterns';
 import SalesPatternsOverTimeChart from '../charts/SalesPatternsOverTimeChart';
 import SalesHeatmap from '../charts/SalesPatternsVisualizer';
@@ -16,9 +8,7 @@ import WeekdayAvgChart from '../charts/WeekdayAvgChart';
 import SalesChannelBreakdownChart from '../charts/SalesChannelBreakdownChart';
 import { PageHeader } from '../../../components/PageHeader';
 import DateSelector from '../../../components/DateSelector';
-import Button from '../../../components/Button';
-import InsightsOutlinedIcon from '@mui/icons-material/InsightsOutlined';
-
+import { ChartNoAxesCombined as InsightsOutlinedIcon } from 'lucide-react';
 export default function SalesPatternsBasic() {
   const {
     startDate,
@@ -59,17 +49,8 @@ export default function SalesPatternsBasic() {
       component: <SalesChannelBreakdownChart data={channelBreakdown} />,
     },
   ];
-
   return (
-    <Paper
-      sx={{
-        maxWidth: 1200,
-        mt: 4,
-        mx: 'auto',
-        px: { xs: 2, md: 4 },
-        py: { xs: 4, md: 8 },
-      }}
-    >
+    <section className={reportStyles.page}>
       <PageHeader
         eyebrow="Sales and forecasting"
         title="Sales Patterns"
@@ -78,16 +59,7 @@ export default function SalesPatternsBasic() {
       />
 
       {/* Controls */}
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        justifyContent="space-between"
-        alignItems={{ xs: 'flex-start', sm: 'flex-end' }}
-        spacing={2}
-        maxWidth={800}
-        mx="auto"
-        mb={3}
-        width="100%"
-      >
+      <div className={reportStyles.stack}>
         <DateSelector
           label="Select Date Range"
           startDate={new Date(startDate)}
@@ -98,115 +70,63 @@ export default function SalesPatternsBasic() {
           direction="backward"
         />
 
-        <Button
-          toggle
-          toggleState={byRevenue}
-          onToggle={state => setByRevenue(state)}
-          toggleLabels={['Viewing: Revenue', 'Viewing: Count']}
-          toggleVariants={['confirm', 'default']}
-        />
+        <Button aria-pressed={byRevenue} onPress={() => setByRevenue(!byRevenue)}>
+          {byRevenue ? 'Viewing: Revenue' : 'Viewing: Count'}
+        </Button>
 
-        <Button
-          toggle
-          toggleState={normalize}
-          onToggle={state => setNormalize(state)}
-          toggleLabels={['Normalize Off', 'Normalize On']}
-          toggleVariants={['default', 'confirm']}
-        />
-      </Stack>
+        <Button aria-pressed={normalize} onPress={() => setNormalize(!normalize)}>
+          {normalize ? 'Normalize Off' : 'Normalize On'}
+        </Button>
+      </div>
 
       {/* Layout toggle buttons */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          mb: 4,
-        }}
-      >
-        <ButtonGroup variant="outlined" color="primary" aria-label="layout toggle">
-          <MuiButton
-            variant={layoutMode === 'grid' ? 'contained' : 'outlined'}
-            onClick={() => setLayoutMode('grid')}
+      <div className={reportStyles.stack}>
+        <div role="group" aria-label="Chart layout" className={reportStyles.row}>
+          <Button
+            onPress={() => setLayoutMode('grid')}
+            aria-pressed={layoutMode === 'grid'}
+            variant={layoutMode === 'grid' ? 'primary' : 'secondary'}
           >
             Grid View
-          </MuiButton>
-          <MuiButton
-            variant={layoutMode === 'single' ? 'contained' : 'outlined'}
-            onClick={() => setLayoutMode('single')}
+          </Button>
+          <Button
+            onPress={() => setLayoutMode('single')}
+            aria-pressed={layoutMode === 'single'}
+            variant={layoutMode === 'single' ? 'primary' : 'secondary'}
           >
             Single Column View
-          </MuiButton>
-        </ButtonGroup>
-      </Box>
+          </Button>
+        </div>
+      </div>
 
       {/* Loading */}
       {loading && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-          <CircularProgress />
-          <Typography variant="body2" color="text.secondary" sx={{ ml: 2, alignSelf: 'center' }}>
-            Loading data...
-          </Typography>
-        </Box>
+        <div className={reportStyles.stack}>
+          <p role="status" className={reportStyles.muted}>
+            Loading…
+          </p>
+          <p className={reportStyles.muted}>Loading data...</p>
+        </div>
       )}
 
       {/* Error */}
-      {error && (
-        <Alert severity="error" sx={{ maxWidth: 800, mx: 'auto', mb: 3 }}>
-          Error loading data: {error.message}
-        </Alert>
-      )}
+      {error && <Notice tone={'error'}>Error loading data: {error.message}</Notice>}
 
       {/* Content */}
       {!loading && !error && (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: layoutMode === 'grid' ? { xs: '1fr', md: '1fr 1fr' } : '1fr',
-            gap: 4,
-            width: '100%',
-            boxSizing: 'border-box',
-          }}
+        <div
+          role="group"
+          aria-label="Sales charts"
+          className={layoutMode === 'grid' ? reportStyles.grid : reportStyles.stack}
         >
           {charts.map(({ title, component }) => (
-            <Box
-              key={title}
-              sx={{
-                height: layoutMode === 'grid' ? 360 : 500,
-                display: 'flex',
-                flexDirection: 'column',
-                p: 3,
-                borderRadius: 2,
-                border: theme => `1px solid ${theme.palette.divider}`,
-                boxShadow: theme => theme.shadows[1],
-                bgcolor: theme => theme.palette.background.paper,
-                width: '100%',
-                maxWidth: '100%',
-                boxSizing: 'border-box',
-                overflow: 'auto', // ✅ allow scroll if children overflow
-              }}
-            >
-              <Typography
-                variant="h6"
-                component="h2"
-                sx={{ mb: 2, color: 'text.primary', fontWeight: 600 }}
-              >
-                {title}
-              </Typography>
-              <Box
-                sx={{
-                  flexGrow: 1,
-                  minHeight: 0,
-                  overflow: 'hidden',
-                  // Ensure charts fill container in single-column mode
-                  height: layoutMode === 'grid' ? 'auto' : '100%',
-                }}
-              >
-                {component}
-              </Box>
-            </Box>
+            <section key={title} className={reportStyles.panel} aria-label={title}>
+              <h2>{title}</h2>
+              {component}
+            </section>
           ))}
-        </Box>
+        </div>
       )}
-    </Paper>
+    </section>
   );
 }

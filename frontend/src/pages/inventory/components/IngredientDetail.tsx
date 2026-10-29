@@ -1,674 +1,284 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Plus, Save, Trash2 } from 'lucide-react';
+import type { Ingredient } from '../../../interfaces/inventory';
+import { getSuppliersList } from '../../../api/inventory';
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Autocomplete,
-  Box,
+  Badge,
   Button,
   Checkbox,
-  Chip,
-  FormControlLabel,
-  Grid,
-  Paper,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { alpha } from '@mui/material/styles';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
-import SaveIcon from '@mui/icons-material/Save';
-
-const COMMON_INGREDIENT_NAMES = [
-  'Tomatoes',
-  'Onions',
-  'Garlic',
-  'Olive Oil',
-  'Butter',
-  'Flour',
-  'Sugar',
-  'Salt',
-  'Black Pepper',
-  'Chicken Breast',
-  'Beef',
-  'Pork',
-  'Fish',
-  'Shrimp',
-  'Basil',
-  'Parsley',
-  'Cilantro',
-  'Cheddar',
-  'Mozzarella',
-  'Parmesan',
-];
-
-const COMMON_UNITS = ['lbs', 'oz', 'kg', 'g', 'each', 'case', 'bag', 'bunch'];
-
-const POLICY_OPTIONS = [
-  { value: 'fresh_perishable', label: 'Fresh Perishable' },
-  { value: 'stable_stocked', label: 'Stable Stocked' },
-  { value: 'recipe_dependent', label: 'Recipe Dependent' },
-  { value: 'intermittent_low_turn', label: 'Intermittent / Low Turn' },
-];
-
-const POLICY_MODE_OPTIONS = [
-  { value: 'system', label: 'System Assigned' },
-  { value: 'manual', label: 'Manual Override' },
-];
-
-const SCHEDULE_OPTIONS = [
-  { value: 'ad_hoc', label: 'Ad Hoc' },
-  { value: 'fixed_days_of_week', label: 'Fixed Days of Week' },
-  { value: 'every_n_days', label: 'Every N Days' },
-];
-
-const CADENCE_SOURCE_OPTIONS = [
-  { value: 'manual', label: 'Manual' },
-  { value: 'inferred', label: 'Inferred' },
-  { value: 'default', label: 'Default' },
-];
-
-const formatDayList = value => (Array.isArray(value) ? value.join(', ') : value || '');
-
+  ComboBoxField,
+  Field,
+  Notice,
+  SelectField,
+  TextareaField,
+} from '../../../ui/controls';
+import { Panel, workspaceStyles as s } from '../../../ui/workspace';
+import { getErrorMessage } from '../../../utils/errors';
+import SupplierOfferFields from './SupplierOfferFields';
+import styles from '../Catalog.module.css';
 export default function IngredientDetail({
   ingredient,
   onSave,
   onDelete,
   hideEditToggle = false,
   forceEditable = false,
+}: {
+  ingredient: Ingredient;
+  onSave: (draft: Ingredient) => Promise<unknown>;
+  onDelete: ((id: number) => Promise<unknown>) | null;
+  hideEditToggle?: boolean;
+  forceEditable?: boolean;
 }) {
-  const [localData, setLocalData] = useState(null);
-  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState<Ingredient>(() => ({
+    ...ingredient,
+    suppliers: ingredient.suppliers?.map(item => ({ ...item })) || [],
+  }));
   const [editable, setEditable] = useState(forceEditable);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
+  const [pending, setPending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const suppliers = useQuery({
+    queryKey: ['catalog', 'supplierOptions'],
+    queryFn: getSuppliersList,
+  });
   useEffect(() => {
-    setLocalData(ingredient ? { ...ingredient } : null);
-    setEditable(forceEditable || false);
-  }, [ingredient, forceEditable]);
-
-  const handleChange = (field, value) => {
-    setLocalData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleSupplierChange = (index, field, value) => {
-    const suppliers = [...(localData?.suppliers || [])];
-    suppliers[index] = { ...suppliers[index], [field]: value };
-    setLocalData(prev => ({ ...prev, suppliers }));
-  };
-
-  const addSupplier = () => {
-    setLocalData(prev => ({
-      ...prev,
-      suppliers: [
-        ...(prev?.suppliers || []),
-        {
-          ingredient_supplier_id: null,
-          supplier_id: null,
-          supplier_name: '',
-          cost_per_unit: '',
-          unit: '',
-          pack_size: '',
-          quantity_per_pack_item: '',
-          lead_time_days: '',
-          review_period_days: '',
-          order_schedule_type: '',
-          order_schedule_anchor_date: '',
-          allowed_order_days: '',
-          allowed_delivery_days: '',
-          cadence_source: '',
-          cadence_confidence_score: '',
-          preferred: false,
-        },
-      ],
+    if (!editable)
+      setDraft({
+        ...ingredient,
+        suppliers: ingredient.suppliers?.map(item => ({ ...item })) || [],
+      });
+  }, [ingredient, editable]);
+  const change = (key: string, value: unknown) =>
+    setDraft(current => ({ ...current, [key]: value }));
+  const changeOffer = (index: number, key: string, value: any) =>
+    setDraft(current => ({
+      ...current,
+      suppliers: current.suppliers?.map((item, i) =>
+        i === index ? { ...item, [key]: value } : item
+      ),
     }));
-  };
-
-  const saveChanges = async () => {
-    setSaving(true);
+  async function save() {
+    setPending(true);
+    setError(null);
     try {
-      await onSave(localData);
+      await onSave(draft);
+      if (!forceEditable) setEditable(false);
+    } catch (cause) {
+      setError(getErrorMessage(cause));
     } finally {
-      setSaving(false);
+      setPending(false);
     }
-  };
-
-  const handleDelete = async () => {
-    if (!localData?.ingredient_id || !onDelete) return;
-    setSaving(true);
-    try {
-      await onDelete(localData.ingredient_id);
-    } finally {
-      setSaving(false);
-      setConfirmingDelete(false);
-    }
-  };
-
-  const supplierCount = useMemo(() => (localData?.suppliers || []).length, [localData]);
-  const preferredCount = useMemo(
-    () => (localData?.suppliers || []).filter(supplier => supplier.preferred).length,
-    [localData]
-  );
-
-  if (!localData) {
-    return (
-      <Box p={4} textAlign="center" color="text.secondary">
-        Select an ingredient to view details
-      </Box>
-    );
   }
-
+  async function remove() {
+    if (!onDelete || !draft.ingredient_id) return;
+    setPending(true);
+    setError(null);
+    try {
+      await onDelete(draft.ingredient_id);
+    } catch (cause) {
+      setError(getErrorMessage(cause));
+    } finally {
+      setPending(false);
+    }
+  }
   return (
-    <Box
-      p={{ xs: 2, md: 3 }}
-      bgcolor="transparent"
-      borderRadius={2}
-      maxHeight={760}
-      overflow="auto"
-    >
-      <Paper
-        sx={theme => ({
-          p: { xs: 2, md: 2.5 },
-          mb: 2.5,
-          borderRadius: 3,
-          border: '1px solid',
-          borderColor: alpha(theme.palette.primary.main, 0.12),
-          background: `linear-gradient(135deg, ${alpha(theme.palette.primary.light, 0.1)} 0%, ${alpha(
-            theme.palette.background.paper,
-            0.98
-          )} 72%)`,
-        })}
-      >
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          justifyContent="space-between"
-          spacing={2}
-          alignItems={{ xs: 'flex-start', md: 'center' }}
-        >
-          <Stack direction="row" spacing={1.5} alignItems="center">
-            <Box
-              sx={theme => ({
-                width: 52,
-                height: 52,
-                borderRadius: 2.5,
-                display: 'grid',
-                placeItems: 'center',
-                backgroundColor: alpha(theme.palette.primary.main, 0.1),
-                color: 'primary.main',
-              })}
-            >
-              <Inventory2OutlinedIcon />
-            </Box>
-            <Box>
-              <Typography variant="h5" fontWeight={800}>
-                {localData.name || 'New Ingredient'}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Maintain category, unit, and supplier purchasing details in one editor.
-              </Typography>
-            </Box>
-          </Stack>
-
-          {!hideEditToggle && (
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={editable}
-                  onChange={() => setEditable(prev => !prev)}
-                  color="primary"
-                />
-              }
-              label={editable ? 'Editing enabled' : 'Preview mode'}
-            />
-          )}
-        </Stack>
-
-        <Stack direction="row" spacing={1} mt={2} flexWrap="wrap" useFlexGap>
-          <Chip
-            label={`${supplierCount} supplier${supplierCount === 1 ? '' : 's'}`}
-            color={supplierCount ? 'primary' : 'default'}
-            size="small"
+    <div className={s.stack}>
+      <div className={s.between}>
+        <div>
+          <h2>{draft.name || 'New Ingredient'}</h2>
+          <p className={s.muted}>Definitions, policy and supplier packaging.</p>
+        </div>
+        {!hideEditToggle && (
+          <Checkbox selected={editable} onChange={setEditable} disabled={pending}>
+            Edit Mode
+          </Checkbox>
+        )}
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Panel title="Ingredient identity">
+        <div className={s.formGrid}>
+          <Field
+            label="Ingredient name"
+            value={draft.name || ''}
+            onChange={event => change('name', event.target.value)}
+            disabled={!editable || pending}
           />
-          <Chip label={`${preferredCount} preferred`} size="small" variant="outlined" />
-          <Chip label={localData.category || 'Uncategorized'} size="small" variant="outlined" />
-          <Chip label={localData.unit || 'Unit not set'} size="small" variant="outlined" />
-          {localData.policy_type && (
-            <Chip
-              label={localData.policy_type.replace(/_/g, ' ')}
-              size="small"
-              color="info"
-              variant="outlined"
-            />
-          )}
-        </Stack>
-      </Paper>
-
-      <Paper
-        sx={{
-          p: { xs: 2, md: 2.5 },
-          borderRadius: 3,
-          mb: 2.5,
-          border: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Stack spacing={0.75} mb={2}>
-          <Typography variant="h6" fontWeight={700}>
-            Core details
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            These fields drive browseability and downstream purchasing context.
-          </Typography>
-        </Stack>
-
-        <Grid container spacing={2}>
-          <Grid item xs={12} md={6}>
-            <Autocomplete
-              options={COMMON_INGREDIENT_NAMES}
-              freeSolo
-              value={localData.name || ''}
-              onInputChange={(_, value) => handleChange('name', value)}
-              renderInput={params => (
-                <TextField
-                  {...params}
-                  label="Ingredient name"
-                  size="small"
-                  disabled={!editable}
-                  fullWidth
-                />
-              )}
-              disabled={!editable}
-            />
-          </Grid>
-
-          <Grid item xs={12} md={3}>
-            <Autocomplete
-              options={COMMON_UNITS}
-              freeSolo
-              value={localData.unit || ''}
-              onInputChange={(_, value) => handleChange('unit', value)}
-              renderInput={params => (
-                <TextField
-                  {...params}
-                  label="Base unit"
-                  size="small"
-                  disabled={!editable}
-                  fullWidth
-                />
-              )}
-              disabled={!editable}
-            />
-          </Grid>
-
-          <Grid item xs={12} md={3}>
-            <TextField
-              label="Category"
-              fullWidth
-              size="small"
-              value={localData.category || ''}
-              onChange={e => handleChange('category', e.target.value)}
-              disabled={!editable}
-            />
-          </Grid>
-
-          <Grid item xs={12} md={4}>
-            <TextField
-              label="Replenishment Policy"
-              select
-              SelectProps={{ native: true }}
-              fullWidth
-              size="small"
-              value={localData.policy_type || ''}
-              onChange={e => handleChange('policy_type', e.target.value || null)}
-              disabled={!editable}
-            >
-              <option value="">Unassigned</option>
-              {POLICY_OPTIONS.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </TextField>
-          </Grid>
-
-          <Grid item xs={12} md={4}>
-            <TextField
-              label="Policy Assignment"
-              select
-              SelectProps={{ native: true }}
-              fullWidth
-              size="small"
-              value={localData.policy_assignment_mode || ''}
-              onChange={e => handleChange('policy_assignment_mode', e.target.value || null)}
-              disabled={!editable}
-            >
-              <option value="">Unset</option>
-              {POLICY_MODE_OPTIONS.map(option => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </TextField>
-          </Grid>
-
-          <Grid item xs={12} md={4}>
-            <TextField
-              label="Target Service Level"
-              type="number"
-              inputProps={{ min: 0, max: 0.9999, step: 0.01 }}
-              fullWidth
-              size="small"
-              value={localData.target_service_level ?? ''}
-              onChange={e =>
-                handleChange('target_service_level', e.target.value === '' ? null : e.target.value)
-              }
-              disabled={!editable}
-            />
-          </Grid>
-
-          <Grid item xs={12}>
-            <TextField
-              label="Policy Override Reason"
-              fullWidth
-              size="small"
-              multiline
-              minRows={2}
-              value={localData.policy_override_reason || ''}
-              onChange={e => handleChange('policy_override_reason', e.target.value)}
-              disabled={!editable}
-            />
-          </Grid>
-        </Grid>
-      </Paper>
-
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1.5 }}>
-        <LocalShippingOutlinedIcon color="action" />
-        <Typography variant="h6" fontWeight={700}>
-          Supplier details
-        </Typography>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Keep pricing, pack size, lead time, and preferred supplier logic readable enough for reorder
-        and draft PO review.
-      </Typography>
-
-      {(localData.suppliers || []).map((supplier, i) => (
-        <Accordion
-          key={supplier.ingredient_supplier_id || i}
-          disableGutters
-          sx={{
-            mb: 1.5,
-            borderRadius: 3,
-            overflow: 'hidden',
-            border: '1px solid',
-            borderColor: 'divider',
-            '&:before': { display: 'none' },
-          }}
+          <Field
+            label="Base unit"
+            value={draft.unit || ''}
+            onChange={event => change('unit', event.target.value)}
+            disabled={!editable || pending}
+          />
+          <Field
+            label="Category"
+            value={draft.category || ''}
+            onChange={event => change('category', event.target.value)}
+            disabled={!editable || pending}
+          />
+          <SelectField
+            label="Replenishment Policy"
+            value={draft.policy_type || 'unset'}
+            onChange={value => change('policy_type', value === 'unset' ? null : value)}
+            disabled={!editable || pending}
+            options={[
+              { id: 'unset', label: 'Unassigned' },
+              ...[
+                'fresh_perishable',
+                'stable_stocked',
+                'recipe_dependent',
+                'intermittent_low_turn',
+              ].map(id => ({ id, label: id.replaceAll('_', ' ') })),
+            ]}
+          />
+          <SelectField
+            label="Policy Assignment"
+            value={draft.policy_assignment_mode || 'unset'}
+            onChange={value => change('policy_assignment_mode', value === 'unset' ? null : value)}
+            disabled={!editable || pending}
+            options={[
+              { id: 'unset', label: 'Unset' },
+              { id: 'system', label: 'System assigned' },
+              { id: 'manual', label: 'Manual override' },
+            ]}
+          />
+          <Field
+            label="Target Service Level"
+            type="number"
+            min="0"
+            max="0.9999"
+            step="0.01"
+            value={draft.target_service_level ?? ''}
+            onChange={event =>
+              change('target_service_level', event.target.value === '' ? null : event.target.value)
+            }
+            disabled={!editable || pending}
+          />
+        </div>
+        <TextareaField
+          label="Policy Override Reason"
+          value={draft.policy_override_reason || ''}
+          onChange={event => change('policy_override_reason', event.target.value)}
+          disabled={!editable || pending}
+        />
+      </Panel>
+      <div className={s.between}>
+        <h3>Supplier details</h3>
+        <Badge>{draft.suppliers?.length || 0} options</Badge>
+      </div>
+      {suppliers.error && (
+        <Notice tone="error">
+          Supplier options could not load.{' '}
+          <Button onPress={() => void suppliers.refetch()}>Retry supplier options</Button>
+        </Notice>
+      )}
+      {(draft.suppliers || []).map((offer, index) => {
+        const options = (suppliers.data || []).map(item => ({
+          id: String(item.supplier_id),
+          label: item.name,
+        }));
+        if (offer.supplier_id && !options.some(item => item.id === String(offer.supplier_id)))
+          options.push({
+            id: String(offer.supplier_id),
+            label: offer.supplier_name || `Saved supplier #${offer.supplier_id}`,
+          });
+        return (
+          <details
+            className={styles.offer}
+            key={offer.ingredient_supplier_id || `new-${index}`}
+            open={!offer.ingredient_supplier_id}
+          >
+            <summary>
+              {offer.supplier_name || `Supplier option ${index + 1}`} ·{' '}
+              {offer.preferred ? 'Preferred' : 'Standard'}
+            </summary>
+            <div className={s.stack}>
+              <ComboBoxField
+                label="Supplier"
+                value={offer.supplier_id ? String(offer.supplier_id) : null}
+                options={options}
+                disabled={!editable || pending}
+                onChange={value => {
+                  changeOffer(index, 'supplier_id', value ? Number(value) : null);
+                  changeOffer(
+                    index,
+                    'supplier_name',
+                    options.find(item => item.id === value)?.label || ''
+                  );
+                }}
+              />
+              <SupplierOfferFields
+                value={offer}
+                onChange={(key, value) => changeOffer(index, key, value)}
+                disabled={!editable || pending}
+              />
+              <Button
+                variant="danger"
+                isDisabled={!editable || pending}
+                onPress={() =>
+                  change(
+                    'suppliers',
+                    draft.suppliers?.filter((_, i) => i !== index)
+                  )
+                }
+              >
+                <Trash2 aria-hidden="true" />
+                Remove supplier option
+              </Button>
+            </div>
+          </details>
+        );
+      })}
+      {confirmDelete && (
+        <Notice tone="warning">
+          Archive this ingredient and its supplier options? Existing receipt and recipe history
+          remains available.{' '}
+          <Button onPress={() => setConfirmDelete(false)} isDisabled={pending}>
+            Keep ingredient
+          </Button>
+        </Notice>
+      )}
+      <div className={s.actions}>
+        <Button
+          isDisabled={!editable || pending}
+          onPress={() =>
+            change('suppliers', [
+              ...(draft.suppliers || []),
+              {
+                supplier_id: null,
+                cost_per_unit: '',
+                lead_time_days: 0,
+                unit: draft.unit || '',
+                pack_size: 1,
+                quantity_per_pack_item: 1,
+                preferred: false,
+              },
+            ])
+          }
         >
-          <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ px: 2, py: 0.5 }}>
-            <Stack
-              direction={{ xs: 'column', md: 'row' }}
-              spacing={1}
-              alignItems={{ md: 'center' }}
-              sx={{ width: '100%' }}
-            >
-              <Typography sx={{ fontWeight: 700, flex: 1 }}>
-                {supplier.supplier_name || `Supplier ${i + 1}`}
-              </Typography>
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                <Chip
-                  label={supplier.preferred ? 'Preferred' : 'Standard'}
-                  size="small"
-                  color={supplier.preferred ? 'primary' : 'default'}
-                />
-                <Chip label={supplier.unit || 'No unit'} size="small" variant="outlined" />
-                <Chip
-                  label={
-                    supplier.order_schedule_type
-                      ? supplier.order_schedule_type.replace(/_/g, ' ')
-                      : 'cadence unset'
-                  }
-                  size="small"
-                  variant="outlined"
-                />
-                <Chip
-                  label={
-                    supplier.cost_per_unit ? `$${supplier.cost_per_unit}/unit` : 'Pricing pending'
-                  }
-                  size="small"
-                  variant="outlined"
-                />
-              </Stack>
-            </Stack>
-          </AccordionSummary>
-          <AccordionDetails>
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Supplier Name"
-                  value={supplier.supplier_name}
-                  fullWidth
-                  size="small"
-                  disabled
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Cost per Unit"
-                  type="number"
-                  inputProps={{ step: 0.01, min: 0, max: 99999 }}
-                  value={supplier.cost_per_unit}
-                  onChange={e => handleSupplierChange(i, 'cost_per_unit', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Unit"
-                  value={supplier.unit}
-                  onChange={e => handleSupplierChange(i, 'unit', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Pack Size"
-                  type="number"
-                  inputProps={{ min: 0, max: 99999 }}
-                  value={supplier.pack_size}
-                  onChange={e => handleSupplierChange(i, 'pack_size', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Quantity per Pack Item"
-                  type="number"
-                  inputProps={{ min: 0, max: 99999 }}
-                  value={supplier.quantity_per_pack_item}
-                  onChange={e => handleSupplierChange(i, 'quantity_per_pack_item', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Lead Time (days)"
-                  type="number"
-                  inputProps={{ min: 0, max: 365 }}
-                  value={supplier.lead_time_days}
-                  onChange={e => handleSupplierChange(i, 'lead_time_days', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Review Period (days)"
-                  type="number"
-                  inputProps={{ min: 0, max: 365 }}
-                  value={supplier.review_period_days ?? ''}
-                  onChange={e => handleSupplierChange(i, 'review_period_days', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Order Schedule"
-                  select
-                  SelectProps={{ native: true }}
-                  value={supplier.order_schedule_type || ''}
-                  onChange={e => handleSupplierChange(i, 'order_schedule_type', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                >
-                  <option value="">Unset</option>
-                  {SCHEDULE_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </TextField>
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Cadence Anchor Date"
-                  type="date"
-                  InputLabelProps={{ shrink: true }}
-                  value={supplier.order_schedule_anchor_date || ''}
-                  onChange={e => handleSupplierChange(i, 'order_schedule_anchor_date', e.target.value || null)}
-                  helperText="First order date for an every-N-days schedule"
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Cadence Source"
-                  select
-                  SelectProps={{ native: true }}
-                  value={supplier.cadence_source || ''}
-                  onChange={e => handleSupplierChange(i, 'cadence_source', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                >
-                  <option value="">Unset</option>
-                  {CADENCE_SOURCE_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </TextField>
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Allowed Order Days"
-                  placeholder="mon, wed, fri"
-                  value={formatDayList(supplier.allowed_order_days)}
-                  onChange={e => handleSupplierChange(i, 'allowed_order_days', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Allowed Delivery Days"
-                  placeholder="tue, thu, sat"
-                  value={formatDayList(supplier.allowed_delivery_days)}
-                  onChange={e => handleSupplierChange(i, 'allowed_delivery_days', e.target.value)}
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12} md={6}>
-                <TextField
-                  label="Cadence Confidence"
-                  type="number"
-                  inputProps={{ min: 0, max: 1, step: 0.05 }}
-                  value={supplier.cadence_confidence_score ?? ''}
-                  onChange={e =>
-                    handleSupplierChange(i, 'cadence_confidence_score', e.target.value)
-                  }
-                  fullWidth
-                  size="small"
-                  disabled={!editable}
-                />
-              </Grid>
-
-              <Grid item xs={12}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={supplier.preferred || false}
-                      onChange={e => handleSupplierChange(i, 'preferred', e.target.checked)}
-                      disabled={!editable}
-                    />
-                  }
-                  label="Preferred"
-                />
-              </Grid>
-            </Grid>
-          </AccordionDetails>
-        </Accordion>
-      ))}
-
-      <Box mt={2.5} display="flex" gap={1.5} flexWrap="wrap">
-        <Button variant="outlined" color="primary" onClick={addSupplier} disabled={!editable}>
+          <Plus aria-hidden="true" />
           Add Supplier Row
         </Button>
-
         <Button
-          variant="contained"
-          color="success"
-          startIcon={<SaveIcon />}
-          onClick={saveChanges}
-          disabled={saving || !editable || !localData.name}
+          variant="primary"
+          onPress={save}
+          pending={pending}
+          isDisabled={!editable || !draft.name?.trim()}
         >
-          {saving ? 'Saving...' : 'Save Changes'}
+          <Save aria-hidden="true" />
+          {pending ? 'Saving…' : 'Save Changes'}
         </Button>
-
-        {localData.ingredient_id && (
+        {onDelete && draft.ingredient_id && (
           <Button
-            variant={confirmingDelete ? 'contained' : 'outlined'}
-            color="error"
-            startIcon={<DeleteOutlineIcon />}
-            onClick={confirmingDelete ? handleDelete : () => setConfirmingDelete(true)}
-            disabled={saving}
+            variant="danger"
+            isDisabled={pending}
+            onPress={confirmDelete ? remove : () => setConfirmDelete(true)}
           >
-            {confirmingDelete ? 'Confirm Delete' : 'Delete'}
+            <Trash2 aria-hidden="true" />
+            {confirmDelete ? 'Confirm Delete' : 'Delete'}
           </Button>
         )}
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 }

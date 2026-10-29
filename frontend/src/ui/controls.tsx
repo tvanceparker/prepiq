@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
   Button as AriaButton,
   type ButtonProps as AriaButtonProps,
@@ -156,8 +156,67 @@ export function TextareaField({
   );
 }
 export interface SelectOption {
+  disabled?: boolean;
   id: string;
   label: string;
+}
+export function MultiSelectField({
+  label,
+  selected,
+  onChange,
+  options,
+}: {
+  label: string;
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  options: SelectOption[];
+}) {
+  const [search, setSearch] = useState('');
+  const visible = options.filter(option =>
+    option.label.toLocaleLowerCase().includes(search.toLocaleLowerCase())
+  );
+  return (
+    <details className={styles.multiSelect}>
+      <summary>
+        {label} <span className={styles.help}>{selected.length} selected</span>
+      </summary>
+      <div className={styles.multiSelectBody}>
+        {options.length > 8 && (
+          <Field
+            label={`Search ${label.toLowerCase()}`}
+            type="search"
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+          />
+        )}
+        <div className={styles.multiSelectActions}>
+          <Button size="small" onPress={() => onChange(options.map(option => option.id))}>
+            Select all
+          </Button>
+          <Button size="small" onPress={() => onChange([])}>
+            Clear
+          </Button>
+        </div>
+        <fieldset className={styles.multiSelectOptions}>
+          <legend className={styles.help}>{label} options</legend>
+          {visible.map(option => (
+            <Checkbox
+              key={option.id}
+              selected={selected.includes(option.id)}
+              onChange={checked =>
+                onChange(
+                  checked ? [...selected, option.id] : selected.filter(id => id !== option.id)
+                )
+              }
+            >
+              {option.label}
+            </Checkbox>
+          ))}
+          {!visible.length && <p className={styles.help}>No matching options.</p>}
+        </fieldset>
+      </div>
+    </details>
+  );
 }
 export function ComboBoxField({
   label,
@@ -199,7 +258,12 @@ export function ComboBoxField({
           renderEmptyState={() => 'No matching options.'}
         >
           {option => (
-            <ListBoxItem className={styles.option} id={option.id} textValue={option.label}>
+            <ListBoxItem
+              className={styles.option}
+              id={option.id}
+              textValue={option.label}
+              isDisabled={option.disabled}
+            >
               {option.label}
             </ListBoxItem>
           )}
@@ -241,7 +305,12 @@ export function SelectField({
       <Popover className={styles.popover}>
         <ListBox className={styles.listBox} items={options}>
           {option => (
-            <ListBoxItem className={styles.option} id={option.id} textValue={option.label}>
+            <ListBoxItem
+              className={styles.option}
+              id={option.id}
+              textValue={option.label}
+              isDisabled={option.disabled}
+            >
               {option.label}
             </ListBoxItem>
           )}

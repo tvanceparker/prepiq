@@ -26,6 +26,7 @@ export function useIntegrationSettings() {
     message: '',
     severity: 'info',
   });
+  const [isConnecting, setIsConnecting] = useState(false);
   const [lastSyncResult, setLastSyncResult] = useState<POSSyncSummary | null>(null);
 
   const showSnackbar = (message: string, severity: SnackbarState['severity'] = 'info') => {
@@ -114,8 +115,9 @@ export function useIntegrationSettings() {
   };
 
   const handleConnectPOS = async (provider: string) => {
+    setIsConnecting(true);
     try {
-      const state = Math.random().toString(36).substring(7);
+      const state = crypto.randomUUID();
       const redirectUri = `${window.location.origin}/settings/pos-callback`;
       const result = await getPOSOAuthUrl({
         provider,
@@ -124,10 +126,13 @@ export function useIntegrationSettings() {
       });
       // Store state in sessionStorage for verification
       sessionStorage.setItem('pos_oauth_state', state);
+      sessionStorage.setItem('pos_oauth_provider', provider);
       // Redirect to OAuth
       window.location.href = result.oauth_url;
     } catch (error) {
       showSnackbar('Failed to start connection', 'error');
+    } finally {
+      setIsConnecting(false);
     }
   };
 
@@ -155,6 +160,9 @@ export function useIntegrationSettings() {
 
     // Error states
     posError: posSettingsQuery.error,
+    statusError: posStatusQuery.error,
+    isConnecting,
+    refetchSettings: posSettingsQuery.refetch,
 
     // Mutation pending states
     isUpdatingMode: updateModeMutation.isPending,

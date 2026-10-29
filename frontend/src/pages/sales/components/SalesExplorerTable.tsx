@@ -1,230 +1,141 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import type { AlertColor } from '@mui/material';
-import { MaterialReactTable } from 'material-react-table';
-import { Snackbar, Alert, Autocomplete, TextField, Popper, Paper, Tooltip } from '@mui/material';
-import Button from '../../../components/Button';
-
+import React, { useState } from 'react';
+import { DataTable, type ColumnDef } from '../../../ui/DataTable';
+import { Button, Field, ComboBoxField, ModalDialog, Notice, Toast } from '../../../ui/controls';
+import styles from '../Reports.module.css';
 export default function SalesExplorerTable({
   data = [],
   loading,
   updateSaleRecord,
-  menuItems = [],
-  salesChannels = [], // new prop from parent for sales channels options
+  salesChannels = [],
 }) {
-  const [tableData, setTableData] = useState(data);
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: AlertColor;
-  }>({
-    open: false,
-    message: '',
-    severity: 'success',
-  });
-  const [actionLoading, setActionLoading] = useState(false);
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 });
-
-  const [editingRowId, setEditingRowId] = useState(null);
-  const [editQuantity, setEditQuantity] = useState('');
-  const [editChannel, setEditChannel] = useState('');
-  const [anchorEl, setAnchorEl] = useState(null);
-
-  useEffect(() => {
-    setTableData(data);
-  }, [data]);
-
-  useEffect(() => {
-    setPagination(prev => ({ ...prev, pageIndex: 0 }));
-  }, [data]);
-
-  const columns = useMemo(
-    () => [
-      {
-        header: 'Date',
-        accessorKey: 'sale_timestamp',
-        enableSorting: true,
-        Cell: ({ cell }) => new Date(cell.getValue()).toLocaleString(),
-      },
-      {
-        header: 'Menu Item',
-        accessorKey: 'menu_item_name',
-        enableSorting: true,
-        Cell: ({ row }) => row.original.menu_item_name || '',
-      },
-      {
-        header: 'Quantity',
-        accessorKey: 'quantity_sold',
-        enableSorting: true,
-        Cell: ({ row }) => row.original.quantity_sold,
-      },
-      {
-        header: 'Channel',
-        accessorKey: 'sales_channel',
-        enableSorting: true,
-        Cell: ({ row }) => row.original.sales_channel || '',
-      },
-      {
-        header: 'Revenue',
-        accessorKey: 'revenue',
-        enableSorting: true,
-        Cell: ({ cell }) => `$${cell.getValue().toFixed(2)}`,
-      },
-    ],
-    []
-  );
-
-  // Handle edit button click: open popper and set values
-  const handleEditClick = (event, row) => {
-    setEditingRowId(row.original.sale_id);
-    setEditQuantity(row.original.quantity_sold);
-    setEditChannel(row.original.sales_channel);
-    setAnchorEl(event.currentTarget);
+  const [editing, setEditing] = useState<any>(null);
+  const [quantity, setQuantity] = useState('');
+  const [channel, setChannel] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const open = (sale: any) => {
+    setEditing(sale);
+    setQuantity(String(sale.quantity_sold));
+    setChannel(sale.sales_channel || '');
+    setError('');
   };
-
-  // Handle save from popper
-  const handleSave = async () => {
-    if (!editingRowId) return;
-
-    setActionLoading(true);
+  const save = async () => {
+    const parsed = Number(quantity);
+    if (!quantity.trim() || !Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0) {
+      setError('Quantity must be a non-negative whole number.');
+      return;
+    }
+    setPending(true);
+    setError('');
     try {
-      // Find the original row data to get required fields
-      const originalRow = tableData.find(item => item.sale_id === editingRowId);
-
-      const payload = {
-        sale_timestamp: originalRow.sale_timestamp, // add this
-        menu_item_id: originalRow.menu_item_id, // add this
-        quantity_sold: Number(editQuantity),
-        sales_channel: editChannel,
-      };
-
-      await updateSaleRecord(editingRowId, payload);
-
-      setTableData(prev =>
-        prev.map(item => (item.sale_id === editingRowId ? { ...item, ...payload } : item))
-      );
-
-      setSnackbar({
-        open: true,
-        message: 'Sale updated successfully!',
-        severity: 'success',
+      await updateSaleRecord(editing.sale_id, {
+        sale_timestamp: editing.sale_timestamp,
+        menu_item_id: editing.menu_item_id,
+        quantity_sold: parsed,
+        sales_channel: channel,
       });
-      setEditingRowId(null);
-      setAnchorEl(null);
-    } catch (error) {
-      setSnackbar({
-        open: true,
-        message: `Update failed: ${error.message}`,
-        severity: 'error',
-      });
+      setEditing(null);
+      setSaved(true);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Failed to update sale.');
     } finally {
-      setActionLoading(false);
+      setPending(false);
     }
   };
-
-  // Cancel editing
-  const handleCancel = () => {
-    setEditingRowId(null);
-    setAnchorEl(null);
-  };
-
+  const columns: ColumnDef<any>[] = [
+    {
+      accessorKey: 'sale_timestamp',
+      header: 'Date',
+      cell: ({ getValue }) => new Date(String(getValue())).toLocaleString(),
+    },
+    {
+      accessorKey: 'menu_item_name',
+      header: 'Menu Item',
+    },
+    {
+      accessorKey: 'quantity_sold',
+      header: 'Quantity',
+    },
+    {
+      accessorKey: 'sales_channel',
+      header: 'Channel',
+    },
+    {
+      accessorKey: 'revenue',
+      header: 'Revenue',
+      cell: ({ getValue }) => `$${Number(getValue() || 0).toFixed(2)}`,
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      enableColumnFilter: false,
+      cell: ({ row }) => (
+        <Button
+          size="small"
+          onPress={() => open(row.original)}
+          aria-label={`Edit sale ${row.original.sale_id}`}
+        >
+          Edit
+        </Button>
+      ),
+    },
+  ];
   return (
     <>
-      <MaterialReactTable
+      {loading && <Notice live>Loading sales records…</Notice>}
+      <DataTable
+        label="Sales records"
+        data={data}
         columns={columns}
-        data={tableData}
-        enableEditing={false} // Disable modal editing
-        enableRowActions={true}
-        state={{ isLoading: loading || actionLoading, pagination }}
-        onPaginationChange={setPagination}
-        initialState={{ pagination: { pageIndex: 0, pageSize: 20 } }}
-        muiTableContainerProps={{ sx: { maxHeight: 400 } }}
-        muiTableHeadProps={{
-          sx: {
-            position: 'sticky',
-            top: 0,
-            backgroundColor: 'background.paper',
-            zIndex: 10,
-          },
-        }}
-        localization={{ noRecordsToDisplay: 'No sales data available.' }}
-        renderRowActions={({ row }) => (
-          <Tooltip title="Edit Sale">
-            <span>
-              <Button
-                variant="edit" // your custom variant to get the pencil icon + color
-                muiVariant="outlined" // underlying MUI Button uses outlined style
-                iconOnly={true} // icon only, no text
-                onClick={e => handleEditClick(e, row)}
-                sx={{ minWidth: 0, padding: '6px 8px' }}
-                aria-label={`Edit sale ${row.original.sale_id}`}
-              />
-            </span>
-          </Tooltip>
-        )}
+        getRowId={sale => String(sale.sale_id)}
+        emptyMessage="No sales data available."
       />
-
-      {/* Popper form for editing quantity and sales channel */}
-      <Popper
-        open={Boolean(editingRowId)}
-        anchorEl={anchorEl}
-        placement="bottom-start"
-        style={{ zIndex: 1300 }}
+      <ModalDialog
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title="Edit Sale"
+        pending={pending}
+        actions={
+          <>
+            <Button onPress={() => setEditing(null)} isDisabled={pending}>
+              Cancel
+            </Button>
+            <Button variant="primary" onPress={save} pending={pending}>
+              Save
+            </Button>
+          </>
+        }
       >
-        <Paper
-          sx={{
-            p: 2,
-            display: 'flex',
-            gap: 2,
-            alignItems: 'center',
-            minWidth: 300,
-          }}
-        >
-          <TextField
+        <div className={styles.form}>
+          {error && <Notice tone="error">{error}</Notice>}
+          <Field
             label="Quantity"
             type="number"
-            size="small"
-            inputProps={{ min: 0 }}
-            value={editQuantity}
-            onChange={e => setEditQuantity(e.target.value)}
+            min={0}
+            step={1}
+            value={quantity}
+            onChange={event => setQuantity(event.target.value)}
           />
-          <Autocomplete
-            options={salesChannels}
-            size="small"
-            value={editChannel}
-            onChange={(_e, newVal) => setEditChannel(newVal || '')}
-            renderInput={params => <TextField {...params} label="Sales Channel" />}
-            sx={{ width: 180 }}
-            disableClearable
+          <ComboBoxField
+            label="Sales Channel"
+            value={channel || null}
+            options={salesChannels.map(value => ({
+              id: value,
+              label: value,
+            }))}
+            onChange={value => setChannel(value || '')}
           />
-          <Button
-            variant="contained"
-            onClick={handleSave}
-            disabled={actionLoading}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            Save
-          </Button>
-          <Button onClick={handleCancel} sx={{ whiteSpace: 'nowrap' }}>
-            Cancel
-          </Button>
-        </Paper>
-      </Popper>
-
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-          variant="filled"
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
+        </div>
+      </ModalDialog>
+      {saved && (
+        <Toast
+          message="Sale updated successfully!"
+          tone="success"
+          onClose={() => setSaved(false)}
+        />
+      )}
     </>
   );
 }

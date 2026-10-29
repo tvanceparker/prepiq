@@ -1,7 +1,9 @@
 // src/routes/AppRoutes.tsx
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Link } from 'react-router-dom';
 import ProtectedRoute from '../components/ProtectedRoute';
+import { Workspace, WorkspaceHeader, Panel } from '../ui/workspace';
+import { Notice } from '../ui/controls';
 import TierGatedRoute from '../components/TierGatedRoute';
 
 //Login
@@ -52,15 +54,16 @@ const UserManagement = React.lazy(() => import('../pages/admin/UserManagement'))
 // Settings
 const RestaurantSettings = React.lazy(() => import('../pages/settings/RestaurantSettings'));
 const IntegrationSettings = React.lazy(() => import('../pages/settings/IntegrationSettings'));
+const POSCallback = React.lazy(() => import('../pages/settings/POSCallback'));
 const AccountSettings = React.lazy(() => import('../pages/settings/AccountSettings'));
 
 export default function AppRoutes(): JSX.Element {
   return (
     <React.Suspense
       fallback={
-        <div role="status" aria-live="polite">
-          Loading page...
-        </div>
+        <Workspace>
+          <Notice>Loading page…</Notice>
+        </Workspace>
       }
     >
       <Routes>
@@ -70,7 +73,18 @@ export default function AppRoutes(): JSX.Element {
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<Navigate to="/dashboard/daily-overview" replace />} />
-          <Route path="*" element={<h1>404 - Page Not Found</h1>} />
+          <Route
+            path="*"
+            element={
+              <Workspace>
+                <WorkspaceHeader title="404 - Page Not Found" />
+                <Panel>
+                  <p>This page is not available.</p>
+                  <Link to="/dashboard/daily-overview">Return to daily overview</Link>
+                </Panel>
+              </Workspace>
+            }
+          />
 
           {/* Dashboard */}
           <Route path="/dashboard/daily-overview" element={<DailyOverview />} />
@@ -127,6 +141,7 @@ export default function AppRoutes(): JSX.Element {
           {/* Settings */}
           <Route path="/settings/restaurant" element={<RestaurantSettings />} />
           <Route path="/settings/integrations" element={<IntegrationSettings />} />
+          <Route path="/settings/pos-callback" element={<POSCallback />} />
           <Route path="/settings/account-settings" element={<AccountSettings />} />
         </Route>
       </Routes>

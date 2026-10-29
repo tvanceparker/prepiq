@@ -1,24 +1,15 @@
 import React from 'react';
-import {
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  Divider,
-  Grid,
-  LinearProgress,
-  Stack,
-  Typography,
-} from '@mui/material';
-import * as ReactChartJs2 from 'react-chartjs-2';
+import { Line } from 'react-chartjs-2';
 import 'chart.js/auto';
 import { useWasteDashboard } from './hooks/useWasteDashboard';
-
-const { Line } = ReactChartJs2 as any;
-
-const currency = (value: number) => `$${(value ?? 0).toFixed(2)}`;
-
-function WasteDashboard() {
+import { Workspace, WorkspaceHeader, Panel, Stat } from '../../ui/workspace';
+import { Button, Field, Notice } from '../../ui/controls';
+import { useChartTheme } from '../../ui/useChartTheme';
+import ReportChart from '../sales/components/ReportChart';
+import { DataTable, type ColumnDef } from '../../ui/DataTable';
+import styles from '../sales/Reports.module.css';
+const money = (value: number) => `$${Number(value || 0).toFixed(2)}`;
+export default function WasteDashboard() {
   const {
     startDate,
     endDate,
@@ -32,234 +23,174 @@ function WasteDashboard() {
     topInsights,
     setQuickRange,
   } = useWasteDashboard();
-
-  const chartData = {
-    labels: filteredTrend.map(p => p.bucket_start),
+  const theme = useChartTheme();
+  const chart = {
+    labels: filteredTrend.map(row => row.bucket_start),
     datasets: [
       {
         label: 'Waste cost ($)',
-        data: filteredTrend.map(p => p.total_cost),
-        borderColor: '#ef4444',
-        backgroundColor: 'rgba(239,68,68,0.2)',
+        data: filteredTrend.map(row => row.total_cost),
+        borderColor: theme.colors[3],
+        backgroundColor: theme.colors[3],
         tension: 0.3,
-        fill: true,
+        fill: false,
       },
     ],
   };
-
-  const loading = query.isLoading || query.isFetching;
-
+  const columns: ColumnDef<any>[] = [
+    { accessorKey: 'label', header: 'Driver' },
+    {
+      accessorKey: 'total_cost',
+      header: 'Cost',
+      cell: ({ getValue }) => money(Number(getValue())),
+    },
+    {
+      accessorKey: 'total_quantity',
+      header: 'Logged quantity',
+      cell: ({ getValue }) => Number(getValue()).toFixed(2),
+    },
+  ];
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto', p: 3 }}>
-      <Typography variant="h4" fontWeight={700} gutterBottom>
-        Waste Dashboard
-      </Typography>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent>
-          <Stack direction="row" spacing={1} flexWrap="wrap" rowGap={1} alignItems="center">
-            {[30, 60, 90].map(days => (
-              <Chip
-                key={days}
-                label={`Last ${days}d`}
-                variant="outlined"
-                onClick={() => setQuickRange(days)}
-              />
-            ))}
-            <Chip
-              label="All"
-              color={typeFilter === 'all' ? 'primary' : 'default'}
-              variant={typeFilter === 'all' ? 'filled' : 'outlined'}
-              onClick={() => setTypeFilter('all')}
+    <Workspace>
+      <WorkspaceHeader
+        title="Waste Dashboard"
+        description="Review recorded waste costs and their operational drivers."
+      />
+      <Panel title="Report filters">
+        <div className={styles.row}>
+          {[30, 60, 90].map(days => (
+            <Button key={days} size="small" onPress={() => setQuickRange(days)}>
+              Last {days}d
+            </Button>
+          ))}
+          <Field
+            label="Start date"
+            type="date"
+            value={startDate}
+            onChange={event => setStartDate(event.target.value)}
+          />
+          <Field
+            label="End date"
+            type="date"
+            value={endDate}
+            onChange={event => setEndDate(event.target.value)}
+          />
+        </div>
+        <div className={styles.row}>
+          <Button aria-pressed={typeFilter === 'all'} onPress={() => setTypeFilter('all')}>
+            All
+          </Button>
+          {data?.by_type.map(row => (
+            <Button
+              key={row.key}
+              aria-pressed={typeFilter === row.usage_type}
+              onPress={() => setTypeFilter(row.usage_type || 'all')}
+            >
+              {row.label}
+            </Button>
+          ))}
+        </div>
+      </Panel>
+      {query.isFetching && <Notice live>Loading waste analysis…</Notice>}
+      {query.error && (
+        <Notice tone="error">
+          Unable to load waste analysis. <Button onPress={() => query.refetch()}>Retry</Button>
+        </Notice>
+      )}
+      {data && (
+        <>
+          <div className={styles.grid}>
+            <Stat
+              label="Total waste cost"
+              value={money(data.total_waste_cost)}
+              detail={`Average daily ${money(data.average_daily_cost)}`}
             />
-            {data?.by_type.map(t => (
-              <Chip
-                key={t.key}
-                label={t.label}
-                color={typeFilter === t.usage_type ? 'primary' : 'default'}
-                variant={typeFilter === t.usage_type ? 'filled' : 'outlined'}
-                onClick={() => setTypeFilter(t.usage_type || 'all')}
+            <Stat
+              label="Logged waste quantity"
+              value={data.total_waste_quantity.toFixed(2)}
+              detail="May include different units; compare costs across ingredients"
+            />
+            <Stat
+              label="Top driver"
+              value={data.top_ingredients[0]?.label || 'No waste logged'}
+              detail={
+                data.top_ingredients[0] ? money(data.top_ingredients[0].total_cost) : undefined
+              }
+            />
+          </div>
+          <Panel title="Waste trend" description="Daily totals across all waste types.">
+            {typeFilter !== 'all' && (
+              <Notice>
+                The selected type filters the breakdown below. Daily type-specific values are
+                unavailable; this trend shows actual totals for all types.
+              </Notice>
+            )}
+            {!filteredTrend.length ? (
+              <p>No waste logged for this range.</p>
+            ) : (
+              <ReportChart label="All-type daily waste cost" data={filteredTrend}>
+                <Line
+                  aria-label="Daily recorded waste cost"
+                  data={chart}
+                  options={{
+                    responsive: true,
+                    animation: false as const,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: theme.textColor } } },
+                    scales: {
+                      x: { ticks: { color: theme.mutedColor }, grid: { color: theme.gridColor } },
+                      y: {
+                        beginAtZero: true,
+                        ticks: { color: theme.mutedColor },
+                        grid: { color: theme.gridColor },
+                      },
+                    },
+                  }}
+                />
+              </ReportChart>
+            )}
+          </Panel>
+          <div className={styles.grid}>
+            <Panel title="By type">
+              <DataTable
+                label="Waste by type"
+                data={data.by_type.filter(
+                  row => typeFilter === 'all' || row.usage_type === typeFilter
+                )}
+                columns={columns}
               />
-            ))}
-            <Box sx={{ flexGrow: 1 }} />
-            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
-            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
-          </Stack>
-        </CardContent>
-      </Card>
-
-      <Grid container spacing={2} sx={{ mb: 2 }}>
-        <Grid item xs={12} md={4}>
-          <Card>
-            <CardContent>
-              <Typography variant="subtitle2" color="primary" gutterBottom>
-                Total waste cost
-              </Typography>
-              <Typography variant="h5" fontWeight={700}>
-                {currency(data?.total_waste_cost ?? 0)}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Avg daily {currency(data?.average_daily_cost ?? 0)}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <Card>
-            <CardContent>
-              <Typography variant="subtitle2" color="primary" gutterBottom>
-                Total waste qty
-              </Typography>
-              <Typography variant="h5" fontWeight={700}>
-                {(data?.total_waste_quantity ?? 0).toFixed(2)}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {startDate} → {endDate}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} md={4}>
-          <Card>
-            <CardContent>
-              <Typography variant="subtitle2" color="primary" gutterBottom>
-                Top driver
-              </Typography>
-              <Typography variant="body1" fontWeight={700}>
-                {data?.top_ingredients?.[0]?.label || 'Pending data'}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {data?.top_ingredients?.[0]
-                  ? `${currency(data.top_ingredients[0].total_cost)} cost`
-                  : 'Add waste logs to see insights'}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-
-      <Card sx={{ mb: 2 }}>
-        <CardContent>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-            <Typography variant="h6">Waste trend</Typography>
-            {loading && <LinearProgress sx={{ width: 120 }} />}
-          </Stack>
-          {filteredTrend.length === 0 ? (
-            <Typography color="text.secondary">No waste logged for this range.</Typography>
-          ) : (
-            <Line data={chartData} />
-          )}
-        </CardContent>
-      </Card>
-
-      <Grid container spacing={2}>
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                By type
-              </Typography>
-              <Stack spacing={1} divider={<Divider flexItem />}>
-                {(data?.by_type || []).map(row => (
-                  <Stack
-                    key={row.key}
-                    direction="row"
-                    justifyContent="space-between"
-                    alignItems="center"
+            </Panel>
+            <Panel title="Top ingredients">
+              <DataTable label="Waste ingredients" data={data.top_ingredients} columns={columns} />
+            </Panel>
+            <Panel title="Top reasons">
+              <DataTable label="Waste reasons" data={data.top_reasons} columns={columns} />
+            </Panel>
+            <Panel title="Insights & optimization">
+              {!topInsights.length ? (
+                <p>No insights yet.</p>
+              ) : (
+                topInsights.map((insight, index) => (
+                  <Notice
+                    key={index}
+                    tone={
+                      insight.severity === 'critical'
+                        ? 'error'
+                        : insight.severity === 'warning'
+                          ? 'warning'
+                          : 'info'
+                    }
                   >
-                    <Typography>{row.label}</Typography>
-                    <Typography color="text.secondary">
-                      {currency(row.total_cost)} · {row.total_quantity.toFixed(2)}
-                    </Typography>
-                  </Stack>
-                ))}
-                {!data?.by_type?.length && <Typography color="text.secondary">No data.</Typography>}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Top ingredients
-              </Typography>
-              <Stack spacing={1} divider={<Divider flexItem />}>
-                {(data?.top_ingredients || []).map(row => (
-                  <Stack
-                    key={row.key}
-                    direction="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                  >
-                    <Typography>{row.label}</Typography>
-                    <Typography color="text.secondary">
-                      {currency(row.total_cost)} · {row.total_quantity.toFixed(2)}
-                    </Typography>
-                  </Stack>
-                ))}
-                {!data?.top_ingredients?.length && (
-                  <Typography color="text.secondary">No data.</Typography>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Top reasons
-              </Typography>
-              <Stack spacing={1} divider={<Divider flexItem />}>
-                {(data?.top_reasons || []).map(row => (
-                  <Stack
-                    key={row.key}
-                    direction="row"
-                    justifyContent="space-between"
-                    alignItems="center"
-                  >
-                    <Typography>{row.label}</Typography>
-                    <Typography color="text.secondary">
-                      {currency(row.total_cost)} · {row.total_quantity.toFixed(2)}
-                    </Typography>
-                  </Stack>
-                ))}
-                {!data?.top_reasons?.length && (
-                  <Typography color="text.secondary">No data.</Typography>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" gutterBottom>
-                Insights & optimization
-              </Typography>
-              <Stack spacing={1} divider={<Divider flexItem />}>
-                {topInsights.map((insight, idx) => (
-                  <Box key={idx}>
-                    <Typography fontWeight={700}>{insight.title}</Typography>
-                    <Typography color="text.secondary">{insight.detail}</Typography>
-                    {insight.action && (
-                      <Typography variant="caption" color="primary">
-                        {insight.action}
-                      </Typography>
-                    )}
-                  </Box>
-                ))}
-                {!topInsights.length && (
-                  <Typography color="text.secondary">No insights yet.</Typography>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
-    </Box>
+                    <strong>{insight.title}</strong>
+                    <p>{insight.detail}</p>
+                    {insight.action && <p>{insight.action}</p>}
+                  </Notice>
+                ))
+              )}
+            </Panel>
+          </div>
+        </>
+      )}
+    </Workspace>
   );
 }
-
-export default WasteDashboard;

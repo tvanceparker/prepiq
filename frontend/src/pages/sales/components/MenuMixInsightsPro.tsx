@@ -1,24 +1,11 @@
+import reportStyles from '../Reports.module.css';
+import { Notice, Button, Badge } from '../../../ui/controls';
 /**
  * Pro Tier Menu Mix Insights
  * Extends Basic tier with cost analysis and profitability metrics
  */
 
 import React, { useMemo, useState, useEffect } from 'react';
-import {
-  Box,
-  Typography,
-  Stack,
-  CircularProgress,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Chip,
-  Divider,
-} from '@mui/material';
 import DateSelector from '../../../components/DateSelector';
 import SalesBreakdownChart from '../charts/SalesBreakdownChart';
 import SalesOverTimeChart from '../charts/SalesOverTimeChart';
@@ -27,43 +14,32 @@ import useMenuMixInsightsPro from '../hooks/useMenuMixInsightsPro';
 import { getSalesDateRange } from '../../../api/forecast';
 import FilterButtons from '../../../components/FilterButtons';
 import { PageHeader } from '../../../components/PageHeader';
-import Button from '../../../components/Button';
-
 function getDateNDaysAgo(n: number): Date {
   const d = new Date();
   d.setDate(d.getDate() - n);
   return d;
 }
-
 export default function MenuMixInsightsPro() {
   const defaultEndDate = getDateNDaysAgo(0);
   const defaultStartDate = getDateNDaysAgo(7);
-
   const [startDate, setStartDate] = useState<Date>(defaultStartDate);
   const [endDate, setEndDate] = useState<Date>(defaultEndDate);
   const [byRevenue, setByRevenue] = useState(true);
-
   useEffect(() => {
     let isActive = true;
-
     const normalizeDate = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
     const clampStartDate = (start: Date, min?: Date) => {
       if (!min) return start;
       return start < min ? min : start;
     };
-
     const refreshRange = async () => {
       try {
         const range = await getSalesDateRange();
         if (!isActive || !range?.max_date) return;
-
         const minDate = range.min_date ? normalizeDate(new Date(range.min_date)) : undefined;
         const maxDate = normalizeDate(new Date(range.max_date));
-
         const currentStart = normalizeDate(startDate);
         const currentEnd = normalizeDate(endDate);
-
         const outOfRange = (minDate && currentEnd < minDate) || currentStart > maxDate;
         if (outOfRange) {
           const newEnd = maxDate;
@@ -79,24 +55,27 @@ export default function MenuMixInsightsPro() {
         console.error('Failed to load sales date range:', err);
       }
     };
-
     refreshRange();
     return () => {
       isActive = false;
     };
   }, [startDate, endDate]);
-
   const startDateStr =
     startDate instanceof Date ? startDate.toISOString().slice(0, 10) : String(startDate);
   const endDateStr = endDate instanceof Date ? endDate.toISOString().slice(0, 10) : String(endDate);
-
   const {
     breakdownData,
     overTimeData,
     topBottomData,
+    topView,
+    setTopView,
+    count,
+    setCount,
     selectedMenuItemIds,
     setSelectedMenuItemIds,
     loading,
+    error,
+    retry,
   } = useMenuMixInsightsPro(startDateStr, endDateStr, byRevenue);
 
   // Extract unique menu items from breakdown data
@@ -107,9 +86,11 @@ export default function MenuMixInsightsPro() {
           .filter(item => item.menu_item_name)
           .map(item => [item.menu_item_id, item.menu_item_name])
       )
-    ).map(([id, name]) => ({ id: id as number, name: String(name || '') }));
+    ).map(([id, name]) => ({
+      id: id as number,
+      name: String(name || ''),
+    }));
   }, [breakdownData]);
-
   useEffect(() => {
     if (allMenuItems.length > 0 && selectedMenuItemIds.length === 0) {
       setSelectedMenuItemIds(allMenuItems.map(item => item.id));
@@ -121,26 +102,25 @@ export default function MenuMixInsightsPro() {
     selectedMenuItemIds.length === 0
       ? breakdownData
       : breakdownData.filter(item => selectedMenuItemIds.includes(item.menu_item_id));
-
   const filteredOverTimeData =
     selectedMenuItemIds.length === 0
       ? overTimeData
       : overTimeData.filter(item => selectedMenuItemIds.includes(item.menu_item_id));
-
   const chartDataByDate = useMemo(() => {
     if (!filteredOverTimeData || filteredOverTimeData.length === 0) return [];
-
     const grouped: Record<string, any> = {};
     for (const item of filteredOverTimeData) {
       const date = item.sale_date;
       const itemName = item.menu_item_name || `Item ${item.menu_item_id}`;
-      if (!grouped[date]) grouped[date] = { date };
+      if (!grouped[date])
+        grouped[date] = {
+          date,
+        };
       // Create individual column for each menu item
       grouped[date][itemName] = byRevenue ? item.revenue : item.quantity;
     }
     return Object.values(grouped).sort((a, b) => a.date.localeCompare(b.date));
   }, [filteredOverTimeData, byRevenue]);
-
   const filteredTopBottomData =
     selectedMenuItemIds.length === 0
       ? topBottomData
@@ -156,26 +136,11 @@ export default function MenuMixInsightsPro() {
   // Format percentage
   const formatPercent = (value: number) => `${value.toFixed(1)}%`;
 
-  // Get color for margin percentage
-  const getMarginColor = (marginPct: number) => {
-    if (marginPct >= 60) return 'success';
-    if (marginPct >= 40) return 'warning';
-    return 'error';
-  };
-
   return (
-    <Paper
-      sx={{
-        maxWidth: 1400,
-        mt: 4,
-        mx: 'auto',
-        px: { xs: 2, md: 4 },
-        py: { xs: 4, md: 8 },
-      }}
-    >
+    <section className={reportStyles.page}>
       <PageHeader title="Menu Mix Insights - Full Tier" />
 
-      <Box sx={{ my: 3, maxWidth: 600, mx: 'auto' }}>
+      <div className={reportStyles.stack}>
         <DateSelector
           label="Select Date Range"
           startDate={startDate}
@@ -185,19 +150,19 @@ export default function MenuMixInsightsPro() {
           mode="range"
           direction="backward"
         />
-      </Box>
+      </div>
 
-      <Box sx={{ mb: 4, textAlign: 'center' }}>
+      <div className={reportStyles.stack}>
         <Button
-          toggle
-          toggleState={byRevenue}
-          onToggle={setByRevenue}
-          toggleLabels={['Revenue $', 'Quantity']}
-          variant="outlined"
-        />
-      </Box>
+          variant={'secondary'}
+          aria-pressed={byRevenue}
+          onPress={() => setByRevenue(!byRevenue)}
+        >
+          {byRevenue ? ['Revenue $', 'Quantity'][0] : ['Revenue $', 'Quantity'][1]}
+        </Button>
+      </div>
 
-      <Box sx={{ mb: 4 }}>
+      <div className={reportStyles.stack}>
         <FilterButtons
           items={allMenuItems}
           selectedItems={selectedMenuItemIds}
@@ -205,89 +170,85 @@ export default function MenuMixInsightsPro() {
           label="Filter by Menu Items"
           allLabel="All Menu Items"
         />
-      </Box>
+      </div>
 
+      {error && (
+        <Notice tone="error">
+          Unable to load menu mix. <Button onPress={() => retry()}>Retry</Button>
+        </Notice>
+      )}
       {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
-          <Typography sx={{ ml: 2 }} variant="body1" color="text.secondary">
-            Loading profitability analysis...
-          </Typography>
-        </Box>
+        <div className={reportStyles.stack}>
+          <p role="status" className={reportStyles.muted}>
+            Loading…
+          </p>
+          <p className={reportStyles.muted}>Loading profitability analysis...</p>
+        </div>
       ) : (
-        <Stack spacing={6}>
+        <div className={reportStyles.stack}>
           {/* Profitability Table */}
-          <Box>
-            <Typography variant="h6" gutterBottom>
-              Item Profitability Analysis
-            </Typography>
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>
+          <div className={reportStyles.stack}>
+            <h2 className={reportStyles.text}>Item Profitability Analysis</h2>
+            <div
+              className={reportStyles.tableScroll}
+              tabIndex={0}
+              role="region"
+              aria-label="Report table"
+            >
+              <table className={reportStyles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">
                       <strong>Item</strong>
-                    </TableCell>
-                    <TableCell>
+                    </th>
+                    <th scope="col">
                       <strong>Channel</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Qty</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Revenue</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Recipe Cost</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Total Cost</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Profit</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Margin %</strong>
-                    </TableCell>
-                    <TableCell align="right">
+                    </th>
+                    <th scope="col">
                       <strong>Food Cost %</strong>
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
                   {filteredBreakdownData.map((item, idx) => (
-                    <TableRow key={idx} hover>
-                      <TableCell>{item.menu_item_name || 'Unknown'}</TableCell>
-                      <TableCell>
-                        {item.sales_channel ? (
-                          <Chip label={item.sales_channel} size="small" />
-                        ) : (
-                          '—'
-                        )}
-                      </TableCell>
-                      <TableCell align="right">{item.quantity_sold}</TableCell>
-                      <TableCell align="right">{formatCurrency(item.revenue)}</TableCell>
-                      <TableCell align="right">{formatCurrency(item.recipe_cost)}</TableCell>
-                      <TableCell align="right">{formatCurrency(item.total_cost)}</TableCell>
-                      <TableCell align="right">
-                        {formatCurrency(item.contribution_margin)}
-                      </TableCell>
-                      <TableCell align="right">
-                        <Chip
-                          label={formatPercent(item.gross_margin_pct)}
-                          color={getMarginColor(item.gross_margin_pct)}
-                          size="small"
-                        />
-                      </TableCell>
-                      <TableCell align="right">{formatPercent(item.food_cost_pct)}</TableCell>
-                    </TableRow>
+                    <tr key={idx}>
+                      <td>{item.menu_item_name || 'Unknown'}</td>
+                      <td>{item.sales_channel ? <Badge>{item.sales_channel}</Badge> : '—'}</td>
+                      <td>{item.quantity_sold}</td>
+                      <td>{formatCurrency(item.revenue)}</td>
+                      <td>{formatCurrency(item.recipe_cost)}</td>
+                      <td>{formatCurrency(item.total_cost)}</td>
+                      <td>{formatCurrency(item.contribution_margin)}</td>
+                      <td>
+                        <Badge>{formatPercent(item.gross_margin_pct)}</Badge>
+                      </td>
+                      <td>{formatPercent(item.food_cost_pct)}</td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Box>
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-          <Divider />
+          <hr className={reportStyles.divider} />
 
           {/* Existing Charts */}
           <SalesBreakdownChart data={filteredBreakdownData} byRevenue={byRevenue} />
@@ -295,10 +256,13 @@ export default function MenuMixInsightsPro() {
           <TopBottomItemsChart
             data={filteredTopBottomData}
             byRevenue={byRevenue}
-            setByRevenue={setByRevenue}
+            top={topView}
+            setTop={setTopView}
+            count={count}
+            setCount={setCount}
           />
-        </Stack>
+        </div>
       )}
-    </Paper>
+    </section>
   );
 }

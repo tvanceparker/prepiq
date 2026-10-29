@@ -58,6 +58,22 @@ export interface IngredientSupplier {
   quantity_per_pack_item?: number | null;
 }
 
+export interface SupplierRecord {
+  supplier_id: number;
+  name: string;
+  type?: string | null;
+  region?: string | null;
+  contact_info?: string | null;
+  rating?: number | null;
+  website?: string | null;
+  is_active: boolean;
+  supplier_feedback?: string | null;
+  contract_status?: string | null;
+  contract_start_date?: string | null;
+  contract_end_date?: string | null;
+  ingredients: IngredientSupplier[];
+}
+
 export interface IngredientListProps {
   ingredients: Ingredient[];
   filter: string;
@@ -432,8 +448,8 @@ export interface POReorderExplanation {
     selected_supplier_priority: number | null;
     selected_supplier_preferred: boolean;
     pricing_available: boolean;
-  order_schedule_anchor_date?: string | null;
-  order_schedule_type?: string | null;
+    order_schedule_anchor_date?: string | null;
+    order_schedule_type?: string | null;
     review_period_days?: number | null;
     allowed_order_days?: string[];
     allowed_delivery_days?: string[];

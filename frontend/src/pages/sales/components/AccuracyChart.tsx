@@ -9,93 +9,50 @@ import {
   Legend,
   CartesianGrid,
 } from 'recharts';
-import { Box, Typography, useTheme } from '@mui/material';
-
-const AccuracyChart = ({ data }) => {
-  const theme = useTheme();
-
-  if (!data.length) {
-    return (
-      <Box mb={6}>
-        <Typography variant="h6" sx={{ mb: 1 }} color={theme.palette.text.primary}>
-          Daily Accuracy Chart
-        </Typography>
-        <Typography color={theme.palette.text.secondary}>No data to display.</Typography>
-      </Box>
-    );
-  }
-
-  const menuItems = Array.from(new Set(data.map(d => d.menu_item_name)));
-
-  const groupedByDate = data.reduce(
-    (acc, { date, menu_item_name, error_percentage }) => {
-      if (!acc[date]) acc[date] = { date };
-      acc[date][menu_item_name] = Math.max(0, 100 - (error_percentage || 0));
-      return acc;
-    },
-    {} as Record<string, any>
-  );
-
-  const chartData = Object.values(groupedByDate).sort((a: any, b: any) =>
-    a.date > b.date ? 1 : -1
-  );
-
-  const colors = [
-    theme.palette.success.main,
-    theme.palette.warning.main,
-    theme.palette.error.main,
-    theme.palette.primary.main,
-    theme.palette.secondary.main,
-  ];
-
+import ReportChart from './ReportChart';
+export default function AccuracyChart({ data }) {
+  if (!data.length) return <p>No daily accuracy data to display.</p>;
+  const names = Array.from(new Set<string>(data.map(row => row.menu_item_name)));
+  const grouped: Record<string, any> = {};
+  data.forEach(row => {
+    grouped[row.date] ||= { date: row.date };
+    grouped[row.date][row.menu_item_name] =
+      row.error_percentage == null ? null : Math.max(0, 100 - Number(row.error_percentage));
+  });
+  const rows = Object.values(grouped).sort((a, b) => a.date.localeCompare(b.date));
   return (
-    <Box mb={6} sx={{ width: '100%', height: 300 }}>
-      <Typography variant="h6" sx={{ mb: 1 }} color={theme.palette.text.primary}>
-        Daily Accuracy Chart (Accuracy %)
-      </Typography>
-
-      <ResponsiveContainer>
-        <LineChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
-          <XAxis
-            dataKey="date"
-            tickFormatter={date => date.slice(5)} // MM-DD format
-            interval={0}
-            angle={-45}
-            textAnchor="end"
-            height={60}
-            stroke={theme.palette.text.primary}
-          />
-          <YAxis
-            domain={[0, 100]}
-            tickFormatter={v => `${v}%`}
-            stroke={theme.palette.text.primary}
-          />
-          <Tooltip
-            formatter={(value: any) => `${Number(value).toFixed(2)}%`}
-            labelFormatter={label => `Date: ${label}`}
-            contentStyle={{
-              backgroundColor: theme.palette.background.paper,
-              color: theme.palette.text.primary,
-            }}
-          />
-          <Legend wrapperStyle={{ color: theme.palette.text.primary }} />
-          {menuItems.map((itemName: string, idx: number) => (
-            <Line
-              key={itemName}
-              type="monotone"
-              dataKey={itemName}
-              stroke={colors[idx % colors.length]}
-              strokeWidth={2}
-              dot={{ r: 3 }}
-              activeDot={{ r: 6 }}
-              isAnimationActive={false}
+    <>
+      <h2>Daily Accuracy Chart (Accuracy %)</h2>
+      <ReportChart label="Daily forecast accuracy" data={rows}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={rows}>
+            <CartesianGrid stroke="var(--ui-border)" strokeDasharray="3 3" />
+            <XAxis dataKey="date" stroke="var(--ui-muted)" />
+            <YAxis
+              domain={[0, 100]}
+              stroke="var(--ui-muted)"
+              tickFormatter={value => `${value}%`}
             />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
-    </Box>
+            <Tooltip
+              contentStyle={{
+                backgroundColor: 'var(--ui-surface)',
+                color: 'var(--ui-text)',
+                borderColor: 'var(--ui-border)',
+              }}
+            />
+            <Legend />
+            {names.map((name, index) => (
+              <Line
+                isAnimationActive={false}
+                key={name}
+                type="monotone"
+                dataKey={name}
+                stroke={`var(--ui-chart-${(index % 4) + 1})`}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </ReportChart>
+    </>
   );
-};
-
-export default AccuracyChart;
+}

@@ -1,28 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import type { AlertColor } from '@mui/material';
-import {
-  Box,
-  Stack,
-  Snackbar,
-  Alert,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  Tooltip,
-  DialogActions,
-  TextField,
-  Autocomplete,
-  Paper,
-} from '@mui/material';
-import ManageSearchOutlinedIcon from '@mui/icons-material/ManageSearchOutlined';
 import SalesExplorerTable from './SalesExplorerTable';
 import { useSalesExplorer } from '../hooks/useSalesExplorer';
 import DateSelector from '../../../components/DateSelector';
-import { PageHeader } from '../../../components/PageHeader';
-import Button from '../../../components/Button';
-
+import { Workspace, WorkspaceHeader, Panel } from '../../../ui/workspace';
+import { Button, Field, ComboBoxField, ModalDialog, Notice, Toast } from '../../../ui/controls';
+import styles from '../Reports.module.css';
+const blankSale = () => ({
+  menu_item_id: '',
+  sale_timestamp: new Date().toISOString().slice(0, 16),
+  quantity_sold: '1',
+  sales_channel: '',
+});
 export default function SalesExplorerBasic() {
-  // Destructure necessary data and methods from your custom hook
   const {
     data,
     menuItems,
@@ -34,299 +23,172 @@ export default function SalesExplorerBasic() {
     createSaleRecord,
     updateSaleRecord,
   } = useSalesExplorer();
-
-  // Snackbar for feedback messages
-  const [snackbar, setSnackbar] = useState<{
-    open: boolean;
-    message: string;
-    severity: AlertColor;
-  }>({
-    open: false,
-    message: '',
-    severity: 'success',
-  });
-
-  // Dialog open state
-  const [openDialog, setOpenDialog] = useState(false);
-
-  // Form data state
-  const [formData, setFormData] = useState({
-    menu_item: null,
-    sale_timestamp: new Date().toISOString().slice(0, 16), // datetime-local format
-    quantity_sold: 1,
-    sales_channel: '',
-    revenue: 0,
-  });
-
-  // Handler for form input changes
-  const handleFormChange = (field, value) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  // Open dialog
-  const handleOpenDialog = () => setOpenDialog(true);
-  // Close dialog
-  const handleCloseDialog = () => setOpenDialog(false);
-
-  // Submit new sale record
-  const handleSubmit = async () => {
-    // Validate required fields
-    if (
-      !formData.menu_item ||
-      !formData.sale_timestamp ||
-      !formData.quantity_sold ||
-      !formData.sales_channel
-    ) {
-      setSnackbar({
-        open: true,
-        message: 'Please fill in all required fields',
-        severity: 'error',
-      });
-      return;
-    }
-
-    const payload = {
-      menu_item_id: formData.menu_item.menu_item_id,
-      sale_timestamp: new Date(formData.sale_timestamp).toISOString(),
-      quantity_sold: Number(formData.quantity_sold),
-      sales_channel: formData.sales_channel,
-      revenue: Number(formData.revenue),
-    };
-
-    try {
-      await createSaleRecord(payload);
-      setSnackbar({
-        open: true,
-        message: 'Sale created successfully',
-        severity: 'success',
-      });
-      setOpenDialog(false);
-      // Reset form data
-      setFormData({
-        menu_item: null,
-        sale_timestamp: new Date().toISOString().slice(0, 16),
-        quantity_sold: 1,
-        sales_channel: '',
-        revenue: 0,
-      });
-    } catch (e) {
-      setSnackbar({
-        open: true,
-        message: `Failed to create sale: ${e.message || e}`,
-        severity: 'error',
-      });
-    }
-  };
-
-  // Close snackbar handler
-  const handleCloseSnackbar = (_event: any, reason?: string) => {
-    if (reason === 'clickaway') return;
-    setSnackbar(prev => ({ ...prev, open: false }));
-  };
-
-  // Initialize default date range if none set
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(blankSale);
+  const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [saved, setSaved] = useState(false);
   useEffect(() => {
     if (!startDate && !endDate) {
       const today = new Date();
-      const yesterday = new Date(today);
-      yesterday.setDate(today.getDate() - 1);
-      const threeMonthsAgo = new Date(today);
-      threeMonthsAgo.setMonth(today.getMonth() - 1);
-
-      setStartDate(threeMonthsAgo.toISOString().split('T')[0]);
-      setEndDate(yesterday.toISOString().split('T')[0]);
+      const end = new Date(today);
+      end.setDate(end.getDate() - 1);
+      const start = new Date(today);
+      start.setMonth(start.getMonth() - 1);
+      setStartDate(start.toISOString().slice(0, 10));
+      setEndDate(end.toISOString().slice(0, 10));
     }
   }, [startDate, endDate, setStartDate, setEndDate]);
-
-  // Loading state
-  if (loading) {
-    return (
-      <Box
-        sx={{
-          minHeight: '60vh',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          typography: 'body1',
-        }}
-      >
-        Loading...
-      </Box>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <Box
-        sx={{
-          minHeight: '60vh',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          color: 'error.main',
-          typography: 'body1',
-        }}
-      >
-        Error: {error.toString()}
-      </Box>
-    );
-  }
-
+  const submit = async () => {
+    const qty = Number(form.quantity_sold);
+    if (
+      !form.menu_item_id ||
+      !form.sale_timestamp ||
+      !form.sales_channel ||
+      !Number.isFinite(qty) ||
+      !Number.isInteger(qty) ||
+      qty <= 0
+    ) {
+      setFormError('Choose a menu item, timestamp, channel and positive whole quantity.');
+      return;
+    }
+    setPending(true);
+    setFormError('');
+    try {
+      await createSaleRecord({
+        menu_item_id: Number(form.menu_item_id),
+        sale_timestamp: new Date(form.sale_timestamp).toISOString(),
+        quantity_sold: qty,
+        sales_channel: form.sales_channel,
+        revenue: 0,
+      });
+      setOpen(false);
+      setForm(blankSale());
+      setSaved(true);
+    } catch (failure) {
+      setFormError(failure instanceof Error ? failure.message : 'Failed to create sale.');
+    } finally {
+      setPending(false);
+    }
+  };
   return (
-    <Paper
-      sx={{
-        maxWidth: 1200,
-        mt: 4,
-        mx: 'auto',
-        px: { xs: 2, md: 4 },
-        py: { xs: 4, md: 8 },
-      }}
-    >
-      <PageHeader
-        eyebrow="Sales review workspace"
+    <Workspace>
+      <WorkspaceHeader
+        eyebrow="Sales review"
         title="Sales Explorer"
-        description="Inspect sales records, filter by date, and make controlled manual corrections without losing context around the underlying data set."
-        icon={<ManageSearchOutlinedIcon />}
+        description="Inspect sales records and make controlled manual corrections."
+        actions={
+          <>
+            <Button
+              onPress={() => {
+                setFormError('');
+                setOpen(true);
+              }}
+              variant="primary"
+            >
+              Create New Sale
+            </Button>
+            <Button onPress={downloadExcel} isDisabled={!startDate || !endDate}>
+              Download Excel
+            </Button>
+          </>
+        }
       />
-
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        justifyContent="space-between"
-        alignItems={{ xs: 'flex-start', sm: 'flex-end' }}
-        mb={6}
-        width="100%"
-      >
-        {/* Date Range Selector */}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <DateSelector
-            label="Select Date Range"
-            startDate={new Date(startDate)}
-            endDate={new Date(endDate)}
-            onStartDateChange={date => setStartDate(date.toISOString().slice(0, 10))}
-            onEndDateChange={date => setEndDate(date.toISOString().slice(0, 10))}
-            mode="range"
-            direction="backward"
-          />
-        </Box>
-
-        {/* Action Buttons */}
-        <Stack direction="row" spacing={2} alignItems="center">
-          <Button
-            onClick={handleOpenDialog}
-            variant="confirm"
-            showIcon={false}
-            sx={{ whiteSpace: 'nowrap' }}
-          >
-            Create New Sale
-          </Button>
-
-          <Tooltip title="Download to Excel">
-            <span>
-              <Button
-                onClick={downloadExcel}
-                iconOnly={true}
-                disabled={!startDate || !endDate}
-                variant="file"
-                sx={{ whiteSpace: 'nowrap' }}
-              >
-                Download Excel
-              </Button>
-            </span>
-          </Tooltip>
-        </Stack>
-      </Stack>
-
-      {/* Sales Data Table */}
+      <Panel>
+        <DateSelector
+          label="Select Date Range"
+          startDate={startDate ? new Date(startDate) : null}
+          endDate={endDate ? new Date(endDate) : null}
+          onStartDateChange={date => setStartDate(date.toISOString().slice(0, 10))}
+          onEndDateChange={date => setEndDate(date.toISOString().slice(0, 10))}
+          mode="range"
+          direction="backward"
+        />
+      </Panel>
+      {error && <Notice tone="error">{String(error)}</Notice>}
       <SalesExplorerTable
         data={data}
         loading={loading}
         updateSaleRecord={updateSaleRecord}
         salesChannels={salesChannels}
       />
-
-      {/* Create Sale Dialog */}
-      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
-        <DialogTitle>Create New Sale</DialogTitle>
-        <DialogContent dividers>
-          {/* Menu Item Selector */}
-          <Autocomplete
-            options={menuItems}
-            getOptionLabel={option => option.name}
-            value={formData.menu_item}
-            onChange={(_e, newValue) => handleFormChange('menu_item', newValue)}
-            isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={params => (
-              <TextField {...params} label="Menu Item" margin="normal" required fullWidth />
-            )}
-            fullWidth
+      <ModalDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Create New Sale"
+        pending={pending}
+        actions={
+          <>
+            <Button onPress={() => setOpen(false)} isDisabled={pending}>
+              Cancel
+            </Button>
+            <Button variant="primary" onPress={submit} pending={pending}>
+              Create
+            </Button>
+          </>
+        }
+      >
+        <div className={styles.form}>
+          {formError && <Notice tone="error">{formError}</Notice>}
+          <ComboBoxField
+            label="Menu Item"
+            value={form.menu_item_id || null}
+            onChange={value =>
+              setForm({
+                ...form,
+                menu_item_id: value || '',
+              })
+            }
+            options={menuItems.map(item => ({
+              id: String(item.menu_item_id),
+              label: item.name || item.menu_item_name,
+            }))}
           />
-
-          {/* Sale Timestamp */}
-          <TextField
+          <Field
             label="Sale Timestamp"
             type="datetime-local"
-            fullWidth
-            margin="normal"
             required
-            value={formData.sale_timestamp}
-            onChange={e => handleFormChange('sale_timestamp', e.target.value)}
-            InputLabelProps={{ shrink: true }}
+            value={form.sale_timestamp}
+            onChange={event =>
+              setForm({
+                ...form,
+                sale_timestamp: event.target.value,
+              })
+            }
           />
-
-          {/* Quantity Sold */}
-          <TextField
+          <Field
             label="Quantity Sold"
             type="number"
-            fullWidth
-            margin="normal"
             required
-            inputProps={{ min: 1 }}
-            value={formData.quantity_sold}
-            onChange={e => handleFormChange('quantity_sold', e.target.value)}
+            min={1}
+            step={1}
+            value={form.quantity_sold}
+            onChange={event =>
+              setForm({
+                ...form,
+                quantity_sold: event.target.value,
+              })
+            }
           />
-
-          {/* Sales Channel Autocomplete */}
-          <Autocomplete
-            options={salesChannels || []}
-            value={formData.sales_channel || null}
-            onChange={(_e, newValue) => handleFormChange('sales_channel', newValue || '')}
-            renderInput={params => (
-              <TextField
-                {...params}
-                label="Sales Channel"
-                margin="normal"
-                required
-                placeholder="Select a sales channel"
-                fullWidth
-              />
-            )}
-            fullWidth
-            disableClearable
-            getOptionLabel={option => option}
+          <ComboBoxField
+            label="Sales Channel"
+            value={form.sales_channel || null}
+            onChange={value =>
+              setForm({
+                ...form,
+                sales_channel: value || '',
+              })
+            }
+            options={salesChannels.map(value => ({
+              id: value,
+              label: value,
+            }))}
           />
-        </DialogContent>
-
-        <DialogActions>
-          <Button onClick={handleCloseDialog}>Cancel</Button>
-          <Button variant="contained" onClick={handleSubmit}>
-            Create
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* Snackbar for feedback */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={4000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-    </Paper>
+        </div>
+      </ModalDialog>
+      {saved && (
+        <Toast message="Sale created successfully" tone="success" onClose={() => setSaved(false)} />
+      )}
+    </Workspace>
   );
 }

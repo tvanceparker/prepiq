@@ -1,156 +1,112 @@
-import React, { useState } from "react";
-import MenuItemModal from "./MenuItemModal";
-
-import {
-  Box,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Stack,
-  CircularProgress,
-} from "@mui/material";
-
-import MuiButton from "../../../components/Button"; // your permission-aware button
-
+import React, { useState } from 'react';
+import MenuItemModal from './MenuItemModal';
+import { Button, Badge, Notice } from '../../../ui/controls';
+import { DataTable, type ColumnDef } from '../../../ui/DataTable';
+import styles from '../../sales/Reports.module.css';
 export default function MenuItemTable({
   menuItems,
   loading,
   handleUpdateMenuItem,
-  handleDeleteMenuItem,
   handleAddMenuItem,
   showSnackbar,
 }) {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-const categories = Array.from(
-  new Set(menuItems.map((item) => item.category).filter(Boolean))
-);
-
-  const columns = [
-    { key: "name", label: "Name" },
-    { key: "category", label: "Category" },
-    { key: "price", label: "Price" },
-  ];
-
-  const openNewModal = () => {
-    setEditingItem(null);
-    setIsModalOpen(true);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [pendingId, setPendingId] = useState<number | null>(null);
+  const categories = Array.from(new Set(menuItems.map(item => item.category).filter(Boolean)));
+  const submit = async (payload: any) => {
+    if (editing) await handleUpdateMenuItem(editing.menu_item_id, payload);
+    else await handleAddMenuItem(payload);
+    showSnackbar(editing ? 'Menu item updated' : 'Menu item added', 'success');
+    setOpen(false);
   };
-
-  const openEditModal = (item) => {
-    setEditingItem(item);
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setEditingItem(null);
-  };
-
-  const handleModalSubmit = async (itemData) => {
-    try {
-      if (editingItem) {
-        await handleUpdateMenuItem(editingItem.menu_item_id, itemData);
-        showSnackbar("Menu item updated", "success");
-      } else {
-        await handleAddMenuItem(itemData);
-        showSnackbar("Menu item added", "success");
-      }
-      closeModal();
-    } catch {
-      showSnackbar("Failed to save menu item", "error");
-    }
-  };
-
-  const handleToggleActive = async (item) => {
+  const toggle = async (item: any) => {
+    setPendingId(item.menu_item_id);
     try {
       await handleUpdateMenuItem(item.menu_item_id, {
         ...item,
         is_active: !item.is_active,
       });
-      showSnackbar(
-        item.is_active ? "Item deactivated" : "Item reactivated",
-        "info"
-      );
-    } catch {
-      showSnackbar("Action failed", "error");
+      showSnackbar(item.is_active ? 'Item deactivated' : 'Item reactivated', 'info');
+    } catch (failure) {
+      showSnackbar(failure instanceof Error ? failure.message : 'Action failed', 'error');
+    } finally {
+      setPendingId(null);
     }
   };
-
+  const columns: ColumnDef<any>[] = [
+    {
+      accessorKey: 'name',
+      header: 'Name',
+    },
+    {
+      accessorKey: 'category',
+      header: 'Category',
+    },
+    {
+      accessorKey: 'price',
+      header: 'Price',
+      cell: ({ getValue }) => `$${Number(getValue()).toFixed(2)}`,
+    },
+    {
+      accessorKey: 'is_active',
+      header: 'Status',
+      cell: ({ getValue }) => <Badge>{getValue() ? 'Active' : 'Inactive'}</Badge>,
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      enableColumnFilter: false,
+      cell: ({ row }) => (
+        <div className={styles.row}>
+          <Button
+            size="small"
+            onPress={() => {
+              setEditing(row.original);
+              setOpen(true);
+            }}
+          >
+            Edit
+          </Button>
+          <Button
+            size="small"
+            pending={pendingId === row.original.menu_item_id}
+            onPress={() => toggle(row.original)}
+          >
+            {row.original.is_active ? 'Deactivate' : 'Reactivate'}
+          </Button>
+        </div>
+      ),
+    },
+  ];
   return (
-    <Box>
-      <Stack direction="row" justifyContent="flex-end" mb={2}>
-        <MuiButton
-          variant="create"
-          onClick={openNewModal}
+    <div className={styles.stack}>
+      <div className={styles.row}>
+        <Button
+          variant="primary"
+          onPress={() => {
+            setEditing(null);
+            setOpen(true);
+          }}
         >
           Add New Item
-        </MuiButton>
-      </Stack>
-
-      {loading ? (
-        <Box textAlign="center" mt={5}>
-          <CircularProgress />
-        </Box>
-      ) : (
-        <TableContainer component={Paper}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                {columns.map((col) => (
-                  <TableCell
-                    key={col.key}
-                    sx={{ width: `${100 / (columns.length + 1)}%` }}
-                  >
-                    {col.label}
-                  </TableCell>
-                ))}
-                <TableCell sx={{ width: `${100 / (columns.length + 1)}%` }}>
-                  Actions
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {menuItems.map((item) => (
-                <TableRow key={item.menu_item_id}>
-                  <TableCell>{item.name}</TableCell>
-                  <TableCell>{item.category}</TableCell>
-                  <TableCell>${item.price.toFixed(2)}</TableCell>
-                  <TableCell>
-                    <Stack direction="row" spacing={1}>
-                      <MuiButton
-                        variant="edit"
-                        onClick={() => openEditModal(item)}
-                      >
-                        Edit
-                      </MuiButton>
-
-                      <MuiButton
-                        variant={item.is_active ? "cancel" : "confirm"}
-                        onClick={() => handleToggleActive(item)}
-                      >
-                        {item.is_active ? "Deactivate" : "Reactivate"}
-                      </MuiButton>
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
-
+        </Button>
+      </div>
+      {loading && <Notice live>Loading menu items…</Notice>}
+      <DataTable
+        label="Menu items"
+        data={menuItems}
+        columns={columns}
+        getRowId={item => String(item.menu_item_id)}
+      />
       <MenuItemModal
-        isOpen={isModalOpen}
-        onClose={closeModal}
-        onSubmit={handleModalSubmit}
-        initialData={editingItem}
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        onSubmit={submit}
+        initialData={editing}
         categories={categories}
       />
-    </Box>
+    </div>
   );
 }

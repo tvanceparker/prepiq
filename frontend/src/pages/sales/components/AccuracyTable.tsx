@@ -1,80 +1,28 @@
-import React from "react";
-import TableShell from "../../../components/TableShell"; // Keep your custom table component
-import { Box, Typography, useTheme } from "@mui/material";
-
-const AccuracyTable = ({ data }) => {
-  const theme = useTheme();
-
-  if (!data.length) {
-    return (
-      <Box mb={8}>
-        <Typography color={theme.palette.text.secondary}>
-          No forecast accuracy summary data available.
-        </Typography>
-      </Box>
-    );
-  }
-
-  const showDate = data.some((item) => item.source === "daily");
-
-  const columns = [
-    ...(showDate
-      ? [
-          {
-            key: "date",
-            label: "Date",
-            render: (value) => value || "-",
-          },
-        ]
-      : []),
+import React from 'react';
+import { DataTable, type ColumnDef } from '../../../ui/DataTable';
+export default function AccuracyTable({ data }) {
+  const columns: ColumnDef<any>[] = [
+    ...(data.some(row => row.source === 'daily') ? [{ accessorKey: 'date', header: 'Date' }] : []),
+    { accessorKey: 'menu_item_name', header: 'Menu Item' },
+    { accessorKey: 'forecasted', header: 'Forecasted Total' },
+    { accessorKey: 'actual', header: 'Actual Total' },
+    { accessorKey: 'forecast_error', header: 'Total Error' },
     {
-      key: "menu_item_name",
-      label: "Menu Item",
+      accessorKey: 'error_percentage',
+      header: 'Error %',
+      cell: ({ getValue }) => (getValue() == null ? '—' : `${Number(getValue()).toFixed(2)}%`),
     },
-    {
-      key: "forecasted",
-      label: "Forecasted Total",
-      render: (value) => value.toLocaleString(),
-    },
-    {
-      key: "actual",
-      label: "Actual Total",
-      render: (value) => value.toLocaleString(),
-    },
-    {
-      key: "forecast_error",
-      label: "Total Error",
-      render: (value) => value ?? "-",
-    },
-    {
-      key: "error_percentage",
-      label: "Error %",
-      render: (value) => (value != null ? `${value.toFixed(2)}%` : "-"),
-    },
-    {
-      key: "source",
-      label: "Source",
-    },
+    { accessorKey: 'source', header: 'Source' },
   ];
-
   return (
-    <Box mb={8}>
-      <Typography
-        variant="h6"
-        gutterBottom
-        color={theme.palette.text.primary}
-        sx={{ display: "flex", alignItems: "center", gap: 1 }}
-      >
-        📋 Forecast Accuracy Summary (Overall Forecast Period)
-      </Typography>
-      <TableShell
-        columns={columns}
+    <>
+      <h2>Forecast Accuracy Summary (Overall Forecast Period)</h2>
+      <DataTable
+        label="Forecast accuracy summary"
         data={data}
-        showCheckboxes={false}
-        emptyMessage="No data available for the forecast accuracy summary."
+        columns={columns}
+        emptyMessage="No forecast accuracy summary data available."
       />
-    </Box>
+    </>
   );
-};
-
-export default AccuracyTable;
+}

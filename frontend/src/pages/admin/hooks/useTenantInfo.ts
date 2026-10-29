@@ -1,36 +1,22 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getTenantInfo, updateTenantInfo } from "../../../api/admin.ts";
-import { TenantInfo } from "../../../interfaces/admin.ts"; // Types for admin/tenant
-
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getTenantInfo, updateTenantInfo } from '../../../api/admin';
 export default function useTenantInfo() {
-  const queryClient = useQueryClient();
-
-  const {
-    data: info,
-    isLoading: loading,
-    error,
-  } = useQuery<TenantInfo>({
-    queryKey: ["tenantInfo"],
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: ['tenantInfo'],
     queryFn: getTenantInfo,
-    staleTime: 5 * 60 * 1000, // 5 minutes cache
+    staleTime: 300000,
     retry: 1,
   });
-
   const mutation = useMutation({
     mutationFn: updateTenantInfo,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tenantInfo"] });
-    },
+    onSuccess: info => client.setQueryData(['tenantInfo'], info),
   });
-
-  const saveTenantInfo = async (data: TenantInfo) => {
-    return mutation.mutateAsync(data);
-  };
-
   return {
-    info,
-    loading,
-    error,
-    saveTenantInfo,
+    info: query.data,
+    loading: query.isLoading,
+    error: query.error,
+    retry: query.refetch,
+    saveTenantInfo: mutation.mutateAsync,
   };
 }

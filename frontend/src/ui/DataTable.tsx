@@ -36,6 +36,8 @@ interface DataTableProps<T> {
   emptyMessage?: string;
   search?: boolean;
   filterable?: boolean;
+  initialGrouping?: GroupingState;
+  initialSorting?: SortingState;
 }
 
 /** Owns presentation state only; callers retain requests, mutations and domain calculations. */
@@ -48,11 +50,13 @@ export function DataTable<T>({
   emptyMessage = 'No matching records.',
   search = true,
   filterable = true,
+  initialGrouping = [],
+  initialSorting = [],
 }: DataTableProps<T>) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useState<SortingState>(initialSorting);
   const [globalFilter, setGlobalFilter] = useState('');
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-  const [grouping, setGrouping] = useState<GroupingState>([]);
+  const [grouping, setGrouping] = useState<GroupingState>(initialGrouping);
   const [expanded, setExpanded] = useState<ExpandedState>(true);
   const [showFilters, setShowFilters] = useState(false);
   const id = useId();

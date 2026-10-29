@@ -1,28 +1,33 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useContext } from "react";
-import { AuthContext } from "../../../contexts/AuthContext";
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useContext } from 'react';
+import { AuthContext } from '../../../contexts/AuthContext';
 import {
   getAccountInfo,
   updateUserPreferences,
   updateEmail,
   updatePhone,
   changePassword,
-} from "../../../api/settings";
-import type { AccountInfo } from "../../../interfaces/settings";
+} from '../../../api/settings';
+import type { AccountInfo } from '../../../interfaces/settings';
 
 export function useAccountSettings() {
   const queryClient = useQueryClient();
   const { preferences, setPreferences } = useContext(AuthContext);
 
-  const { data: accountInfo, isLoading: loadingAccountInfo, error: errorAccountInfo } = useQuery<AccountInfo>({
-    queryKey: ["accountInfo"],
+  const {
+    data: accountInfo,
+    isLoading: loadingAccountInfo,
+    error: errorAccountInfo,
+    refetch: retry,
+  } = useQuery<AccountInfo>({
+    queryKey: ['accountInfo'],
     queryFn: getAccountInfo,
   });
 
   const savePreferencesMutation = useMutation({
     mutationFn: updateUserPreferences,
-    onSuccess: (updatedPreferences) => {
-      queryClient.setQueryData<AccountInfo>(["accountInfo"], old =>
+    onSuccess: updatedPreferences => {
+      queryClient.setQueryData<AccountInfo>(['accountInfo'], old =>
         old ? { ...old, preferences: updatedPreferences } : old
       );
       setPreferences({ ...preferences, ...updatedPreferences });
@@ -32,7 +37,7 @@ export function useAccountSettings() {
   const updateEmailMutation = useMutation({
     mutationFn: updateEmail,
     onSuccess: (_, variables) => {
-      queryClient.setQueryData<AccountInfo>(["accountInfo"], old =>
+      queryClient.setQueryData<AccountInfo>(['accountInfo'], old =>
         old ? { ...old, email: variables.newEmail } : old
       );
     },
@@ -41,7 +46,7 @@ export function useAccountSettings() {
   const updatePhoneMutation = useMutation({
     mutationFn: updatePhone,
     onSuccess: (_, variables) => {
-      queryClient.setQueryData<AccountInfo>(["accountInfo"], old =>
+      queryClient.setQueryData<AccountInfo>(['accountInfo'], old =>
         old ? { ...old, phone: variables.newPhone } : old
       );
     },
@@ -52,6 +57,7 @@ export function useAccountSettings() {
   });
 
   return {
+    retry,
     accountInfo,
     loadingAccountInfo,
     errorAccountInfo,

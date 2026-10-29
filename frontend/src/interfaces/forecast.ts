@@ -8,23 +8,23 @@
 // ============================================================================
 
 export interface SalesBreakdownItem {
-  item_name: string | null;
-  channel: string | null;
+  menu_item_id: number;
+  menu_item_name: string;
   category: string | null;
-  quantity: number;
-  revenue: number;
+  sales_channel: string | null;
+  metric: number;
+  percent_of_total: number;
 }
-
 export interface SalesOverTimeItem {
-  sale_date: string; // ISO date string
-  quantity: number;
-  revenue: number;
+  sale_date: string;
+  menu_item_id: number;
+  menu_item_name: string;
+  metric: number;
 }
-
 export interface TopBottomItem {
-  item_name: string;
-  quantity: number;
-  revenue: number;
+  menu_item_id: number;
+  menu_item_name: string;
+  metric: number;
 }
 
 // ============================================================================
@@ -95,7 +95,6 @@ export interface ForecastState {
 // ============================================================================
 // FULL TIER (Future expansion)
 // ============================================================================
-// TODO: Add cost trend analysis, supplier pricing history, recipe optimization
 
 // ============================================================================
 // Request Parameters

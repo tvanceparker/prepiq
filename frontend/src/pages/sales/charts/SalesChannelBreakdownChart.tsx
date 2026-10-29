@@ -1,66 +1,34 @@
 import React from 'react';
 import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Typography, Box, useTheme } from '@mui/material';
-
+import ReportChart from '../components/ReportChart';
 export default function SalesChannelBreakdownChart({ data }) {
-  const theme = useTheme();
-
-  if (!data || data.length === 0) {
-    return (
-      <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>
-        No sales channel data available.
-      </Typography>
-    );
-  }
-
-  // Use MUI theme palette colors for pie slices cycling through primary, secondary, and info
-  const pieColors = [
-    theme.palette.primary.main,
-    theme.palette.secondary.main,
-    theme.palette.info.main,
-  ];
-
+  if (!data?.length) return <p>No sales channel data available.</p>;
   return (
-    <Box width="100%" height={300}>
-      <ResponsiveContainer>
+    <ReportChart label="Sales channel breakdown" data={data}>
+      <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
+            isAnimationActive={false}
             data={data}
             dataKey="value"
             nameKey="sales_channel"
-            cx="50%"
-            cy="50%"
             outerRadius={90}
             label={({ sales_channel }) => sales_channel}
           >
-            {data.map((entry, index) => (
-              <Cell key={`cell-${index}`} fill={pieColors[index % pieColors.length]} />
+            {data.map((row, index) => (
+              <Cell key={index} fill={`var(--ui-chart-${(index % 4) + 1})`} />
             ))}
           </Pie>
           <Tooltip
             contentStyle={{
-              backgroundColor: theme.palette.background.paper,
-              borderRadius: theme.shape.borderRadius,
-              border: `1px solid ${theme.palette.divider}`,
-              boxShadow: theme.shadows[1],
-              color: theme.palette.text.primary,
+              backgroundColor: 'var(--ui-surface)',
+              color: 'var(--ui-text)',
+              borderColor: 'var(--ui-border)',
             }}
-            labelStyle={{ color: theme.palette.text.secondary }}
-            itemStyle={{ color: theme.palette.primary.main }}
-            formatter={value =>
-              value.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })
-            }
           />
-          <Legend
-            wrapperStyle={{ color: theme.palette.text.secondary }}
-            verticalAlign="bottom"
-            height={36}
-          />
+          <Legend />
         </PieChart>
       </ResponsiveContainer>
-    </Box>
+    </ReportChart>
   );
 }

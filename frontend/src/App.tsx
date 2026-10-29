@@ -4,6 +4,7 @@ import Layout from './components/Layout';
 import AppRoutes from './routes/AppRoutes';
 import { AuthContext } from './contexts/AuthContext';
 import type { AuthContextType } from './interfaces/auth';
+import { Notice } from './ui/controls';
 import GlobalSnackbar from './components/GlobalSnackbar';
 
 export default function App(): JSX.Element {
@@ -14,9 +15,9 @@ export default function App(): JSX.Element {
 
   if (loading) {
     return (
-      <div className="h-screen flex items-center justify-center text-xl">
-        🔄 Loading user data...
-      </div>
+      <main>
+        <Notice>Loading user data…</Notice>
+      </main>
     );
   }
 

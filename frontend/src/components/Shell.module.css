@@ -213,6 +213,9 @@
   border-radius: 3px;
 }
 .content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
   flex: 1;
   min-width: 0;
   padding: 28px;

@@ -18,7 +18,9 @@ function optionalInteger(value: string | number | null | undefined, label: strin
 }
 
 /** Convert text inputs once at the form boundary; blank optional ints are omitted. */
-export function batchRecipePayload(form: BatchRecipeFormState | BatchRecipePayload): BatchRecipePayload {
+export function batchRecipePayload(
+  form: BatchRecipeFormState | BatchRecipePayload
+): BatchRecipePayload {
   return {
     name: form.name,
     description: form.description,
@@ -30,10 +32,12 @@ export function batchRecipePayload(form: BatchRecipeFormState | BatchRecipePaylo
       const ingredientType = ingredient.ingredient_type ?? 'ingredient';
       return {
         ingredient_type: ingredientType,
-        ingredient_id: ingredientType === 'ingredient' ? ingredient.ingredient_id ?? undefined : undefined,
-        reference_id: ingredientType === 'ingredient'
-          ? ingredient.ingredient_id ?? ingredient.reference_id ?? undefined
-          : ingredient.reference_id ?? undefined,
+        ingredient_id:
+          ingredientType === 'ingredient' ? (ingredient.ingredient_id ?? undefined) : undefined,
+        reference_id:
+          ingredientType === 'ingredient'
+            ? (ingredient.ingredient_id ?? ingredient.reference_id ?? undefined)
+            : (ingredient.reference_id ?? undefined),
         quantity_used: finiteQuantity(ingredient.quantity_used, 'Component quantity', false),
         unit: ingredient.unit,
       };

@@ -1,6 +1,6 @@
 // src/interfaces/ui.ts
 import type React from 'react';
-import type { AlertColor } from '@mui/material';
+import type { FeedbackTone } from '../ui/controls';
 
 export interface PageHeaderProps {
   title: string;
@@ -9,7 +9,7 @@ export interface PageHeaderProps {
   icon?: React.ReactNode;
   actions?: React.ReactNode;
   compact?: boolean;
-  sx?: Record<string, any>;
+  className?: string;
 }
 
 export interface TooltipProps {
@@ -52,25 +52,25 @@ export interface DateSelectorProps {
   onEndDateChange?: (date: Date) => void;
   mode?: 'range' | 'single';
   direction?: 'forward' | 'backward';
-  sx?: Record<string, any>;
+  className?: string;
   disableFuture?: boolean;
 }
 
 export interface SnackbarState {
   open: boolean;
   message: string;
-  severity: AlertColor;
+  severity: FeedbackTone;
 }
 
-export interface FilterItem {
-  id: string | number;
+export interface FilterItem<T extends string | number = string | number> {
+  id: T;
   name: string;
 }
 
-export interface FilterButtonsProps {
-  items: FilterItem[];
-  selectedItems: Array<string | number>;
-  setSelectedItems: (items: Array<string | number>) => void;
+export interface FilterButtonsProps<T extends string | number = string | number> {
+  items: FilterItem<T>[];
+  selectedItems: T[];
+  setSelectedItems: (items: T[]) => void;
   label?: string;
   allLabel?: string;
 }
@@ -85,6 +85,7 @@ export interface HintBoxProps {
 }
 
 export interface TagInputProps {
+  disabled?: boolean;
   value?: string[];
   onChange: (tags: string[]) => void;
   placeholder?: string;

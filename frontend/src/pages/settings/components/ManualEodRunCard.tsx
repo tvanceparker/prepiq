@@ -1,190 +1,62 @@
-import React, { useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import dayjs from 'dayjs';
-import {
-  Alert,
-  Avatar,
-  Box,
-  Checkbox,
-  FormControlLabel,
-  Stack,
-  TextField,
-  Typography,
-  useTheme,
-  alpha,
-} from '@mui/material';
-import { Autorenew as EodRunIcon } from '@mui/icons-material';
-import Button from '../../../components/Button';
-import { finalizeEod, type FinalizeEodResponse } from '../../../api/eod';
-import { getLastEodDate } from '../../../api/inventory';
-import { useUIStore } from '../../../stores/uiStore';
-
+import { useManualEodRun } from '../hooks/useManualEodRun';
+import { Panel, workspaceStyles as s } from '../../../ui/workspace';
+import { Button, Checkbox, Field, Notice } from '../../../ui/controls';
+import { getErrorMessage } from '../../../utils/errors';
 export default function ManualEodRunCard() {
-  const theme = useTheme();
-  const showSnackbar = useUIStore(state => state.showSnackbar);
-  const [eodDate, setEodDate] = useState(dayjs().format('YYYY-MM-DD'));
-  const [forceRerun, setForceRerun] = useState(false);
-  const [hasInitializedDate, setHasInitializedDate] = useState(false);
-  const [launchSummary, setLaunchSummary] = useState<FinalizeEodResponse | null>(null);
-
-  const { data: lastEodData } = useQuery({
-    queryKey: ['settings_last_eod_date'],
-    queryFn: getLastEodDate,
-  });
-
-  useEffect(() => {
-    if (!hasInitializedDate && lastEodData?.last_eod_run_date) {
-      setEodDate(lastEodData.last_eod_run_date);
-      setHasInitializedDate(true);
-    }
-  }, [hasInitializedDate, lastEodData?.last_eod_run_date]);
-
-  const finalizeMutation = useMutation({
-    mutationFn: ({ selectedDate, force }: { selectedDate: string; force: boolean }) =>
-      finalizeEod(selectedDate, force),
-    onSuccess: response => {
-      setForceRerun(false);
-      setLaunchSummary(response);
-      showSnackbar(
-        response.run_mode === 'force_rerun'
-          ? `Forced EOD rerun queued for ${response.run_date}.`
-          : `Manual EOD queued for ${response.run_date}.`,
-        'success'
-      );
-    },
-    onError: (error: any) => {
-      const message = error?.response?.data?.detail || error?.message || 'Unknown error';
-      showSnackbar(`Failed to start EOD: ${message}`, 'error');
-    },
-  });
-
-  const handleRun = async () => {
-    if (!eodDate) {
-      showSnackbar('Choose an EOD business date first.', 'warning');
-      return;
-    }
-
-    await finalizeMutation.mutateAsync({ selectedDate: eodDate, force: forceRerun });
-  };
-
-  const lastEodDate = lastEodData?.last_eod_run_date ?? null;
-  const isRerunDate = !!lastEodDate && eodDate === lastEodDate;
-  const selectedIsHistorical = !!lastEodDate && dayjs(eodDate).isBefore(dayjs(lastEodDate), 'day');
-
+  const h = useManualEodRun();
   return (
-    <Box
-      sx={{
-        mt: 3,
-        p: 3,
-        borderRadius: 3,
-        border: `1px solid ${theme.palette.divider}`,
-        bgcolor: alpha(theme.palette.warning.main, 0.04),
-      }}
+    <Panel
+      title="Manual End of Day Run"
+      description="Run daily processing for a selected business date."
     >
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={2}
-        alignItems={{ xs: 'flex-start', md: 'center' }}
-      >
-        <Avatar
-          sx={{
-            bgcolor: alpha(theme.palette.warning.main, 0.12),
-            color: theme.palette.warning.dark,
-            width: 48,
-            height: 48,
-          }}
-        >
-          <EodRunIcon />
-        </Avatar>
-        <Box flex={1}>
-          <Typography variant="h6" fontWeight={700} color="text.primary">
-            Manual End of Day Run
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Start the EOD pipeline for a specific business date. Force rerun is for intentional
-            historical repair or audit work and resets that date&apos;s ledger before rebuilding its
-            downstream outputs.
-          </Typography>
-        </Box>
-      </Stack>
-
-      <Stack spacing={2} mt={2.5}>
-        <TextField
+      <div className={s.stack}>
+        <Field
           label="EOD Business Date"
           type="date"
-          value={eodDate}
-          onChange={event => {
-            setHasInitializedDate(true);
-            setEodDate(event.target.value);
+          required
+          value={h.eodDate}
+          disabled={h.pending}
+          onChange={e => {
+            h.setHasInitializedDate(true);
+            h.setEodDate(e.target.value);
           }}
-          InputLabelProps={{ shrink: true }}
-          sx={{ maxWidth: 260 }}
         />
-
-        <Alert severity="info">
-          Last completed EOD:{' '}
-          {lastEodDate
-            ? dayjs(lastEodDate).format('MMM D, YYYY')
-            : 'No completed run recorded yet.'}
-        </Alert>
-
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={forceRerun}
-              onChange={event => setForceRerun(event.target.checked)}
-            />
-          }
-          label="Force rerun this date"
-        />
-
-        {forceRerun ? (
-          <Alert severity="warning">
-            This is for intentional historical reruns only. It resets the EOD ledger for the
-            selected date and rebuilds forecast, reorder, and downstream purchasing artifacts for
-            that business date. Review the results in that historical context before acting on them
-            today.
-          </Alert>
-        ) : selectedIsHistorical ? (
-          <Alert severity="info">
-            The selected date is older than your latest completed EOD run. Leave force off only if
-            you want normal guardrails to inspect the existing ledger. Enable force when you
-            intentionally need to rebuild that historical run.
-          </Alert>
-        ) : isRerunDate ? (
-          <Alert severity="info">
-            The selected date matches the last completed EOD date. Leave force off to use normal
-            idempotent stage guards, or enable it if you intentionally need a full manual rerun.
-          </Alert>
+        <p>Last completed EOD: {h.lastEodDate || 'No completed run recorded yet.'}</p>
+        <Checkbox selected={h.forceRerun} onChange={h.setForceRerun} disabled={h.pending}>
+          Force rerun this date
+        </Checkbox>
+        {h.forceRerun ? (
+          <Notice tone="warning">
+            This resets the selected date’s EOD ledger and rebuilds forecast, reorder and purchasing
+            outputs. Use it for intentional historical repairs, then review those outputs in their
+            original business-date context.
+          </Notice>
+        ) : h.selectedIsHistorical || h.isRerunDate ? (
+          <Notice>
+            The selected date already has processing history. A normal run keeps the existing stage
+            guards; enable force only to intentionally rebuild it.
+          </Notice>
         ) : (
-          <Alert severity="success">
-            This starts a normal manual EOD run in the background for the selected date.
-          </Alert>
+          <Notice>This queues a normal manual EOD run in the background.</Notice>
         )}
-
-        {launchSummary && (
-          <Alert severity="info">
-            {launchSummary.run_mode === 'force_rerun'
-              ? `Forced rerun queued for ${dayjs(launchSummary.run_date).format('MMM D, YYYY')}. Review any rebuilt downstream outputs in that business-date context before reusing them today.`
-              : `Background EOD queued for ${dayjs(launchSummary.run_date).format('MMM D, YYYY')}.`}{' '}
-            Protections active: {launchSummary.protections.join(', ')}.
-          </Alert>
+        {h.error && <Notice tone="error">{getErrorMessage(h.error)}</Notice>}
+        {h.launchSummary && (
+          <Notice tone="success">
+            {h.launchSummary.run_mode === 'force_rerun' ? 'Forced rerun' : 'EOD'} queued for{' '}
+            {h.launchSummary.run_date}. Protections: {h.launchSummary.protections.join(', ')}.
+          </Notice>
         )}
-
-        <Box>
+        <div>
           <Button
-            variant={forceRerun ? 'confirm' : 'contained'}
-            onClick={handleRun}
-            disabled={finalizeMutation.isPending || !eodDate}
+            variant={h.forceRerun ? 'danger' : 'primary'}
+            pending={h.pending}
+            isDisabled={!h.eodDate}
+            onPress={() => void h.handleRun()}
           >
-            {finalizeMutation.isPending
-              ? 'Starting EOD...'
-              : forceRerun
-                ? 'Start Forced EOD Rerun'
-                : 'Start Manual EOD'}
+            {h.forceRerun ? 'Start Forced EOD Rerun' : 'Start Manual EOD'}
           </Button>
-        </Box>
-      </Stack>
-    </Box>
+        </div>
+      </div>
+    </Panel>
   );
 }

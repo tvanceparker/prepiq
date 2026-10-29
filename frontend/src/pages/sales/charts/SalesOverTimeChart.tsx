@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react';
 import {
   LineChart,
   Line,
@@ -8,100 +8,47 @@ import {
   Legend,
   CartesianGrid,
   ResponsiveContainer,
-} from "recharts";
-import { Box, Typography } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
-
+} from 'recharts';
+import { Panel } from '../../../ui/workspace';
+import ReportChart from '../components/ReportChart';
 export default function SalesOverTimeChart({ data, byRevenue }) {
-  const theme = useTheme();
-
-  // Extract all menu item names from the keys of the first data point (excluding "date")
-  const itemNames =
-    data.length > 0 ? Object.keys(data[0]).filter((key) => key !== "date") : [];
-
-  const colors = [
-    "#0fb9b1",
-    "#ff6b6b",
-    "#4b7bec",
-    "#20bf6b",
-    "#f7b731",
-    "#8854d0",
-  ];
-
+  const names = Array.from(
+    new Set<string>(data.flatMap(row => Object.keys(row).filter(key => key !== 'date')))
+  );
   return (
-    <Box
-      sx={{
-        bgcolor: theme.palette.background.paper,
-        color: theme.palette.text.primary,
-        borderRadius: 2,
-        p: 3,
-        boxShadow: theme.shadows[1],
-      }}
-    >
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <Typography variant="h6" component="h2">
-          Sales Over Time – {byRevenue ? "Revenue $" : "Quantity"}
-        </Typography>
-      </Box>
-
-      {!data?.length ? (
-        <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
-          No sales over time data available.
-        </Typography>
+    <Panel title={`Sales Over Time – ${byRevenue ? 'Revenue $' : 'Quantity'}`}>
+      {!data.length ? (
+        <p>No sales over time data available.</p>
       ) : (
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={data}>
-            <CartesianGrid
-              stroke={
-                theme.palette.mode === "dark"
-                  ? theme.palette.divider
-                  : "#d1d5db"
-              }
-            />
-            <XAxis
-              dataKey="date"
-              stroke={
-                theme.palette.mode === "dark"
-                  ? theme.palette.text.primary
-                  : "#111827"
-              }
-            />
-            <YAxis
-              stroke={
-                theme.palette.mode === "dark"
-                  ? theme.palette.text.primary
-                  : "#111827"
-              }
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: theme.palette.background.paper,
-                color: theme.palette.text.primary,
-              }}
-            />
-            <Legend />
-            {itemNames.map((name, index) => (
-              <Line
-                key={name}
-                type="monotone"
-                dataKey={name}
-                name={name}
-                stroke={colors[index % colors.length]}
-                dot={false}
+        <ReportChart label="Sales over time" data={data}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={data}>
+              <CartesianGrid stroke="var(--ui-border)" />
+              <XAxis dataKey="date" stroke="var(--ui-muted)" />
+              <YAxis stroke="var(--ui-muted)" />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'var(--ui-surface)',
+                  color: 'var(--ui-text)',
+                  borderColor: 'var(--ui-border)',
+                }}
               />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
+              <Legend />
+              {names.map((name, index) => (
+                <Line
+                  isAnimationActive={false}
+                  key={name}
+                  type="monotone"
+                  dataKey={name}
+                  name={name}
+                  stroke={`var(--ui-chart-${(index % 4) + 1})`}
+                  dot={false}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        </ReportChart>
       )}
-    </Box>
+    </Panel>
   );
 }

@@ -3,7 +3,7 @@ import { api } from './index';
 import { clearAuthSession, getAccessToken, getSessionVersion, storeAuthSession } from './session';
 import { login, logout } from './auth';
 import { downloadFile, downloadFilename } from './download';
-import { uploadMenuCSV, uploadSalesData } from './dashboard';
+import { uploadSalesData } from './dashboard';
 
 jest.mock('axios', () => jest.requireActual('axios/dist/node/axios.cjs'));
 
@@ -129,15 +129,11 @@ test('multipart uploads use the same authenticated client and preserve form fiel
     sent.push(config);
     return response(config, []);
   };
-  const file = new File(['name,price'], 'menu.csv', { type: 'text/csv' });
-  await uploadMenuCSV(file);
+  const file = new File(['menu_item_name,quantity_sold'], 'sales.csv', { type: 'text/csv' });
   await uploadSalesData(file, true);
-  expect(sent.map(config => config.headers.get('Authorization'))).toEqual([
-    'Bearer old-token',
-    'Bearer old-token',
-  ]);
+  expect(sent.map(config => config.headers.get('Authorization'))).toEqual(['Bearer old-token']);
   expect(sent[0].data.get('file')).toBe(file);
-  expect(sent[1].data.get('overwrite')).toBe('true');
+  expect(sent[0].data.get('overwrite')).toBe('true');
   expect(sent[0].headers.getContentType()).not.toBe('application/json');
 });
 

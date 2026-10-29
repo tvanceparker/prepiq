@@ -2,9 +2,10 @@ import { useContext, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Menu } from 'lucide-react';
 import { AuthContext } from '../contexts/AuthContext';
+import useDemoMode from '../hooks/useDemoMode';
 import useAlertCount from '../hooks/useAlertCount';
 import { sidebarDataByTier } from '../routes/sidebarData';
-import { Button, ModalDialog, SelectField } from '../ui/controls';
+import { Button, ModalDialog, Notice, SelectField } from '../ui/controls';
 import Sidebar from './Sidebar';
 import styles from './Shell.module.css';
 
@@ -17,6 +18,7 @@ export default function Layout({
 }) {
   const { user, preferences, setPreferences, logout } = useContext(AuthContext);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const demo = useDemoMode();
   const { count, loading } = useAlertCount();
   const location = useLocation();
   const navigate = useNavigate();
@@ -88,6 +90,12 @@ export default function Layout({
           </div>
         </header>
         <main id="workspace-content" tabIndex={-1} className={styles.content}>
+          {demo && (
+            <Notice tone="warning">
+              Demo workspace · Synthetic data refreshes daily. Changes to operational data are
+              temporary.
+            </Notice>
+          )}
           {children}
         </main>
         <footer className={styles.footer}>

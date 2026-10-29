@@ -318,3 +318,26 @@
     padding: 16px;
   }
 }
+
+dl.details {
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ui-space-3);
+}
+dl.details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ui-space-4);
+  flex-wrap: wrap;
+}
+dl.details dt {
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+}
+dl.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}

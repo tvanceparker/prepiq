@@ -3,6 +3,7 @@ export type InventoryDeductionMode = 'eod' | 'real_time';
 export type SalesObservationStatus = 'complete' | 'closed' | 'missing' | 'stockout' | 'unavailable';
 export interface RestaurantSettings {
   settings?: {
+    prepiq_rolling_demo?: { enabled: boolean; anchor_date?: string; version: number };
     sales_history_coverage?: { start_date: string; end_date: string };
     sales_observations?: Record<string, SalesObservationStatus>;
     [key: string]: unknown;
@@ -35,7 +36,7 @@ export interface AccountSettingsFormData {
   new_password?: string;
   confirm_password?: string;
   auto_logout_minutes: number;
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'system';
 }
 
 export interface AccountSettingsFormErrors {

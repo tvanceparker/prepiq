@@ -22,7 +22,7 @@ export function useLoginForm() {
           employee_id: data.employee_id,
           role_id: data.role_id,
         },
-        preferences: { theme: 'light', auto_logout_minutes: 30, ...data.preferences },
+        preferences: { theme: 'dark', auto_logout_minutes: 30, ...data.preferences },
       });
       return { success: true };
     } catch (error) {

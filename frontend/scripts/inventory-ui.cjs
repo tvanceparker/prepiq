@@ -28,11 +28,6 @@ for (const match of routeSource.matchAll(/<Route\s+path="([^"]+)"\s+element=\{<(
   const file = componentPaths.get(match[2]);
   if (file) routes.set(file, [...(routes.get(file) || []), match[1]]);
 }
-const pilots = new Set([
-  'pages/dashboard/DailyOverview.tsx',
-  'pages/inventory/InventoryTable.tsx',
-  'pages/inventory/PurchaseOrders.tsx',
-]);
 const records = [
   [
     'module',
@@ -60,18 +55,11 @@ for (const file of files.sort()) {
   }
   visit(source);
   const mui = /(?:@mui\/|material-react-table)/.test(text);
-  const status = pilots.has(relative)
-    ? 'pilot: review pending'
-    : mui
-      ? 'legacy UI: migration pending'
-      : relative.startsWith('ui/') ||
-          [
-            'components/Layout.tsx',
-            'components/Sidebar.tsx',
-            'components/GlobalSnackbar.tsx',
-          ].includes(relative)
-        ? 'new shared foundation'
-        : 'retained: inspect with owning page';
+  const status = mui
+    ? 'ERROR: retired UI dependency'
+    : routes.has(file) || elements.size
+      ? 'operations console: source checked'
+      : 'retained: domain/transport/support';
   records.push([
     relative,
     (routes.get(file) || []).join(' | '),

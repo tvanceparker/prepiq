@@ -96,6 +96,49 @@
   color: var(--ui-muted);
   font-size: 0.8125rem;
 }
+.multiSelect {
+  border: 1px solid var(--ui-control-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  font: 0.875rem/1.5 var(--ui-font);
+  color: var(--ui-text);
+  min-width: 0;
+}
+.multiSelect summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+.multiSelect summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+.multiSelect summary span {
+  margin-left: 8px;
+}
+.multiSelectBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-top: 1px solid var(--ui-border);
+  padding: 12px;
+}
+.multiSelectActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.multiSelectOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
 .error {
   color: var(--ui-error);
   font-size: 0.8125rem;
@@ -370,7 +413,10 @@
   min-width: 0;
 }
 @media (pointer: coarse) {
-  .comboToggle { min-height: 44px; width: 44px; }
+  .comboToggle {
+    min-height: 44px;
+    width: 44px;
+  }
   .button,
   .small,
   .input,
@@ -396,4 +442,39 @@
     bottom: 16px;
     right: 16px;
   }
+}
+
+.multiSelect {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  min-width: 0;
+}
+.multiSelect summary {
+  padding: var(--ui-space-3);
+  cursor: pointer;
+  font-weight: 600;
+}
+.multiSelect summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+.multiSelectBody {
+  padding: var(--ui-space-3);
+  display: grid;
+  gap: var(--ui-space-3);
+  border-top: 1px solid var(--ui-border);
+}
+.multiSelectActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+.multiSelectOptions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  max-height: 240px;
+  overflow: auto;
+  padding: var(--ui-space-2);
 }

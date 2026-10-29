@@ -1,0 +1,19 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--ui-space-4);
+  background: var(--ui-bg);
+}
+.card {
+  width: min(100%, 400px);
+  padding: var(--ui-space-6);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+}
+
+.card h1,
+.card p {
+  margin: 0;
+}

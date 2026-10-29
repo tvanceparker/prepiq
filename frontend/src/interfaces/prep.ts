@@ -1,5 +1,5 @@
 // src/interfaces/prep.ts
-import type { AlertColor } from '@mui/material';
+import type { FeedbackTone } from '../ui/controls';
 
 export type BatchComponentType = 'ingredient' | 'batch';
 
@@ -48,7 +48,7 @@ export interface PrepScheduleRecord {
 export interface BatchRecipeSnackbarState {
   open: boolean;
   message: string;
-  severity: AlertColor;
+  severity: FeedbackTone;
 }
 
 export interface PrepLog {
@@ -179,7 +179,6 @@ export interface CreateWasteLogRequest {
   reason: string;
   notes?: string;
 }
-
 
 export interface PrepRecommendations {
   run_date: string | null;

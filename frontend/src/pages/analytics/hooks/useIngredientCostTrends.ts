@@ -108,6 +108,7 @@ export function useIngredientCostTrends() {
     };
 
     return (data?.series || [])
+      .filter(series => series.points.length >= 2 && series.points[0].total_cost > 0)
       .map(series => ({
         id: series.ingredient_id,
         name: series.ingredient_name,

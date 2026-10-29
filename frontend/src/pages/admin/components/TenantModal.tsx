@@ -1,256 +1,155 @@
-import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  Checkbox,
-  Box,
-  Stack,
-  Typography,
-} from "@mui/material";
-import {
-  TenantInfoUpdateRequest,
+import { useState, type FormEvent } from 'react';
+import * as Yup from 'yup';
+import type {
   DayHours,
+  TenantInfoUpdateRequest,
   TenantModalProps,
-} from "../../../interfaces/admin";
-import { tenantInfoSchema } from "../../../schemas/tenantSchema";
-import { formatPhoneNumber } from "../../../forms/tenantFormHelpers";
-import * as Yup from "yup";
-
-export default function TenantModal({
-  visible,
-  onClose,
-  onExited,
-  onSave,
-  initialData,
-  confirmDelete,
-  setConfirmDelete,
-}: TenantModalProps) {
-  // Form state is typed as TenantInfoUpdateRequest
-  const [form, setForm] = useState<TenantInfoUpdateRequest>(initialData);
+} from '../../../interfaces/admin';
+import { formatPhoneNumber } from '../../../forms/tenantFormHelpers';
+import { tenantInfoSchema } from '../../../schemas/tenantSchema';
+import { Button, Checkbox, Field, ModalDialog, Notice } from '../../../ui/controls';
+import { workspaceStyles as s } from '../../../ui/workspace';
+import { getErrorMessage } from '../../../utils/errors';
+const weekdays: DayHours['day'][] = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+export default function TenantModal({ visible, initialData, onSave, onClose }: TenantModalProps) {
+  const [form, setForm] = useState<TenantInfoUpdateRequest>(() => ({
+    ...initialData,
+    hours_of_operation: weekdays.map(
+      day =>
+        initialData.hours_of_operation.find(row => row.day === day) || {
+          day,
+          is_closed: true,
+          open_time: '',
+          close_time: '',
+        }
+    ),
+  }));
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (visible && initialData) {
-      setForm(initialData);
-      setErrors({});
-    }
-  }, [visible, initialData]);
-
-  // Handle changes on string fields (name, phone, email, address, etc)
-  const handleChange = (
-    field: keyof TenantInfoUpdateRequest,
-    value: string
-  ) => {
-    if (field === "phone") {
-      value = formatPhoneNumber(value);
-    }
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  // Update hours of operation (array)
-  const updateHour = (
-    index: number,
-    field: keyof DayHours,
-    value: string | boolean
-  ) => {
-    const updated = [...form.hours_of_operation];
-    updated[index] = { ...updated[index], [field]: value };
-    setForm((prev) => ({ ...prev, hours_of_operation: updated }));
-  };
-
-  // Validation using Yup schema, errors keyed by string (field name)
-  const validate = async (): Promise<boolean> => {
+  const [failure, setFailure] = useState('');
+  const updateHour = (index: number, patch: Partial<DayHours>) =>
+    setForm(prev => ({
+      ...prev,
+      hours_of_operation: prev.hours_of_operation.map((row, i) =>
+        i === index ? { ...row, ...patch } : row
+      ),
+    }));
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setFailure('');
+    setErrors({});
     try {
       await tenantInfoSchema.validate(form, { abortEarly: false });
-      setErrors({});
-      return true;
     } catch (err) {
-      if (err instanceof Yup.ValidationError) {
-        const newErrors: Record<string, string> = {};
-        err.inner.forEach((error) => {
-          if (error.path) newErrors[error.path] = error.message;
-        });
-        setErrors(newErrors);
-      }
-      return false;
+      if (err instanceof Yup.ValidationError)
+        setErrors(Object.fromEntries(err.inner.filter(e => e.path).map(e => [e.path!, e.message])));
+      return;
     }
-  };
-
-  // Save handler calls onSave prop and disables UI while saving
-  const handleSave = async () => {
-    if (!(await validate())) return;
     setSaving(true);
     try {
-      await onSave(form);
+      await onSave({ ...form, name: form.name.trim(), email: form.email.trim() });
       onClose();
+    } catch (err) {
+      setFailure(getErrorMessage(err));
     } finally {
       setSaving(false);
     }
   };
-
-  // Disable save button if saving or required fields are empty
-  const disabled = saving || !form.name || !form.email;
-
   return (
-    <Dialog
+    <ModalDialog
       open={visible}
       onClose={onClose}
-      maxWidth="md"
-      fullWidth
-      TransitionProps={{ onExited }}
-    >
-      <DialogTitle>Edit Tenant Info</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
-          {/* Text Fields */}
-          <TextField
-            label="Name"
-            value={form.name}
-            onChange={(e) => handleChange("name", e.target.value)}
-            error={!!errors.name}
-            helperText={errors.name}
-            fullWidth
-          />
-          <TextField
-            label="Phone"
-            value={form.phone || ""}
-            onChange={(e) => handleChange("phone", e.target.value)}
-            error={!!errors.phone}
-            helperText={errors.phone || "Format: (123) 456-7890"}
-            fullWidth
-          />
-          <TextField
-            label="Email"
-            value={form.email}
-            onChange={(e) => handleChange("email", e.target.value)}
-            error={!!errors.email}
-            helperText={errors.email}
-            fullWidth
-          />
-          <TextField
-            label="Address"
-            value={form.address || ""}
-            onChange={(e) => handleChange("address", e.target.value)}
-            error={!!errors.address}
-            helperText={errors.address}
-            fullWidth
-          />
-          <Stack direction="row" spacing={2}>
-            <TextField
-              label="City"
-              value={form.city || ""}
-              onChange={(e) => handleChange("city", e.target.value)}
-              error={!!errors.city}
-              helperText={errors.city}
-              fullWidth
-            />
-            <TextField
-              label="State"
-              value={form.state || ""}
-              onChange={(e) => handleChange("state", e.target.value)}
-              error={!!errors.state}
-              helperText={errors.state}
-              sx={{ width: 120 }}
-            />
-            <TextField
-              label="Zip Code"
-              value={form.zip_code || ""}
-              onChange={(e) => handleChange("zip_code", e.target.value)}
-              error={!!errors.zip_code}
-              helperText={errors.zip_code}
-              sx={{ width: 150 }}
-            />
-          </Stack>
-
-          {/* Hours of Operation */}
-          <Typography variant="subtitle1" sx={{ mt: 2 }}>
-            Hours of Operation
-          </Typography>
-          <Table size="small" sx={{ mb: 2 }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>Day</TableCell>
-                <TableCell>Closed</TableCell>
-                <TableCell>Open Time</TableCell>
-                <TableCell>Close Time</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {form.hours_of_operation.map((hour, i) => (
-                <TableRow key={hour.day}>
-                  <TableCell>{hour.day}</TableCell>
-                  <TableCell>
-                    <Checkbox
-                      checked={hour.is_closed}
-                      onChange={(e) =>
-                        updateHour(i, "is_closed", e.target.checked)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <TextField
-                      type="time"
-                      value={hour.open_time || ""}
-                      onChange={(e) =>
-                        updateHour(i, "open_time", e.target.value)
-                      }
-                      disabled={hour.is_closed}
-                      inputProps={{ step: 300 }} // 5 min increments
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <TextField
-                      type="time"
-                      value={hour.close_time || ""}
-                      onChange={(e) =>
-                        updateHour(i, "close_time", e.target.value)
-                      }
-                      disabled={hour.is_closed}
-                      inputProps={{ step: 300 }}
-                      size="small"
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Stack>
-      </DialogContent>
-
-      <DialogActions>
-        {confirmDelete && (
-          <Button
-            variant="outlined"
-            color="error"
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete
+      title="Edit restaurant"
+      pending={saving}
+      wide
+      actions={
+        <>
+          <Button isDisabled={saving} onPress={onClose}>
+            Cancel
           </Button>
-        )}
-        <Box sx={{ flexGrow: 1 }} />
-        <Button onClick={onClose} disabled={saving}>
-          Cancel
-        </Button>
-        <Button
-          onClick={handleSave}
-          disabled={disabled}
-          variant="contained"
-          color="primary"
-        >
-          {saving ? "Saving..." : "Save"}
-        </Button>
-      </DialogActions>
-    </Dialog>
+          <Button variant="primary" type="submit" form="tenant-form" pending={saving}>
+            Save restaurant
+          </Button>
+        </>
+      }
+    >
+      <form id="tenant-form" onSubmit={event => void submit(event)} className={s.stack}>
+        <div className={s.formGrid}>
+          {(['name', 'email', 'phone', 'address', 'city', 'state', 'zip_code'] as const).map(
+            key => (
+              <Field
+                key={key}
+                label={
+                  {
+                    name: 'Restaurant name',
+                    email: 'Email',
+                    phone: 'Phone',
+                    address: 'Address',
+                    city: 'City',
+                    state: 'State',
+                    zip_code: 'ZIP code',
+                  }[key]
+                }
+                type={key === 'email' ? 'email' : 'text'}
+                required={key === 'name' || key === 'email'}
+                value={form[key] || ''}
+                error={errors[key]}
+                onChange={e =>
+                  setForm({
+                    ...form,
+                    [key]: key === 'phone' ? formatPhoneNumber(e.target.value) : e.target.value,
+                  })
+                }
+                disabled={saving}
+              />
+            )
+          )}
+        </div>
+        <h3>Service hours</h3>
+        {form.hours_of_operation.map((day, index) => (
+          <fieldset key={day.day} className={s.stack}>
+            <legend>{day.day}</legend>
+            <Checkbox
+              selected={day.is_closed}
+              onChange={value => updateHour(index, { is_closed: value })}
+              disabled={saving}
+            >
+              Closed
+            </Checkbox>
+            {!day.is_closed && (
+              <div className={s.formGrid}>
+                <Field
+                  label={`${day.day} opening time`}
+                  type="time"
+                  value={day.open_time || ''}
+                  error={errors[`hours_of_operation[${index}].open_time`]}
+                  required
+                  disabled={saving}
+                  onChange={e => updateHour(index, { open_time: e.target.value })}
+                />
+                <Field
+                  label={`${day.day} closing time`}
+                  type="time"
+                  value={day.close_time || ''}
+                  error={errors[`hours_of_operation[${index}].close_time`]}
+                  required
+                  disabled={saving}
+                  onChange={e => updateHour(index, { close_time: e.target.value })}
+                />
+              </div>
+            )}
+          </fieldset>
+        ))}
+        {failure && <Notice tone="error">{failure}</Notice>}
+      </form>
+    </ModalDialog>
   );
 }

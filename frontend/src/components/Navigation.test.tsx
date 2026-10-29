@@ -9,6 +9,7 @@ import TierGatedRoute from './TierGatedRoute';
 jest.mock('../contexts/AuthContext', () => ({
   AuthContext: require('react').createContext(null),
 }));
+jest.mock('../hooks/useDemoMode', () => ({ __esModule: true, default: () => false }));
 jest.mock('../hooks/useAlertCount', () => ({
   __esModule: true,
   default: () => ({ count: 0, loading: false }),

@@ -21,22 +21,8 @@ export function useWasteDashboard() {
 
   const data = query.data;
 
-  const filteredTrend = useMemo(() => {
-    if (!data) return [];
-    if (typeFilter === 'all') return data.trend;
-    // If filtering by type, scale trend by type contribution ratios
-    const typeEntry = data.by_type.find(b => b.usage_type === typeFilter);
-    if (!typeEntry) return data.trend;
-    const ratio =
-      typeEntry.total_cost && data.total_waste_cost
-        ? typeEntry.total_cost / data.total_waste_cost
-        : 0;
-    return data.trend.map(p => ({
-      ...p,
-      total_cost: p.total_cost * ratio,
-      total_quantity: p.total_quantity * ratio,
-    }));
-  }, [data, typeFilter]);
+  // The API exposes only an all-type daily series; do not invent type-specific daily values.
+  const filteredTrend = data?.trend ?? [];
 
   const topInsights = useMemo<WasteInsight[]>(() => data?.insights ?? [], [data]);
 

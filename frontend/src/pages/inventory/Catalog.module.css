@@ -1,0 +1,44 @@
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 20px;
+}
+.browser {
+  max-height: 680px;
+  overflow-y: auto;
+}
+.definition {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+.definition dt {
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+}
+.definition dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.offer {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: 16px;
+}
+.offer summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+}
+.offer[open] summary {
+  margin-bottom: 16px;
+}
+.offer:focus-within {
+  border-color: var(--ui-control-border);
+}
+@media (max-width: 600px) {
+  .definition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

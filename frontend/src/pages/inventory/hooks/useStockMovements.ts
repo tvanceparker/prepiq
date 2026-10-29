@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { getStockMovements, getInventoryDiscrepancyHistory, getIngredientNames } from '../../../api/inventory';
+import {
+  getStockMovements,
+  getInventoryDiscrepancyHistory,
+  getIngredientNames,
+} from '../../../api/inventory';
 
 export function useStockMovements(startDate: string, endDate: string, ingredientId?: number) {
   const ingredients = useQuery({ queryKey: ['ingredient_names'], queryFn: getIngredientNames });
@@ -20,9 +24,14 @@ export function useStockMovements(startDate: string, endDate: string, ingredient
     historyItems: history.data ?? [],
     loading: movements.isLoading,
     historyLoading: history.isLoading,
-    error: !enabled ? 'Choose a valid date range.' : movements.error?.message ?? ingredients.error?.message,
-    historyError: !enabled ? 'Choose a valid date range.' : history.error?.message,
+    error: !enabled
+      ? 'Choose a valid date range.'
+      : (movements.error?.message ?? ingredients.error?.message),
+    historyError: !enabled
+      ? 'Choose a valid date range.'
+      : (history.error?.message ?? ingredients.error?.message),
     refreshData: () => {
+      void ingredients.refetch();
       if (enabled) void Promise.all([movements.refetch(), history.refetch()]);
     },
   };

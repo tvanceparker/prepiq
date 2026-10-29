@@ -28,7 +28,7 @@ export interface PrepScheduleParams {
 export interface WasteLogParams {
   start_date?: string;
   end_date?: string;
-  item_type?: string;
+  waste_type?: string;
 }
 
 // ====================== Prep Logs ======================
@@ -46,7 +46,9 @@ export const getPrepLogs = async (params: PrepLogParams = {}): Promise<any> => {
 /**
  * Fetch prep schedule with optional query params (e.g., prep_date)
  */
-export const getPrepSchedule = async (params: PrepScheduleParams = {}): Promise<PrepScheduleRecord[]> => {
+export const getPrepSchedule = async (
+  params: PrepScheduleParams = {}
+): Promise<PrepScheduleRecord[]> => {
   const query = new URLSearchParams(params as any).toString();
   return await get<PrepScheduleRecord[]>(`/prep/schedule${query ? `?${query}` : ''}`);
 };
@@ -71,7 +73,9 @@ export const deletePrepSchedule = async (prep_id: number): Promise<any> => {
 /**
  * Update prep schedule by prep_id
  */
-export const updatePrepSchedule = async (prepData: PrepScheduleUpdateRequest & { prep_id: number }): Promise<any> => {
+export const updatePrepSchedule = async (
+  prepData: PrepScheduleUpdateRequest & { prep_id: number }
+): Promise<any> => {
   if (!prepData?.prep_id) {
     throw new Error('prep_id is required to update prep schedule.');
   }
@@ -144,6 +148,6 @@ export const createWasteLog = async (wasteData: CreateWasteLogRequest): Promise<
   return await post('/prep/waste-logs', wasteData);
 };
 
-
-export const getPrepRecommendations = async (): Promise<import('../interfaces/prep').PrepRecommendations> =>
-  get<import('../interfaces/prep').PrepRecommendations>('/prep/recommendations');
+export const getPrepRecommendations = async (): Promise<
+  import('../interfaces/prep').PrepRecommendations
+> => get<import('../interfaces/prep').PrepRecommendations>('/prep/recommendations');

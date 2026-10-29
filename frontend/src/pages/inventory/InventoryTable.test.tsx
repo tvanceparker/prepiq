@@ -1,7 +1,6 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
 
 import InventoryTable, {
   buildReorderBuckets,
@@ -34,26 +33,6 @@ jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
   useLocation: () => mockLocation,
   useNavigate: () => mockNavigate,
-}));
-
-jest.mock('material-react-table', () => ({
-  MaterialReactTable: ({ columns, data }: any) => {
-    const quantityColumn = columns.find((column: any) => column.accessorKey === 'quantity_on_hand');
-
-    return (
-      <div data-testid="mock-material-react-table">
-        {data.map((row: any, index: number) => {
-          const cell = {
-            getIsGrouped: () => false,
-            getValue: () => row.quantity_on_hand,
-            row: { original: row },
-          };
-
-          return <div key={row.inventory_id ?? index}>{quantityColumn?.Cell?.({ cell })}</div>;
-        })}
-      </div>
-    );
-  },
 }));
 
 const mockedUseInventoryTable = useInventoryTable as jest.MockedFunction<typeof useInventoryTable>;
@@ -158,7 +137,7 @@ describe('InventoryTable', () => {
   beforeEach(() => {
     mockLocation = { pathname: '/inventory/table', state: null };
   });
-  it('renders stock-watch messaging and quantity pack context', () => {
+  it('renders stock-watch messaging and quantity pack context', async () => {
     mockedUseInventoryTable.mockReturnValue({
       inventory: [baseInventoryItem],
       loading: false,
@@ -177,11 +156,8 @@ describe('InventoryTable', () => {
       refreshDiscrepancies: jest.fn(),
     });
 
-    render(
-      <ThemeProvider theme={createTheme()}>
-        <InventoryTable />
-      </ThemeProvider>
-    );
+    render(<InventoryTable />);
+    await screen.findByText('12 lb');
 
     expect(screen.getByText('Stock watch')).toBeInTheDocument();
     expect(
@@ -200,7 +176,7 @@ describe('InventoryTable', () => {
     expect(screen.getByText('~2 packs (1 x 6 lb)')).toBeInTheDocument();
   });
 
-  it('opens the actual inventory record and lot when navigating from an ingredient stock ledger', () => {
+  it('opens the actual inventory record and lot when navigating from an ingredient stock ledger', async () => {
     mockLocation = { pathname: '/inventory/table', state: { focusStock: { ingredientId: 101 } } };
     mockedUseInventoryTable.mockReturnValue({
       inventory: [baseInventoryItem],
@@ -219,11 +195,8 @@ describe('InventoryTable', () => {
       refreshStockLevels: jest.fn(),
       refreshDiscrepancies: jest.fn(),
     });
-    render(
-      <ThemeProvider theme={createTheme()}>
-        <InventoryTable />
-      </ThemeProvider>
-    );
+    render(<InventoryTable />);
+    await screen.findByText('12 lb');
     // The ingredient is 101; its stock row is 1 and the available lot is 10.
     expect(screen.getByTestId('count-target')).toHaveTextContent('1:10');
     expect(screen.getByText('12 lb')).toBeInTheDocument();
@@ -231,7 +204,7 @@ describe('InventoryTable', () => {
   });
 });
 
-test('failed discrepancy reads do not label stock as up to date', () => {
+test('failed discrepancy reads do not label stock as up to date', async () => {
   mockedUseInventoryTable.mockReturnValue({
     inventory: [baseInventoryItem],
     loading: false,
@@ -251,6 +224,7 @@ test('failed discrepancy reads do not label stock as up to date', () => {
   });
   mockLocation = { pathname: '/inventory/table', state: null };
   render(<InventoryTable />);
+  await screen.findByText('12 lb');
   expect(screen.getByText('Review unavailable')).toBeInTheDocument();
   expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Review state could not be loaded');

@@ -1,52 +1,61 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 html,
 body,
 #root {
-  height: 100%;
-  background-color: transparent;
-}
-
-/* Stock movement row backgrounds for light/dark mode */
-:root {
-  --stock-move-in-bg: rgba(76, 175, 80, 0.08); /* green tint for in */
-  --stock-move-out-bg: rgba(255, 77, 77, 0.08); /* red tint for out */
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --stock-move-in-bg: rgba(76, 175, 80, 0.18);
-    --stock-move-out-bg: rgba(255, 77, 77, 0.18);
-  }
-}
-
-/* Ensure body inherits MUI theme background via CssBaseline */
-body {
+  min-height: 100%;
   margin: 0;
 }
-
-@keyframes shake {
-  0% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-5px);
-  }
-  40% {
-    transform: translateX(5px);
-  }
-  60% {
-    transform: translateX(-5px);
-  }
-  80% {
-    transform: translateX(5px);
-  }
-  100% {
-    transform: translateX(0);
-  }
+body {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--ui-font);
+  line-height: 1.5;
 }
-
-.shake {
-  animation: shake 0.3s ease-in-out;
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button,
+input,
+select,
+textarea,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: var(--ui-accent);
+  text-underline-offset: 3px;
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+fieldset {
+  min-width: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+legend {
+  padding-inline: var(--ui-space-2);
+}
+img,
+canvas,
+svg {
+  max-width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

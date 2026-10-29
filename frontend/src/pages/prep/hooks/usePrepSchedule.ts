@@ -1,12 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  getPrepSchedule, getPrepRecommendations, createPrepSchedule,
-  deletePrepSchedule, updatePrepSchedule,
+  getPrepSchedule,
+  getPrepRecommendations,
+  createPrepSchedule,
+  deletePrepSchedule,
+  updatePrepSchedule,
 } from '../../../api/prep';
 
 export function usePrepSchedules(params: import('../../../api/prep').PrepScheduleParams = {}) {
-  const query = useQuery({ queryKey: ['prep', 'schedule', params], queryFn: () => getPrepSchedule(params) });
-  return { data: query.data ?? [], loading: query.isLoading, error: query.error, refetch: query.refetch };
+  const query = useQuery({
+    queryKey: ['prep', 'schedule', params],
+    queryFn: () => getPrepSchedule(params),
+  });
+  return {
+    data: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  };
 }
 
 function usePrepMutation<T>(mutationFn: (payload: T) => Promise<unknown>) {

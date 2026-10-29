@@ -41,11 +41,8 @@ export interface TenantInfoResponse extends TenantInfo {}
 export interface TenantModalProps {
   visible: boolean;
   onClose: () => void;
-  onExited?: () => void;
   onSave: (data: TenantInfoUpdateRequest) => Promise<void>;
   initialData: TenantInfoUpdateRequest;
-  confirmDelete: boolean;
-  setConfirmDelete: (value: boolean) => void;
 }
 
 export interface Role {
@@ -63,6 +60,8 @@ export interface Employee {
   phone: string;
   role_id: number;
   is_active: boolean;
+  pay_rate?: string | number | null;
+  employment_type?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -85,4 +84,16 @@ export interface UserManagementFormErrors {
   email?: string;
   phone?: string;
   role_id?: string;
+}
+
+export interface EmployeeWrite {
+  name: string;
+  username: string;
+  email: string;
+  phone: string | null;
+  role_id: number;
+  is_active?: boolean;
+  pay_rate: number | null;
+  employment_type: string;
+  password?: string;
 }

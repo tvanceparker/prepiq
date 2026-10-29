@@ -1,314 +1,200 @@
+import reportStyles from '../sales/Reports.module.css';
+import { Button, Badge, Notice } from '../../ui/controls';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material';
-
 import { fetchLatestEodSummary } from '../../api/eod';
 import { PageHeader } from '../../components/PageHeader';
 import type { EodRunSummary } from '../../interfaces/eod';
-
 const formatStageLabel = (stage: string) => stage.replace(/_/g, ' ');
-
 const formatAuthorityLabel = (authority: EodRunSummary['forecast']['forecast_authority']) => {
   if (authority === 'finalized_eod') return 'Finalized EOD';
   if (authority === 'on_demand_preview') return 'On-demand Preview';
   return 'Unavailable';
 };
-
-const getDecisionColor = (action: EodRunSummary['downstream']['forecast_action']) =>
-  action === 'allow' ? 'success' : action === 'review' ? 'warning' : 'error';
-
-const getForecastStatusColor = (status: EodRunSummary['forecast']['forecast_status']) =>
-  status === 'failed'
-    ? 'error'
-    : status === 'degraded' || status === 'stale'
-      ? 'warning'
-      : 'success';
-
 export default function EodSummary(): JSX.Element {
   const navigate = useNavigate();
-  const { data, isLoading, error } = useQuery<EodRunSummary>({
+  const { data, isLoading, error, refetch } = useQuery<EodRunSummary>({
     queryKey: ['latest-eod-summary'],
     queryFn: fetchLatestEodSummary,
   });
-
-  const runStatusColor =
-    data?.status === 'success'
-      ? 'success'
-      : data?.status === 'partial'
-        ? 'warning'
-        : data?.status === 'failed'
-          ? 'error'
-          : 'info';
-
   return (
-    <Box sx={{ maxWidth: 1240, mx: 'auto', mt: 4, px: { xs: 2, md: 4 }, pb: 6 }}>
+    <div className={reportStyles.stack}>
       <PageHeader title="EOD Detail" />
 
-      <Paper
-        elevation={0}
-        sx={{
-          p: { xs: 2, md: 3 },
-          mb: 3,
-          borderRadius: 4,
-          background:
-            'radial-gradient(circle at top left, rgba(24,91,78,0.16), transparent 42%), linear-gradient(135deg, #17352d 0%, #245648 48%, #f2e3bf 160%)',
-          color: 'common.white',
-          overflow: 'hidden',
-        }}
-      >
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} justifyContent="space-between">
-          <Box sx={{ maxWidth: 700 }}>
-            <Typography variant="overline" sx={{ opacity: 0.82, letterSpacing: 1.2 }}>
-              EOD Deep Dive
-            </Typography>
-            <Typography variant="h4" sx={{ mt: 0.5, mb: 1, fontWeight: 700 }}>
+      <section className={reportStyles.panel}>
+        <div className={reportStyles.stack}>
+          <div className={reportStyles.stack}>
+            <span className={reportStyles.eyebrow}>EOD Deep Dive</span>
+            <h2 className={reportStyles.text}>
               Trace the run, understand the failure points, and move directly into repair.
-            </Typography>
-            <Typography sx={{ opacity: 0.88, maxWidth: 560 }}>
+            </h2>
+            <p className={reportStyles.text}>
               This view keeps forecast trust, stage completion, warnings, and repair targets in one
               place so operators can move from summary to action without guessing.
-            </Typography>
-          </Box>
+            </p>
+          </div>
 
-          <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap" alignItems="flex-start">
-            <Paper
-              sx={{ p: 1.5, minWidth: 120, bgcolor: 'rgba(255,255,255,0.12)', color: 'inherit' }}
-            >
-              <Typography variant="overline" sx={{ opacity: 0.72 }}>
-                Run Status
-              </Typography>
-              <Typography variant="h5">{data?.status?.toUpperCase() ?? '...'}</Typography>
-            </Paper>
-            <Paper
-              sx={{ p: 1.5, minWidth: 120, bgcolor: 'rgba(255,255,255,0.12)', color: 'inherit' }}
-            >
-              <Typography variant="overline" sx={{ opacity: 0.72 }}>
-                Open Review
-              </Typography>
-              <Typography variant="h5">{data?.counts.open_discrepancy_count ?? 0}</Typography>
-            </Paper>
-          </Stack>
-        </Stack>
+          <div className={reportStyles.row}>
+            <section className={reportStyles.panel}>
+              <span className={reportStyles.eyebrow}>Run Status</span>
+              <strong className={reportStyles.text}>{data?.status?.toUpperCase() ?? '...'}</strong>
+            </section>
+            <section className={reportStyles.panel}>
+              <span className={reportStyles.eyebrow}>Open Review</span>
+              <strong className={reportStyles.text}>
+                {data?.counts.open_discrepancy_count ?? '—'}
+              </strong>
+            </section>
+          </div>
+        </div>
 
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 3 }}>
-          <Button variant="outlined" color="inherit" onClick={() => navigate('/dashboard/alerts')}>
+        <div className={reportStyles.stack}>
+          <Button onPress={() => navigate('/dashboard/alerts')} variant={'secondary'}>
             Back To Alerts
           </Button>
-          <Button variant="contained" onClick={() => navigate('/inventory/table')}>
+          <Button onPress={() => navigate('/inventory/table')} variant={'primary'}>
             Open Inventory Review
           </Button>
-        </Stack>
-      </Paper>
+        </div>
+      </section>
 
       {isLoading && (
-        <Paper sx={{ p: 4, display: 'flex', justifyContent: 'center' }}>
-          <CircularProgress />
-        </Paper>
+        <section className={reportStyles.panel}>
+          <p role="status" className={reportStyles.muted}>
+            Loading…
+          </p>
+        </section>
       )}
 
       {error && (
-        <Paper sx={{ p: 3 }}>
-          <Typography color="error">Failed to load EOD summary.</Typography>
-        </Paper>
+        <section className={reportStyles.panel}>
+          <Notice tone="error">
+            Failed to load EOD summary. <Button onPress={() => refetch()}>Retry</Button>
+          </Notice>
+        </section>
       )}
 
       {data && (
-        <Stack spacing={3}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Stack
-              direction={{ xs: 'column', md: 'row' }}
-              spacing={2}
-              justifyContent="space-between"
-            >
-              <Box>
-                <Typography variant="overline" color="text.secondary">
-                  Latest Run
-                </Typography>
-                <Typography variant="h5" sx={{ mb: 1 }}>
-                  {data.status_message}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Run date {data.run_date}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
+        <div className={reportStyles.stack}>
+          <section className={reportStyles.panel}>
+            <div className={reportStyles.stack}>
+              <div className={reportStyles.stack}>
+                <span className={reportStyles.eyebrow}>Latest Run</span>
+                <strong className={reportStyles.text}>{data.status_message}</strong>
+                <p className={reportStyles.muted}>Run date {data.run_date}</p>
+                <p className={reportStyles.muted}>
                   Started {data.started_at ? new Date(data.started_at).toLocaleString() : 'n/a'}
                   {' · '}
                   Finished {data.finished_at ? new Date(data.finished_at).toLocaleString() : 'n/a'}
-                </Typography>
-              </Box>
+                </p>
+              </div>
 
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="flex-start">
-                <Chip color={runStatusColor} label={data.status.toUpperCase()} />
-                <Chip
-                  color={data.is_historical ? 'warning' : 'default'}
-                  variant={data.is_historical ? 'filled' : 'outlined'}
-                  label={data.is_historical ? 'Historical Review' : 'Latest Finalized Run'}
-                />
-                <Chip
-                  color={getForecastStatusColor(data.forecast.forecast_status)}
-                  variant="outlined"
-                  label={`Forecast ${data.forecast.forecast_status.toUpperCase()}`}
-                />
-                <Chip
-                  variant="outlined"
-                  label={`${data.counts.sales_usage_log_count} sales deductions`}
-                />
-                <Chip
-                  variant="outlined"
-                  label={`${data.counts.purchase_order_suggestion_count} suggestions`}
-                />
-                <Chip
-                  variant="outlined"
-                  label={`${data.counts.purchase_orders_created} draft POs`}
-                />
-                <Chip
-                  variant="outlined"
-                  label={`${data.counts.open_discrepancy_count} open reviews`}
-                />
-              </Stack>
-            </Stack>
-          </Paper>
+              <div className={reportStyles.row}>
+                <Badge>{data.status.toUpperCase()}</Badge>
+                <Badge>{data.is_historical ? 'Historical Review' : 'Latest Finalized Run'}</Badge>
+                <Badge>{`Forecast ${data.forecast.forecast_status.toUpperCase()}`}</Badge>
+                <Badge>{`${data.counts.sales_usage_log_count} sales deductions`}</Badge>
+                <Badge>{`${data.counts.purchase_order_suggestion_count} suggestions`}</Badge>
+                <Badge>{`${data.counts.purchase_orders_created} draft POs`}</Badge>
+                <Badge>{`${data.counts.open_discrepancy_count} open reviews`}</Badge>
+              </div>
+            </div>
+          </section>
 
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ mb: 1 }}>
-              What To Do Next
-            </Typography>
-            <Typography variant="body1" sx={{ mb: 1.5 }}>
-              {data.guidance.headline}
-            </Typography>
-            <Stack spacing={1}>
+          <section className={reportStyles.panel}>
+            <h2 className={reportStyles.text}>What To Do Next</h2>
+            <p className={reportStyles.text}>{data.guidance.headline}</p>
+            <div className={reportStyles.stack}>
               {data.guidance.steps.map(step => (
-                <Typography key={step} variant="body2" color="text.secondary">
+                <p key={step} className={reportStyles.muted}>
                   • {step}
-                </Typography>
+                </p>
               ))}
-            </Stack>
-          </Paper>
+            </div>
+          </section>
 
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ mb: 1 }}>
-              Forecast Trust
-            </Typography>
-            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 1.5 }}>
-              <Chip
-                color={data.is_historical ? 'warning' : 'default'}
-                variant={data.is_historical ? 'filled' : 'outlined'}
-                label={data.is_historical ? 'Historical Business Date' : 'Current Planning Context'}
-              />
-              <Chip
-                label={formatAuthorityLabel(data.forecast.forecast_authority)}
-                variant="outlined"
-              />
-              <Chip
-                color={getDecisionColor(data.forecast.forecast_usage_action)}
-                label={`Forecast ${data.forecast.forecast_usage_action.toUpperCase()}`}
-              />
-              <Chip
-                color={getDecisionColor(data.downstream.reorder_action)}
-                variant="outlined"
-                label={`Reorder ${data.downstream.reorder_action.toUpperCase()}`}
-              />
-              <Chip
-                color={getDecisionColor(data.downstream.purchase_orders_action)}
-                variant="outlined"
-                label={`Draft POs ${data.downstream.purchase_orders_action.toUpperCase()}`}
-              />
-            </Stack>
-            <Typography variant="body1">{data.forecast.forecast_status_message}</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {data.forecast.forecast_usage_message}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {data.downstream.message}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          <section className={reportStyles.panel}>
+            <h2 className={reportStyles.text}>Forecast Trust</h2>
+            <div className={reportStyles.row}>
+              <Badge>
+                {data.is_historical ? 'Historical Business Date' : 'Current Planning Context'}
+              </Badge>
+              <Badge>{formatAuthorityLabel(data.forecast.forecast_authority)}</Badge>
+              <Badge>{`Forecast ${data.forecast.forecast_usage_action.toUpperCase()}`}</Badge>
+              <Badge>{`Reorder ${data.downstream.reorder_action.toUpperCase()}`}</Badge>
+              <Badge>{`Draft POs ${data.downstream.purchase_orders_action.toUpperCase()}`}</Badge>
+            </div>
+            <p className={reportStyles.text}>{data.forecast.forecast_status_message}</p>
+            <p className={reportStyles.muted}>{data.forecast.forecast_usage_message}</p>
+            <p className={reportStyles.muted}>{data.downstream.message}</p>
+            <p className={reportStyles.muted}>
               Generated{' '}
               {data.forecast.forecast_generated_at
                 ? new Date(data.forecast.forecast_generated_at).toLocaleString()
                 : 'n/a'}
-            </Typography>
-          </Paper>
+            </p>
+          </section>
 
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>
-              Stage Status
-            </Typography>
-            <Stack spacing={1.5}>
+          <section className={reportStyles.panel}>
+            <h2 className={reportStyles.text}>Stage Status</h2>
+            <div className={reportStyles.stack}>
               {data.stages.map(stage => (
-                <Stack
-                  key={stage.stage}
-                  direction={{ xs: 'column', md: 'row' }}
-                  spacing={1}
-                  justifyContent="space-between"
-                >
-                  <Typography sx={{ textTransform: 'capitalize' }}>
-                    {formatStageLabel(stage.stage)}
-                  </Typography>
-                  <Typography color={stage.completed ? 'success.main' : 'text.secondary'}>
+                <div key={stage.stage} className={reportStyles.stack}>
+                  <p className={reportStyles.text}>{formatStageLabel(stage.stage)}</p>
+                  <p className={reportStyles.text}>
                     {stage.completed ? 'Completed' : 'Pending'}
                     {stage.duration_ms != null ? ` · ${Math.round(stage.duration_ms / 1000)}s` : ''}
-                  </Typography>
-                </Stack>
+                  </p>
+                </div>
               ))}
-            </Stack>
-          </Paper>
+            </div>
+          </section>
 
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>
-              Errors And Warnings
-            </Typography>
+          <section className={reportStyles.panel}>
+            <h2 className={reportStyles.text}>Errors And Warnings</h2>
             {data.errors.length === 0 ? (
-              <Typography color="text.secondary">No recorded EOD errors for this run.</Typography>
+              <p className={reportStyles.muted}>No recorded EOD errors for this run.</p>
             ) : (
-              <Stack spacing={1}>
+              <div className={reportStyles.stack}>
                 {data.errors.map(errorItem => (
-                  <Box key={`${errorItem.stage}-${errorItem.ts ?? errorItem.message}`}>
-                    <Typography color="error.main" sx={{ textTransform: 'capitalize' }}>
-                      {formatStageLabel(errorItem.stage)}
-                    </Typography>
-                    <Typography variant="body2">{errorItem.message}</Typography>
-                    {errorItem.ts && (
-                      <Typography variant="caption" color="text.secondary">
-                        {new Date(errorItem.ts).toLocaleString()}
-                      </Typography>
-                    )}
-                  </Box>
-                ))}
-              </Stack>
-            )}
-          </Paper>
-
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>
-              Repair Targets
-            </Typography>
-            {data.repair_targets.length === 0 ? (
-              <Typography color="text.secondary">
-                No open inventory repair targets for this run.
-              </Typography>
-            ) : (
-              <Stack spacing={1.5}>
-                {data.repair_targets.map(target => (
-                  <Stack
-                    key={`${target.alert_id ?? 'no-alert'}-${target.ingredient_id ?? target.batch_recipe_id ?? target.item_name}`}
-                    direction={{ xs: 'column', md: 'row' }}
-                    spacing={1}
-                    justifyContent="space-between"
-                    alignItems={{ md: 'center' }}
+                  <div
+                    key={`${errorItem.stage}-${errorItem.ts ?? errorItem.message}`}
+                    className={reportStyles.stack}
                   >
-                    <Box>
-                      <Typography>{target.item_name || 'Inventory item'}</Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {target.message}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
+                    <p className={reportStyles.text}>{formatStageLabel(errorItem.stage)}</p>
+                    <p className={reportStyles.text}>{errorItem.message}</p>
+                    {errorItem.ts && (
+                      <p className={reportStyles.muted}>
+                        {new Date(errorItem.ts).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className={reportStyles.panel}>
+            <h2 className={reportStyles.text}>Repair Targets</h2>
+            {data.repair_targets.length === 0 ? (
+              <p className={reportStyles.muted}>No open inventory repair targets for this run.</p>
+            ) : (
+              <div className={reportStyles.stack}>
+                {data.repair_targets.map(target => (
+                  <div
+                    key={`${target.alert_id ?? 'no-alert'}-${target.ingredient_id ?? target.batch_recipe_id ?? target.item_name}`}
+                    className={reportStyles.stack}
+                  >
+                    <div className={reportStyles.stack}>
+                      <p className={reportStyles.text}>{target.item_name || 'Inventory item'}</p>
+                      <p className={reportStyles.muted}>{target.message}</p>
+                      <p className={reportStyles.muted}>
                         Shortfall {target.shortfall_quantity} {target.unit || ''}
-                      </Typography>
-                    </Box>
+                      </p>
+                    </div>
                     <Button
-                      variant="outlined"
-                      onClick={() =>
+                      onPress={() =>
                         navigate('/inventory/table', {
                           state: {
                             focusReview: {
@@ -319,16 +205,17 @@ export default function EodSummary(): JSX.Element {
                           },
                         })
                       }
+                      variant={'secondary'}
                     >
                       Review In Inventory
                     </Button>
-                  </Stack>
+                  </div>
                 ))}
-              </Stack>
+              </div>
             )}
-          </Paper>
-        </Stack>
+          </section>
+        </div>
       )}
-    </Box>
+    </div>
   );
 }

@@ -1,398 +1,308 @@
-import React, { useState, useRef } from 'react';
-import {
-  Box,
-  Paper,
-  Typography,
-  Table,
-  TableHead,
-  TableRow,
-  TableCell,
-  TableBody,
-  TextField,
-  Stack,
-  Chip,
-  MenuItem,
-  Select,
-  FormControl,
-  InputLabel,
-  CircularProgress,
-  Alert,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Autocomplete,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getWasteLogs, createWasteLog, getIngredients, getBatchRecipes } from '../../api/prep';
+import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
-import type { WasteLog, CreateWasteLogRequest } from '../../interfaces/prep';
-
-const wasteTypeColors: Record<string, 'error' | 'warning'> = {
-  waste: 'error',
-  spoilage: 'warning',
-};
-
+import { Plus, RefreshCw } from 'lucide-react';
+import type { ColumnDef } from '@tanstack/react-table';
+import type { WasteLog } from '../../interfaces/prep';
+import {
+  Badge,
+  Button,
+  ComboBoxField,
+  Field,
+  ModalDialog,
+  Notice,
+  SelectField,
+  TextareaField,
+  Toast,
+} from '../../ui/controls';
+import { DataTable } from '../../ui/DataTable';
+import { Panel, Stat, Workspace, WorkspaceHeader, workspaceStyles as s } from '../../ui/workspace';
+import { getErrorMessage } from '../../utils/errors';
+import { type WasteDraft } from './prepPayload';
+import { useWasteLogs } from './hooks/useWasteLogs';
+const blank = (): WasteDraft => ({
+  item: null,
+  quantity: '',
+  unit: '',
+  wasteType: 'waste',
+  reason: 'manual_entry',
+  notes: '',
+});
+const noLogs: WasteLog[] = [];
 export default function PrepWasteLogs() {
-  const wasteRequestKey = useRef<string | null>(null);
-  const qc = useQueryClient();
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [wasteTypeFilter, setWasteTypeFilter] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
-
-  // Form state for new waste log
-  const [selectedIngredient, setSelectedIngredient] = useState<any>(null);
-  const [selectedBatch, setSelectedBatch] = useState<any>(null);
-  const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState('');
-  const [wasteType, setWasteType] = useState('waste');
-  const [reason, setReason] = useState('manual_entry');
-  const [notes, setNotes] = useState('');
-
-  // Fetch waste logs
-  const {
-    data: logs = [],
-    isLoading: logsLoading,
-    error: logsError,
-  } = useQuery<WasteLog[]>({
-    queryKey: ['waste_logs', startDate, endDate, wasteTypeFilter],
-    queryFn: () => {
-      const params: Record<string, string> = {};
-      if (startDate) params.start_date = startDate;
-      if (endDate) params.end_date = endDate;
-      if (wasteTypeFilter) params.waste_type = wasteTypeFilter;
-      return getWasteLogs(params);
-    },
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [type, setType] = useState('all');
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(blank);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const data = useWasteLogs({
+    ...(start && { start_date: start }),
+    ...(end && { end_date: end }),
+    ...(type !== 'all' && { waste_type: type }),
   });
-
-  // Fetch ingredients for dropdown
-  const { data: ingredients = [] } = useQuery({
-    queryKey: ['ingredients'],
-    queryFn: getIngredients,
-  });
-
-  // Fetch batch recipes for dropdown
-  const { data: batchRecipes = [] } = useQuery({
-    queryKey: ['batch_recipes'],
-    queryFn: getBatchRecipes,
-  });
-
-  // Create waste log mutation
-  const createMutation = useMutation({
-    mutationFn: (data: CreateWasteLogRequest) => createWasteLog(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['waste_logs'] });
-      setDialogOpen(false);
-      resetForm();
-    },
-  });
-
-  const resetForm = () => {
-    wasteRequestKey.current = null;
-    setSelectedIngredient(null);
-    setSelectedBatch(null);
-    setQuantity('');
-    setUnit('');
-    setWasteType('waste');
-    setReason('manual_entry');
-    setNotes('');
-  };
-
-  const handleSubmit = () => {
-    if (!quantity || (!selectedIngredient && !selectedBatch)) {
-      alert('Please select an item and enter quantity');
-      return;
+  const logs = data.logs.data ?? noLogs;
+  const options = [
+    ...data.ingredients.data.map(item => ({
+      id: `ingredient:${item.ingredient_id}`,
+      label: `${item.name} · Ingredient`,
+      unit: item.unit,
+    })),
+    ...data.batches.data.map(item => ({
+      id: `batch:${item.batch_recipe_id}`,
+      label: `${item.name} · Prep batch`,
+      unit: item.yield_unit,
+    })),
+  ];
+  const columns = useMemo<ColumnDef<WasteLog, any>[]>(
+    () => [
+      {
+        accessorKey: 'waste_date',
+        header: 'Date',
+        cell: ({ getValue }) => dayjs(getValue()).format('MMM D, YYYY'),
+      },
+      {
+        id: 'item',
+        header: 'Item',
+        accessorFn: row => row.batch_recipe_name || row.ingredient_name,
+      },
+      {
+        accessorKey: 'waste_type',
+        header: 'Type',
+        cell: ({ getValue }) => (
+          <Badge tone={getValue() === 'spoilage' ? 'warning' : 'error'}>{getValue()}</Badge>
+        ),
+      },
+      {
+        accessorKey: 'quantity_wasted',
+        header: 'Quantity',
+        cell: ({ row, getValue }) => `${Number(getValue()).toFixed(2)} ${row.original.unit}`,
+      },
+      {
+        accessorKey: 'reason',
+        header: 'Reason',
+        cell: ({ row, getValue }) => (
+          <div>
+            {getValue()}
+            {row.original.notes && <p className={s.muted}>{row.original.notes}</p>}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'cost_impact',
+        header: 'Cost Impact',
+        cell: ({ getValue }) => (getValue() == null ? '—' : `$${Number(getValue()).toFixed(2)}`),
+      },
+      {
+        id: 'category',
+        header: 'Category',
+        accessorFn: row => (row.batch_recipe_id ? 'Prep' : 'Ingredient'),
+        cell: ({ getValue }) => <Badge>{getValue()}</Badge>,
+      },
+      { accessorKey: 'lot_id', header: 'Lot', cell: ({ getValue }) => getValue() ?? '—' },
+    ],
+    []
+  );
+  async function submit() {
+    setError(null);
+    try {
+      await data.submit(draft);
+      setOpen(false);
+      setDraft(blank());
+      setMessage('Waste logged successfully.');
+    } catch (error) {
+      setError(getErrorMessage(error, 'Waste could not be logged. Retry this entry.'));
     }
-
-    const data: CreateWasteLogRequest = {
-      request_key: wasteRequestKey.current || (wasteRequestKey.current = crypto.randomUUID()),
-      quantity_wasted: Number(quantity),
-      unit: unit || selectedIngredient?.unit || selectedBatch?.yield_unit || 'unit',
-      waste_type: wasteType,
-      reason,
-      notes,
-    };
-
-    if (selectedIngredient) {
-      data.ingredient_id = selectedIngredient.ingredient_id;
-    } else if (selectedBatch) {
-      data.batch_recipe_id = selectedBatch.batch_recipe_id;
-    }
-
-    createMutation.mutate(data);
-  };
-
-  const handleClearFilters = () => {
-    setStartDate('');
-    setEndDate('');
-    setWasteTypeFilter('');
-  };
-
-  // Calculate totals
-  const totalWasted = logs.reduce((sum, log) => sum + Number(log.quantity_wasted), 0);
-  const totalCost = logs.reduce((sum, log) => sum + (Number(log.cost_impact) || 0), 0);
-
+  }
+  const locked = data.pending || data.locked;
   return (
-    <Box sx={{ p: 3, bgcolor: 'background.default' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-        <Typography variant="h4">Prep Waste Logs</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialogOpen(true)}>
-          Log Waste
-        </Button>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Track waste and spoilage for ingredients and batch recipes.
-      </Typography>
-
-      {/* Filters */}
-      <Paper sx={{ p: 2, mb: 3, bgcolor: 'background.paper' }} elevation={0}>
-        <Typography variant="subtitle1" sx={{ mb: 2 }}>
-          Filters
-        </Typography>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <TextField
+    <Workspace>
+      <WorkspaceHeader
+        title="Waste & Spoilage Logs"
+        eyebrow="Inventory consumption"
+        description="Record ingredient or prepared-stock waste with its physical quantity, reason and cost impact."
+        actions={
+          <>
+            <Button onPress={() => void data.retry()}>
+              <RefreshCw aria-hidden="true" />
+              Refresh
+            </Button>
+            <Button
+              variant="primary"
+              onPress={() => {
+                data.resetRequest();
+                setDraft(blank());
+                setError(null);
+                setOpen(true);
+              }}
+            >
+              <Plus aria-hidden="true" />
+              Log Waste
+            </Button>
+          </>
+        }
+      />
+      <div className={s.stats}>
+        <Stat label="Waste records" value={logs.length} />
+        <Stat
+          label="Ingredient records"
+          value={logs.filter(item => !item.batch_recipe_id).length}
+        />
+        <Stat label="Prep records" value={logs.filter(item => item.batch_recipe_id).length} />
+        <Stat
+          label="Known cost impact"
+          value={`$${logs.reduce((sum, item) => sum + Number(item.cost_impact ?? 0), 0).toFixed(2)}`}
+          detail="Records with an available cost"
+        />
+      </div>
+      <Panel title="Filters">
+        <div className={s.row}>
+          <Field
             label="Start Date"
             type="date"
-            value={startDate}
-            onChange={e => setStartDate(e.target.value)}
-            InputLabelProps={{ shrink: true }}
-            size="small"
-            sx={{ minWidth: 160 }}
+            value={start}
+            onChange={event => setStart(event.target.value)}
           />
-          <TextField
+          <Field
             label="End Date"
             type="date"
-            value={endDate}
-            onChange={e => setEndDate(e.target.value)}
-            InputLabelProps={{ shrink: true }}
-            size="small"
-            sx={{ minWidth: 160 }}
+            value={end}
+            onChange={event => setEnd(event.target.value)}
           />
-          <FormControl size="small" sx={{ minWidth: 160 }}>
-            <InputLabel>Type</InputLabel>
-            <Select
-              value={wasteTypeFilter}
-              label="Type"
-              onChange={e => setWasteTypeFilter(e.target.value)}
-            >
-              <MenuItem value="">All</MenuItem>
-              <MenuItem value="waste">Waste</MenuItem>
-              <MenuItem value="spoilage">Spoilage</MenuItem>
-            </Select>
-          </FormControl>
-          {(startDate || endDate || wasteTypeFilter) && (
-            <Box sx={{ display: 'flex', alignItems: 'center' }}>
-              <Typography
-                variant="body2"
-                color="primary"
-                sx={{ cursor: 'pointer', textDecoration: 'underline' }}
-                onClick={handleClearFilters}
-              >
-                Clear Filters
-              </Typography>
-            </Box>
-          )}
-        </Stack>
-      </Paper>
-
-      {/* Summary Stats */}
-      {logs.length > 0 && (
-        <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
-          <Paper sx={{ p: 2, flex: 1, bgcolor: 'background.paper' }} elevation={0}>
-            <Typography variant="body2" color="text.secondary">
-              Total Items Wasted
-            </Typography>
-            <Typography variant="h5">{logs.length}</Typography>
-          </Paper>
-          <Paper sx={{ p: 2, flex: 1, bgcolor: 'background.paper' }} elevation={0}>
-            <Typography variant="body2" color="text.secondary">
-              Total Quantity
-            </Typography>
-            <Typography variant="h5">{totalWasted.toFixed(2)}</Typography>
-          </Paper>
-          <Paper sx={{ p: 2, flex: 1, bgcolor: 'background.paper' }} elevation={0}>
-            <Typography variant="body2" color="text.secondary">
-              Estimated Cost Impact
-            </Typography>
-            <Typography variant="h5" color="error.main">
-              ${totalCost.toFixed(2)}
-            </Typography>
-          </Paper>
-        </Stack>
-      )}
-
-      {/* Waste Logs Table */}
-      <Paper sx={{ bgcolor: 'background.paper' }} elevation={0}>
-        {logsLoading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-            <CircularProgress />
-          </Box>
-        ) : logsError ? (
-          <Alert severity="error" sx={{ m: 2 }}>
-            Failed to load waste logs. Please try again.
-          </Alert>
-        ) : logs.length === 0 ? (
-          <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography variant="body2" color="text.secondary">
-              No waste logs found matching your filters.
-            </Typography>
-          </Box>
+          <SelectField
+            label="Waste Type"
+            value={type}
+            onChange={setType}
+            options={[
+              { id: 'all', label: 'All types' },
+              { id: 'waste', label: 'Waste' },
+              { id: 'spoilage', label: 'Spoilage' },
+            ]}
+          />
+          <Button
+            onPress={() => {
+              setStart('');
+              setEnd('');
+              setType('all');
+            }}
+          >
+            Clear Filters
+          </Button>
+        </div>
+      </Panel>
+      <Panel title="Waste records" flush>
+        {data.logs.isLoading && <Notice live>Loading waste logs…</Notice>}
+        {data.logs.error ? (
+          <Notice tone="error">
+            Waste logs could not load.{' '}
+            <Button onPress={() => void data.logs.refetch()}>Retry logs</Button>
+          </Notice>
         ) : (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Date</TableCell>
-                <TableCell>Item</TableCell>
-                <TableCell>Type</TableCell>
-                <TableCell align="right">Quantity</TableCell>
-                <TableCell>Reason</TableCell>
-                <TableCell align="right">Cost Impact</TableCell>
-                <TableCell>Category</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {logs.map(log => (
-                <TableRow key={log.usage_id} hover>
-                  <TableCell>{dayjs(log.waste_date).format('MMM D, YYYY')}</TableCell>
-                  <TableCell>
-                    <Typography variant="body2">
-                      {log.batch_recipe_name || log.ingredient_name}
-                    </Typography>
-                    {log.batch_recipe_name && (
-                      <Typography variant="caption" color="text.secondary">
-                        Batch Recipe
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={log.waste_type}
-                      color={wasteTypeColors[log.waste_type] || 'default'}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell align="right">
-                    {Number(log.quantity_wasted).toFixed(2)} {log.unit}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2">{log.reason}</Typography>
-                    {log.notes && (
-                      <Typography variant="caption" color="text.secondary">
-                        {log.notes}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  <TableCell align="right">
-                    {log.cost_impact ? `$${Number(log.cost_impact).toFixed(2)}` : '-'}
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={log.batch_recipe_name ? 'Prep' : 'Ingredient'}
-                      size="small"
-                      variant="outlined"
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataTable
+            label="Waste and spoilage logs"
+            data={logs}
+            columns={columns}
+            getRowId={row => String(row.usage_id)}
+            emptyMessage="No waste logs match your filters."
+          />
         )}
-      </Paper>
-
-      {/* Add Waste Log Dialog */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Log Waste/Spoilage</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <Autocomplete
-              options={ingredients}
-              getOptionLabel={opt => opt.name}
-              value={selectedIngredient}
-              onChange={(_, v) => {
-                setSelectedIngredient(v);
-                setSelectedBatch(null);
-                if (v) setUnit(v.unit);
-              }}
-              renderInput={params => <TextField {...params} label="Ingredient" />}
-              disabled={!!selectedBatch}
-            />
-
-            <Typography variant="caption" sx={{ textAlign: 'center' }}>
-              OR
-            </Typography>
-
-            <Autocomplete
-              options={batchRecipes}
-              getOptionLabel={opt => opt.name}
-              value={selectedBatch}
-              onChange={(_, v) => {
-                setSelectedBatch(v);
-                setSelectedIngredient(null);
-                if (v) setUnit(v.yield_unit);
-              }}
-              renderInput={params => <TextField {...params} label="Batch Recipe" />}
-              disabled={!!selectedIngredient}
-            />
-
-            <TextField
+      </Panel>
+      <ModalDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Log Waste / Spoilage"
+        pending={data.pending}
+        actions={
+          <>
+            <Button isDisabled={data.pending} onPress={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" pending={data.pending} onPress={() => void submit()}>
+              {data.locked ? 'Retry Waste Entry' : 'Log Waste'}
+            </Button>
+          </>
+        }
+      >
+        <div className={s.stack}>
+          {error && <Notice tone="error">{error}</Notice>}
+          {data.locked && !data.pending && (
+            <Notice tone="warning">
+              The result could not be confirmed. Retry the same entry with its original request
+              identity to avoid a second deduction. Close this dialog only to abandon this entry.
+            </Notice>
+          )}
+          {(data.ingredients.error || data.batches.error) && (
+            <Notice tone="error">
+              Some item options could not load.{' '}
+              <Button onPress={() => void data.retry()}>Retry options</Button>
+            </Notice>
+          )}
+          <ComboBoxField
+            label="Ingredient or Prep Batch"
+            value={draft.item}
+            options={options}
+            disabled={locked}
+            onChange={item =>
+              setDraft(value => ({
+                ...value,
+                item,
+                unit: options.find(option => option.id === item)?.unit ?? '',
+              }))
+            }
+          />
+          <div className={s.formGrid}>
+            <Field
               label="Quantity Wasted"
               type="number"
-              value={quantity}
-              onChange={e => setQuantity(e.target.value)}
-              fullWidth
+              min="0"
+              step="any"
+              required
+              value={draft.quantity}
+              disabled={locked}
+              onChange={event => setDraft(value => ({ ...value, quantity: event.target.value }))}
             />
-
-            <TextField
+            <Field
               label="Unit"
-              value={unit}
-              onChange={e => setUnit(e.target.value)}
-              fullWidth
+              required
+              value={draft.unit}
+              disabled={locked}
+              onChange={event => setDraft(value => ({ ...value, unit: event.target.value }))}
             />
-
-            <FormControl fullWidth>
-              <InputLabel>Waste Type</InputLabel>
-              <Select
-                value={wasteType}
-                label="Waste Type"
-                onChange={e => setWasteType(e.target.value)}
-              >
-                <MenuItem value="waste">Waste</MenuItem>
-                <MenuItem value="spoilage">Spoilage</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControl fullWidth>
-              <InputLabel>Reason</InputLabel>
-              <Select value={reason} label="Reason" onChange={e => setReason(e.target.value)}>
-                <MenuItem value="expired">Expired</MenuItem>
-                <MenuItem value="damaged">Damaged</MenuItem>
-                <MenuItem value="overproduction">Overproduction</MenuItem>
-                <MenuItem value="prep_error">Prep Error</MenuItem>
-                <MenuItem value="contamination">Contamination</MenuItem>
-                <MenuItem value="manual_entry">Other/Manual Entry</MenuItem>
-              </Select>
-            </FormControl>
-
-            <TextField
-              label="Notes"
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              multiline
-              rows={2}
-              fullWidth
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleSubmit} disabled={createMutation.isPending}>
-            Log Waste
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Box>
+          </div>
+          <SelectField
+            label="Waste Type"
+            value={draft.wasteType}
+            disabled={locked}
+            onChange={wasteType => setDraft(value => ({ ...value, wasteType }))}
+            options={[
+              { id: 'waste', label: 'Waste' },
+              { id: 'spoilage', label: 'Spoilage' },
+            ]}
+          />
+          <SelectField
+            label="Reason"
+            value={draft.reason}
+            disabled={locked}
+            onChange={reason => setDraft(value => ({ ...value, reason }))}
+            options={[
+              { id: 'expired', label: 'Expired' },
+              { id: 'damaged', label: 'Damaged' },
+              { id: 'overproduction', label: 'Overproduction' },
+              { id: 'prep_error', label: 'Prep Error' },
+              { id: 'contamination', label: 'Contamination' },
+              { id: 'manual_entry', label: 'Other / Manual Entry' },
+            ]}
+          />
+          <TextareaField
+            label="Notes"
+            rows={3}
+            value={draft.notes}
+            disabled={locked}
+            onChange={event => setDraft(value => ({ ...value, notes: event.target.value }))}
+          />
+        </div>
+      </ModalDialog>
+      {message && <Toast message={message} tone="success" onClose={() => setMessage('')} />}
+    </Workspace>
   );
 }
