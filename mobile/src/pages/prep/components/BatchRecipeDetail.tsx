@@ -1,10 +1,9 @@
+import { createStyles } from '../../../ui';
 // src/pages/prep/components/BatchRecipeDetail.tsx
-import React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import { Portal, Dialog, Button, Text, List, Divider, Chip, useTheme } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ScrollView, View } from 'react-native';
 import type { BatchRecipe } from '../../../interfaces/prep';
-
+import { Button, Chip, Dialog, Divider, List, Portal, Text, useTheme } from '../../../ui';
 interface Props {
   visible: boolean;
   recipe: BatchRecipe | null;
@@ -13,7 +12,6 @@ interface Props {
   onDelete: (id: number) => void;
   deleting?: boolean;
 }
-
 export default function BatchRecipeDetail({
   visible,
   recipe,
@@ -22,21 +20,18 @@ export default function BatchRecipeDetail({
   onDelete,
   deleting,
 }: Props) {
+  const styles = useStyles();
   const theme = useTheme();
-
   if (!recipe) return null;
-
   const handleEdit = () => {
     onEdit(recipe);
     onDismiss();
   };
-
   const handleDelete = () => {
     if (recipe.batch_recipe_id) {
       onDelete(recipe.batch_recipe_id);
     }
   };
-
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss} style={styles.dialog}>
@@ -144,8 +139,7 @@ export default function BatchRecipeDetail({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   dialog: {
     maxHeight: '90%',
   },
@@ -178,4 +172,4 @@ const styles = StyleSheet.create({
   ingredientItem: {
     paddingLeft: 0,
   },
-});
+}));

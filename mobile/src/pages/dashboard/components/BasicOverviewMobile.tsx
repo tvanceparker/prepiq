@@ -1,40 +1,56 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Modal, Pressable, ScrollView, ActivityIndicator } from 'react-native';
-import {
-  Button,
-  Snackbar,
-  Dialog,
-  Portal,
-  Text as PaperText,
-  TextInput as PaperInput,
-  useTheme,
-  Chip,
-} from 'react-native-paper';
-import DateSelector from '../../../components/DateSelector';
 import * as DocumentPicker from 'expo-document-picker';
-import { uploadSalesData } from '../../../api/dashboard';
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, ScrollView, View } from 'react-native';
+import { downloadSalesTemplate, uploadSalesData } from '../../../api/dashboard';
+import DateSelector from '../../../components/DateSelector';
+import {
+  ActivityIndicator,
+  Button,
+  Chip,
+  Dialog,
+  TextInput as PaperInput,
+  Text as PaperText,
+  Portal,
+  Pressable,
+  Snackbar,
+  Text,
+  useTheme,
+} from '../../../ui';
+import { shareDownload } from '../../../utils/shareDownload';
 import { useSalesUpload } from '../hooks/useSalesUpload';
-
 interface Props {
   data: any;
 }
-export default function BasicOverviewMobile({ data, navigation }: Props & { navigation?: any }) {
+export default function BasicOverviewMobile({
+  data,
+  navigation,
+}: Props & {
+  navigation?: any;
+}) {
   const theme = useTheme();
   const [templateDate, setTemplateDate] = useState<Date>(new Date());
-  const [snackbar, setSnackbar] = useState<{ visible: boolean; message: string }>({
+  const [snackbar, setSnackbar] = useState<{
+    visible: boolean;
+    message: string;
+  }>({
     visible: false,
     message: '',
   });
-  if (!data) return null;
   const { forecasted_sales_today, top_5_items_today = [], accuracy_yesterday } = data;
   const maxQty = useMemo(
     () => Math.max(1, ...top_5_items_today.map((i: any) => Number(i.forecasted_quantity || 0))),
     [top_5_items_today]
   );
-
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const onDownloadTemplate = async () => {
-    // TODO: wire to backend download endpoint using mobile API client
-    setSnackbar({ visible: true, message: 'Template download requested' });
+    setDownloadingTemplate(true);
+    try {
+      await shareDownload(await downloadSalesTemplate(templateDate.toISOString().slice(0, 10)));
+    } catch (error: any) {
+      setSnackbar({ visible: true, message: error?.message || 'Unable to export template.' });
+    } finally {
+      setDownloadingTemplate(false);
+    }
   };
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -53,7 +69,6 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
   const [qtyById, setQtyById] = useState<Record<number, string>>({});
   const [availableChannels, setAvailableChannels] = useState<string[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<string | null>(null); // null => unspecified
-
   const onUploadSales = () => {
     if (navigation && typeof navigation.navigate === 'function') {
       navigation.navigate('sales_upload-wizard');
@@ -61,7 +76,6 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
     }
     setSheetOpen(true);
   };
-
   // When opening sheet, ensure react-query-backed data is loaded
   useEffect(() => {
     if (!sheetOpen) return;
@@ -74,7 +88,6 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
     });
     // nothing else: data is managed by the hook
   }, [sheetOpen, availableChannelsHook]);
-
   const handlePickAndUpload = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
@@ -111,7 +124,6 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
       setSnackbar({ visible: true, message: `Upload failed: ${e?.message || e}` });
     }
   };
-
   const handleManualSubmit = async () => {
     const entries = Object.entries(qtyById)
       .map(([id, val]) => ({ id: Number(id), qty: parseInt((val || '0') as string, 10) }))
@@ -154,101 +166,133 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
     }
   };
   return (
-    <View style={{ padding: 16 }}>
-      <Text style={{ fontSize: 20, fontWeight: '600', marginBottom: 12 }}>Daily Overview</Text>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
+        <Text style={{ fontSize: 20, fontWeight: '600', marginBottom: 12 }}>Daily Overview</Text>
 
-      {/* Summary cards with equal heights (sparklines removed per request) */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        <SummaryCard
-          title="Forecasted Items"
-          value={String(forecasted_sales_today?.forecasted_quantity ?? 0)}
-        />
-        <SummaryCard
-          title="Forecasted Revenue"
-          value={`$${(forecasted_sales_today?.forecasted_revenue || 0).toFixed(2)}`}
-        />
-        <SummaryCard
-          title="Accuracy Yesterday"
-          value={`${(accuracy_yesterday?.accuracy_percent || 0).toFixed(1)}%`}
-        />
-      </View>
-
-      {/* Actions: date selector + buttons */}
-      <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          borderRadius: 12,
-          padding: 12,
-          marginTop: 12,
-          marginBottom: 16,
-        }}
-      >
-        <DateSelector
-          label="Select date for sales template"
-          startDate={templateDate}
-          endDate={templateDate}
-          onStartDateChange={setTemplateDate}
-          onEndDateChange={setTemplateDate}
-          mode="single"
-        />
-        <View style={{ flexDirection: 'row', marginTop: 10 }}>
-          <Button mode="contained-tonal" onPress={onDownloadTemplate} style={{ marginRight: 8 }}>
-            Download Template
-          </Button>
-          <Button mode="contained" onPress={onUploadSales}>
-            Upload Sales Data
-          </Button>
+        {/* Summary cards with equal heights (sparklines removed per request) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <SummaryCard
+            title="Forecasted Items"
+            value={
+              forecasted_sales_today
+                ? String(forecasted_sales_today.forecasted_quantity)
+                : 'Unavailable'
+            }
+          />
+          <SummaryCard
+            title="Forecasted Revenue"
+            value={
+              forecasted_sales_today
+                ? `$${forecasted_sales_today.forecasted_revenue.toFixed(2)}`
+                : 'Unavailable'
+            }
+          />
+          <SummaryCard
+            title="Accuracy Yesterday"
+            value={
+              accuracy_yesterday?.accuracy_percent != null
+                ? `${accuracy_yesterday.accuracy_percent.toFixed(1)}%`
+                : 'Unavailable'
+            }
+          />
         </View>
-      </View>
 
-      {/* Top Forecasted Items as progress bars */}
-      <Text style={{ fontWeight: '600', marginTop: 4, marginBottom: 8 }}>Top Forecasted Items</Text>
-      {top_5_items_today.map((i: any) => {
-        const qty = Number(i.forecasted_quantity || 0);
-        const pct = Math.max(0, Math.min(100, (qty / maxQty) * 100));
-        return (
-          <View
-            key={i.menu_item_id}
-            style={{
-              paddingVertical: 8,
-              marginBottom: 10,
-            }}
-          >
-            <View
-              style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}
+        {/* Actions: date selector + buttons */}
+        <View
+          style={{
+            backgroundColor: theme.colors.surface,
+            borderRadius: 5,
+            padding: 12,
+            marginTop: 12,
+            marginBottom: 16,
+          }}
+        >
+          <DateSelector
+            label="Select date for sales template"
+            startDate={templateDate}
+            endDate={templateDate}
+            onStartDateChange={setTemplateDate}
+            onEndDateChange={setTemplateDate}
+            mode="single"
+          />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <Button
+              mode="contained-tonal"
+              onPress={onDownloadTemplate}
+              loading={downloadingTemplate}
+              disabled={downloadingTemplate}
+              style={{ marginRight: 8 }}
             >
-              <Text style={{ fontWeight: '600', flex: 1, marginRight: 8 }} numberOfLines={1}>
-                {i.name}
-              </Text>
-              <Text style={{ color: (theme.colors.onSurfaceVariant as string) || '#888' }}>
-                {qty}
-              </Text>
-            </View>
+              Download Template
+            </Button>
+            <Button mode="contained" onPress={onUploadSales}>
+              Upload Sales Data
+            </Button>
+          </View>
+        </View>
+
+        {/* Top Forecasted Items as progress bars */}
+        <Text style={{ fontWeight: '600', marginTop: 4, marginBottom: 8 }}>
+          Top Forecasted Items
+        </Text>
+        {top_5_items_today.map((i: any) => {
+          const qty = Number(i.forecasted_quantity || 0);
+          const pct = Math.max(0, Math.min(100, (qty / maxQty) * 100));
+          return (
             <View
+              key={i.menu_item_id}
               style={{
-                height: 10,
-                borderRadius: 6,
-                backgroundColor: (theme.colors.surfaceVariant as string) || '#e5e7eb',
-                overflow: 'hidden',
+                paddingVertical: 8,
+                marginBottom: 10,
               }}
             >
               <View
+                style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}
+              >
+                <Text style={{ fontWeight: '600', flex: 1, marginRight: 8 }} numberOfLines={1}>
+                  {i.name}
+                </Text>
+                <Text
+                  style={{
+                    color:
+                      (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+                  }}
+                >
+                  {qty}
+                </Text>
+              </View>
+              <View
                 style={{
-                  width: `${pct}%`,
-                  height: '100%',
-                  backgroundColor: theme.colors.primary,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor:
+                    (theme.colors.surfaceVariant as string) || theme.colors.surfaceVariant,
+                  overflow: 'hidden',
                 }}
-              />
+              >
+                <View
+                  style={{
+                    width: `${pct}%`,
+                    height: '100%',
+                    backgroundColor: theme.colors.primary,
+                  }}
+                />
+              </View>
             </View>
-          </View>
-        );
-      })}
-      {top_5_items_today.length === 0 && (
-        <Text style={{ color: (theme.colors.onSurfaceVariant as string) || '#888', fontSize: 12 }}>
-          No forecast items.
-        </Text>
-      )}
-
+          );
+        })}
+        {top_5_items_today.length === 0 && (
+          <Text
+            style={{
+              color: (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+              fontSize: 12,
+            }}
+          >
+            No forecast items.
+          </Text>
+        )}
+      </ScrollView>
       <Snackbar
         visible={snackbar.visible}
         onDismiss={() => setSnackbar({ visible: false, message: '' })}
@@ -265,15 +309,15 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
         onRequestClose={() => setSheetOpen(false)}
       >
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }}
+          style={{ flex: 1, backgroundColor: theme.colors.overlay }}
           onPress={() => setSheetOpen(false)}
         />
         <View
           style={{
             backgroundColor: theme.colors.surface,
             padding: 16,
-            borderTopLeftRadius: 16,
-            borderTopRightRadius: 16,
+            borderTopLeftRadius: 5,
+            borderTopRightRadius: 5,
           }}
         >
           <Text style={{ fontWeight: '700', fontSize: 16, marginBottom: 8 }}>
@@ -302,7 +346,10 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
           </View>
           {/* Overwrite toggle removed in favor of check-then-confirm flow */}
           <Text
-            style={{ color: (theme.colors.onSurfaceVariant as string) || '#888', marginBottom: 6 }}
+            style={{
+              color: (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+              marginBottom: 6,
+            }}
           >
             Date: {templateDate.toISOString().slice(0, 10)}
           </Text>
@@ -327,7 +374,8 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
                 <Text style={{ fontWeight: '600', marginBottom: 6 }}>Manual Entry (multiple)</Text>
                 <Text
                   style={{
-                    color: (theme.colors.onSurfaceVariant as string) || '#888',
+                    color:
+                      (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
                     marginBottom: 8,
                   }}
                 >
@@ -374,7 +422,12 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
                     </View>
                   ))}
                 {menuItems.length === 0 && (
-                  <Text style={{ color: (theme.colors.onSurfaceVariant as string) || '#888' }}>
+                  <Text
+                    style={{
+                      color:
+                        (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+                    }}
+                  >
                     No menu items found.
                   </Text>
                 )}
@@ -488,7 +541,6 @@ export default function BasicOverviewMobile({ data, navigation }: Props & { navi
     </View>
   );
 }
-
 function SummaryCard({ title, value }: { title: string; value: any }) {
   const theme = useTheme();
   return (
@@ -498,14 +550,19 @@ function SummaryCard({ title, value }: { title: string; value: any }) {
         minWidth: 110,
         backgroundColor: theme.colors.surface,
         padding: 12,
-        borderRadius: 12,
-        elevation: 2,
+        borderRadius: 5,
+        elevation: 0,
         marginRight: 10,
         marginBottom: 10,
         minHeight: 120,
       }}
     >
-      <Text style={{ fontSize: 12, color: (theme.colors.onSurfaceVariant as string) || '#888' }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+        }}
+      >
         {title}
       </Text>
       <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 6 }}>{value}</Text>

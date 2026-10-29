@@ -1,6 +1,7 @@
+import { createStyles } from '../../../../ui';
 // src/pages/inventory/components/po-wizard/POSupplierConfig.tsx
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import {
   Button,
   Card,
@@ -10,25 +11,7 @@ import {
   RadioButton,
   Text,
   useTheme,
-} from 'react-native-paper';
-
-const getProgressMeta = (useCachedForecast: boolean, progress: number): string => {
-  const stages = useCachedForecast
-    ? [
-        { threshold: 0.25, label: 'Loading cached forecast snapshot' },
-        { threshold: 0.65, label: 'Applying reorder rules' },
-        { threshold: 1, label: 'Grouping supplier suggestions' },
-      ]
-    : [
-        { threshold: 0.2, label: 'Running fresh forecast' },
-        { threshold: 0.55, label: 'Breaking demand into ingredients' },
-        { threshold: 0.85, label: 'Applying reorder rules' },
-        { threshold: 1, label: 'Grouping supplier suggestions' },
-      ];
-
-  return stages.find(stage => progress <= stage.threshold)?.label ?? 'Finalizing suggestions';
-};
-
+} from '../../../../ui';
 interface POSupplierConfigProps {
   useCachedForecast: boolean;
   setUseCachedForecast: (value: boolean) => void;
@@ -39,7 +22,6 @@ interface POSupplierConfigProps {
   onGenerateFresh: () => void;
   isGenerating: boolean;
 }
-
 export default function POSupplierConfig({
   useCachedForecast,
   setUseCachedForecast,
@@ -50,33 +32,8 @@ export default function POSupplierConfig({
   onGenerateFresh,
   isGenerating,
 }: POSupplierConfigProps): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
-  const [estimatedProgress, setEstimatedProgress] = React.useState(0);
-
-  React.useEffect(() => {
-    if (!isGenerating) {
-      setEstimatedProgress(0);
-      return;
-    }
-
-    const startedAt = Date.now();
-    const durationMs = useCachedForecast ? 6000 : 18000;
-
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - startedAt;
-      const ratio = Math.min(elapsed / durationMs, 0.92);
-      setEstimatedProgress(ratio);
-    }, 150);
-
-    return () => clearInterval(interval);
-  }, [isGenerating, useCachedForecast]);
-
-  const progressLabel = React.useMemo(
-    () => getProgressMeta(useCachedForecast, estimatedProgress),
-    [estimatedProgress, useCachedForecast]
-  );
-  const progressPercent = Math.max(5, Math.round(estimatedProgress * 100));
-
   return (
     <View style={styles.container}>
       <Text variant="titleMedium" style={styles.title}>
@@ -133,6 +90,7 @@ export default function POSupplierConfig({
               size={20}
               onPress={() => setHorizonDays(Math.max(1, horizonDays - 1))}
               disabled={horizonDays <= 1}
+              accessibilityLabel="Decrease quantity"
             />
             <Chip mode="outlined" style={styles.horizonChip}>
               <Text variant="titleMedium" style={{ fontWeight: '700' }}>
@@ -146,6 +104,7 @@ export default function POSupplierConfig({
               size={20}
               onPress={() => setHorizonDays(Math.min(14, horizonDays + 1))}
               disabled={horizonDays >= 14}
+              accessibilityLabel="Add"
             />
           </View>
           <View style={styles.sliderLabels}>
@@ -199,23 +158,18 @@ export default function POSupplierConfig({
           <Card.Content>
             <View style={styles.progressHeader}>
               <Text variant="bodyMedium" style={styles.progressTitle}>
-                {progressLabel}
-              </Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                {progressPercent}%
+                {useCachedForecast
+                  ? 'Generating suggestions from the saved forecast'
+                  : 'Generating suggestions from a fresh forecast'}
               </Text>
             </View>
-            <ProgressBar
-              progress={progressPercent / 100}
-              color={theme.colors.primary}
-              style={styles.progressBar}
-            />
+            <ProgressBar indeterminate color={theme.colors.primary} style={styles.progressBar} />
             <Text
               variant="bodySmall"
               style={[styles.progressCaption, { color: theme.colors.onSurfaceVariant }]}
             >
-              Estimated progress only. If the request is interrupted, nothing is saved and you can
-              rerun it safely.
+              This request does not expose stage or percentage progress. The result will appear here
+              when it completes.
             </Text>
           </Card.Content>
         </Card>
@@ -223,8 +177,7 @@ export default function POSupplierConfig({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     padding: 16,
   },
@@ -233,7 +186,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   configCard: {
-    borderRadius: 12,
+    borderRadius: 5,
   },
   sectionTitle: {
     fontWeight: '600',
@@ -269,11 +222,11 @@ const styles = StyleSheet.create({
   generateButton: {
     marginTop: 24,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 5,
   },
   previewButton: {
     marginTop: 12,
-    borderRadius: 8,
+    borderRadius: 5,
   },
   helperText: {
     marginTop: 12,
@@ -281,7 +234,7 @@ const styles = StyleSheet.create({
   },
   progressCard: {
     marginTop: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   progressHeader: {
     flexDirection: 'row',
@@ -296,9 +249,9 @@ const styles = StyleSheet.create({
   },
   progressBar: {
     height: 8,
-    borderRadius: 999,
+    borderRadius: 5,
   },
   progressCaption: {
     marginTop: 8,
   },
-});
+}));

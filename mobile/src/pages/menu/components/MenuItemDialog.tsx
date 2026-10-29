@@ -1,26 +1,25 @@
+import { createStyles } from '../../../ui';
 // src/pages/menu/components/MenuItemDialog.tsx
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, Dimensions, TouchableOpacity } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useEffect, useState } from 'react';
+import { Dimensions, ScrollView, View } from 'react-native';
+import { MenuItem } from '../../../interfaces/menu';
 import {
-  Portal,
+  ActivityIndicator,
+  Button,
+  Chip,
+  Divider,
+  IconButton,
+  Menu,
   Modal,
+  Portal,
+  Surface,
+  Switch,
   Text,
   TextInput,
-  Button,
-  Switch,
-  Divider,
-  Chip,
   useTheme,
-  ActivityIndicator,
-  IconButton,
-  Surface,
-  Menu,
-} from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { MenuItem } from '../../../interfaces/menu';
-
+} from '../../../ui';
 const { height: screenHeight } = Dimensions.get('window');
-
 interface Recipe {
   recipe_id: number;
   name?: string;
@@ -29,7 +28,6 @@ interface Recipe {
   yield_quantity?: number;
   yield_unit?: string;
 }
-
 interface MenuItemDialogProps {
   visible: boolean;
   editingItem: MenuItem | null;
@@ -49,7 +47,6 @@ interface MenuItemDialogProps {
   }) => void;
   onDelete?: () => void;
 }
-
 export default function MenuItemDialog({
   visible,
   editingItem,
@@ -62,8 +59,8 @@ export default function MenuItemDialog({
   onSave,
   onDelete,
 }: MenuItemDialogProps) {
+  const styles = useStyles();
   const theme = useTheme();
-
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState('');
@@ -71,17 +68,14 @@ export default function MenuItemDialog({
   const [isActive, setIsActive] = useState(true);
   const [selectedRecipes, setSelectedRecipes] = useState<number[]>([]);
   const [showCategoryMenu, setShowCategoryMenu] = useState(false);
-
   // Filter categories based on input (for autocomplete feel)
   const filteredCategories = availableCategories.filter(cat =>
     cat.toLowerCase().includes(category.toLowerCase())
   );
-
   // Check if user is typing a new category
   const isNewCategory =
     category.trim() &&
     !availableCategories.some(cat => cat.toLowerCase() === category.toLowerCase());
-
   // Reset form when dialog opens/closes or editingItem changes
   useEffect(() => {
     if (visible) {
@@ -105,13 +99,11 @@ export default function MenuItemDialog({
       }
     }
   }, [visible, editingItem]);
-
   const toggleRecipe = (recipeId: number) => {
     setSelectedRecipes(prev =>
       prev.includes(recipeId) ? prev.filter(id => id !== recipeId) : [...prev, recipeId]
     );
   };
-
   const handleSave = () => {
     if (!name.trim() || !price) return;
     onSave({
@@ -123,13 +115,10 @@ export default function MenuItemDialog({
       recipes: selectedRecipes,
     });
   };
-
   const isValid = name.trim() && price;
   const isEditing = !!editingItem;
-
   // Get recipe display name
   const getRecipeName = (recipe: Recipe) => recipe.name || recipe.recipe_name || 'Unnamed Recipe';
-
   return (
     <Portal>
       <Modal
@@ -148,6 +137,7 @@ export default function MenuItemDialog({
             )}
             size={24}
             onPress={onDismiss}
+            accessibilityLabel="Close"
           />
         </View>
 
@@ -353,7 +343,10 @@ export default function MenuItemDialog({
                             </Text>
                           )}
                           {recipe.yield_quantity && (
-                            <Text variant="labelSmall" style={{ color: theme.colors.outline }}>
+                            <Text
+                              variant="labelSmall"
+                              style={{ color: theme.colors.onSurfaceVariant }}
+                            >
                               Yields: {recipe.yield_quantity} {recipe.yield_unit}
                             </Text>
                           )}
@@ -368,6 +361,7 @@ export default function MenuItemDialog({
                           )}
                           size={24}
                           onPress={() => toggleRecipe(recipe.recipe_id)}
+                          accessibilityLabel="More options"
                         />
                       </View>
                     </Surface>
@@ -380,7 +374,7 @@ export default function MenuItemDialog({
               <MaterialCommunityIcons name="chef-hat" size={32} color={theme.colors.outline} />
               <Text
                 variant="bodyMedium"
-                style={{ color: theme.colors.outline, marginTop: 8, textAlign: 'center' }}
+                style={{ color: theme.colors.onSurfaceVariant, marginTop: 8, textAlign: 'center' }}
               >
                 No recipes available.{'\n'}Create one in Recipe Editor first!
               </Text>
@@ -431,11 +425,10 @@ export default function MenuItemDialog({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   modalContainer: {
     margin: 16,
-    borderRadius: 16,
+    borderRadius: 5,
     maxHeight: screenHeight * 0.85,
     overflow: 'hidden',
   },
@@ -459,7 +452,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontWeight: '600',
     marginBottom: 12,
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
   },
   input: {
     marginBottom: 12,
@@ -499,9 +492,9 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   recipeListContainer: {
-    borderRadius: 12,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: theme.colors.outlineVariant,
     overflow: 'hidden',
   },
   recipeList: {
@@ -509,7 +502,7 @@ const styles = StyleSheet.create({
   },
   recipeItem: {
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: theme.colors.surfaceVariant,
   },
   recipeItemContent: {
     flexDirection: 'row',
@@ -523,8 +516,8 @@ const styles = StyleSheet.create({
   noRecipesBox: {
     alignItems: 'center',
     padding: 24,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surfaceVariant,
+    borderRadius: 5,
   },
   switchRow: {
     flexDirection: 'row',
@@ -540,4 +533,4 @@ const styles = StyleSheet.create({
   footerButton: {
     minWidth: 100,
   },
-});
+}));

@@ -1,23 +1,20 @@
+import { createStyles } from '../../../ui';
 // src/pages/prep/components/BatchRecipeList.tsx
-import React from 'react';
-import { View, StyleSheet, FlatList } from 'react-native';
-import { Card, Text, Chip, IconButton, useTheme } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { FlatList, View } from 'react-native';
 import type { BatchRecipe } from '../../../interfaces/prep';
-
+import { Card, Chip, IconButton, Text, useTheme } from '../../../ui';
 interface Props {
   recipes: BatchRecipe[];
   selectedId: number | null;
   onSelect: (recipe: BatchRecipe) => void;
   onEdit: (recipe: BatchRecipe) => void;
 }
-
 export default function BatchRecipeList({ recipes, selectedId, onSelect, onEdit }: Props) {
+  const styles = useStyles();
   const theme = useTheme();
-
   const renderItem = ({ item }: { item: BatchRecipe }) => {
     const isSelected = item.batch_recipe_id === selectedId;
-
     return (
       <Card
         mode={isSelected ? 'elevated' : 'outlined'}
@@ -45,6 +42,7 @@ export default function BatchRecipeList({ recipes, selectedId, onSelect, onEdit 
               size={18}
               onPress={() => onEdit(item)}
               style={styles.editButton}
+              accessibilityLabel="Edit"
             />
           </View>
 
@@ -85,7 +83,6 @@ export default function BatchRecipeList({ recipes, selectedId, onSelect, onEdit 
       </Card>
     );
   };
-
   if (recipes.length === 0) {
     return (
       <View style={styles.emptyContainer}>
@@ -103,7 +100,6 @@ export default function BatchRecipeList({ recipes, selectedId, onSelect, onEdit 
       </View>
     );
   }
-
   return (
     <FlatList
       data={recipes}
@@ -114,8 +110,7 @@ export default function BatchRecipeList({ recipes, selectedId, onSelect, onEdit 
     />
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   listContent: {
     paddingBottom: 16,
   },
@@ -154,4 +149,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 32,
   },
-});
+}));

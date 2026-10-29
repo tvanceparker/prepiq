@@ -1,18 +1,8 @@
-import React from 'react';
 import { ScrollView, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Card,
-  Chip,
-  ProgressBar,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Card, Chip, ProgressBar, Text, TextInput, useTheme } from '../../ui';
+import QueryFeedback from '../../ui/QueryFeedback';
 import { useWasteDashboard } from './hooks/useWasteDashboard';
-
 const currency = (value: number) => `$${(value ?? 0).toFixed(2)}`;
-
 export default function WasteDashboard() {
   const theme = useTheme();
   const {
@@ -26,11 +16,21 @@ export default function WasteDashboard() {
     data,
     insights,
     filteredTrend,
+    filteredTypes,
     setQuickRange,
   } = useWasteDashboard();
-
   const loading = query.isLoading || query.isFetching;
-
+  if (query.isError || (query.isLoading && !query.data))
+    return (
+      <QueryFeedback
+        title="Waste dashboard"
+        loading={query.isLoading}
+        error={query.error}
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
+    );
   return (
     <ScrollView contentContainerStyle={{ padding: 16, backgroundColor: theme.colors.background }}>
       <Card style={{ marginBottom: 12 }}>
@@ -55,6 +55,9 @@ export default function WasteDashboard() {
                 Last {days}d
               </Chip>
             ))}
+            <Chip selected={typeFilter === 'all'} onPress={() => setTypeFilter('all')}>
+              All types
+            </Chip>
             {(data?.by_type || []).map(t => (
               <Chip
                 key={t.key}
@@ -117,7 +120,7 @@ export default function WasteDashboard() {
       <Card style={{ marginBottom: 12 }}>
         <Card.Content>
           <Text variant="titleSmall" style={{ marginBottom: 8, fontWeight: '700' }}>
-            Trend (cost)
+            Daily waste cost · all types
           </Text>
           {loading ? (
             <View style={{ alignItems: 'center', paddingVertical: 12 }}>
@@ -148,6 +151,24 @@ export default function WasteDashboard() {
         </Card.Content>
       </Card>
 
+      <Card style={{ marginBottom: 12 }}>
+        <Card.Title title="Waste by type" />
+        <Card.Content>
+          {filteredTypes.map(row => (
+            <View key={row.key} style={{ paddingVertical: 8 }}>
+              <Text>{row.label}</Text>
+              <Text style={{ color: theme.colors.muted }}>
+                {currency(row.total_cost)} · {row.total_quantity.toFixed(2)} quantity
+              </Text>
+            </View>
+          ))}
+          {!filteredTypes.length && <Text>No waste for the selected type.</Text>}
+          <Text style={{ color: theme.colors.muted }}>
+            The daily trend and summary remain all-type totals; a per-type daily breakdown is
+            unavailable.
+          </Text>
+        </Card.Content>
+      </Card>
       <Card style={{ marginBottom: 12 }}>
         <Card.Content>
           <Text variant="titleSmall" style={{ marginBottom: 8, fontWeight: '700' }}>

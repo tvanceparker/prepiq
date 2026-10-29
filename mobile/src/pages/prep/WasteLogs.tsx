@@ -1,7 +1,10 @@
+import { createStyles } from '../../ui';
 // src/pages/prep/WasteLogs.tsx
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useCallback, useContext, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
+import { AuthContext } from '../../contexts/AuthContext';
+import { WasteLog } from '../../interfaces/prep';
 import {
   ActivityIndicator,
   Button,
@@ -15,22 +18,22 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import { AuthContext } from '../../contexts/AuthContext';
-import { WasteLog } from '../../interfaces/prep';
+} from '../../ui';
 import { usePrepIngredients, useWasteLogs } from './hooks/useWasteLogs';
-
 type WasteReason = 'expired' | 'damaged' | 'spoiled' | 'over_production' | 'other';
-
-const WASTE_REASONS: { value: WasteReason; label: string; icon: string }[] = [
+const WASTE_REASONS: {
+  value: WasteReason;
+  label: string;
+  icon: string;
+}[] = [
   { value: 'expired', label: 'Expired', icon: 'calendar-clock' },
   { value: 'spoiled', label: 'Spoiled', icon: 'food-off' },
   { value: 'damaged', label: 'Damaged', icon: 'package-variant-remove' },
   { value: 'over_production', label: 'Over Production', icon: 'trending-up' },
   { value: 'other', label: 'Other', icon: 'help-circle' },
 ];
-
 export default function WasteLogs(): React.ReactElement {
+  const styles = useStyles();
   const wasteRequestKey = useRef<string | null>(null);
   const theme = useTheme();
   const { tier } = useContext(AuthContext) || {};
@@ -38,7 +41,6 @@ export default function WasteLogs(): React.ReactElement {
   const [dateRange, setDateRange] = useState<'today' | 'week' | 'month'>('week');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [reasonMenuVisible, setReasonMenuVisible] = useState(false);
-
   // Form state
   const [formData, setFormData] = useState({
     ingredient_id: 0,
@@ -48,12 +50,10 @@ export default function WasteLogs(): React.ReactElement {
     reason: 'spoiled' as WasteReason,
     notes: '',
   });
-
   // Calculate date range
   const getDateRange = () => {
     const end = new Date();
     const start = new Date();
-
     switch (dateRange) {
       case 'today':
         start.setHours(0, 0, 0, 0);
@@ -65,15 +65,12 @@ export default function WasteLogs(): React.ReactElement {
         start.setMonth(start.getMonth() - 1);
         break;
     }
-
     return {
       startDate: start.toISOString().split('T')[0],
       endDate: end.toISOString().split('T')[0],
     };
   };
-
   const { startDate, endDate } = getDateRange();
-
   // Queries & mutations
   const {
     logs: wasteLogs = [],
@@ -83,30 +80,25 @@ export default function WasteLogs(): React.ReactElement {
     creating,
   } = useWasteLogs({ start_date: startDate, end_date: endDate });
   const { ingredients = [] } = usePrepIngredients();
-
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     refresh();
     setRefreshing(false);
   }, [refresh]);
-
   // Stats
   const stats = React.useMemo(() => {
     const byReason: Record<string, number> = {};
     let totalQuantity = 0;
     let estimatedCost = 0;
-
     wasteLogs.forEach((log: WasteLog) => {
       const reason = log.reason || 'other';
       byReason[reason] = (byReason[reason] || 0) + 1;
       totalQuantity += log.quantity_wasted || 0;
       // estimatedCost calculation skipped - no unit_cost in WasteLog
     });
-
     return { byReason, totalQuantity, estimatedCost, count: wasteLogs.length };
   }, [wasteLogs]);
-
   // Open create dialog
   const openCreate = () => {
     wasteRequestKey.current = null;
@@ -120,7 +112,6 @@ export default function WasteLogs(): React.ReactElement {
     });
     setShowCreateDialog(true);
   };
-
   // Handle create
   const handleCreate = async () => {
     if (!formData.ingredient_name.trim() || !formData.quantity) return;
@@ -137,31 +128,32 @@ export default function WasteLogs(): React.ReactElement {
     });
     setShowCreateDialog(false);
   };
-
   // Get reason styling
   const getReasonStyle = (reason: string) => {
     switch (reason) {
       case 'expired':
-        return { color: '#9c27b0', icon: 'calendar-clock' };
+        return { color: theme.colors.secondary, icon: 'calendar-clock' };
       case 'spoiled':
-        return { color: '#f44336', icon: 'food-off' };
+        return { color: theme.colors.error, icon: 'food-off' };
       case 'damaged':
-        return { color: '#ff9800', icon: 'package-variant-remove' };
+        return { color: theme.colors.warning, icon: 'package-variant-remove' };
       case 'over_production':
-        return { color: '#2196f3', icon: 'trending-up' };
+        return { color: theme.colors.info, icon: 'trending-up' };
       default:
-        return { color: '#9e9e9e', icon: 'help-circle' };
+        return { color: theme.colors.onSurfaceVariant, icon: 'help-circle' };
     }
   };
-
   const renderItem = ({ item }: { item: WasteLog }) => {
     const reasonStyle = getReasonStyle(item.reason);
-
     return (
       <Card style={styles.card} mode="outlined">
         <Card.Content style={styles.cardContent}>
           <View style={[styles.reasonIndicator, { backgroundColor: reasonStyle.color }]}>
-            <MaterialCommunityIcons name={reasonStyle.icon as any} size={18} color="#fff" />
+            <MaterialCommunityIcons
+              name={reasonStyle.icon as any}
+              size={18}
+              color={theme.colors.onSurface}
+            />
           </View>
 
           <View style={styles.itemInfo}>
@@ -172,7 +164,7 @@ export default function WasteLogs(): React.ReactElement {
               <Chip
                 compact
                 style={[styles.reasonChip, { backgroundColor: reasonStyle.color }]}
-                textStyle={{ color: '#fff', fontSize: 10 }}
+                textStyle={{ color: theme.colors.onSurface, fontSize: 12 }}
               >
                 {item.reason?.replace('_', ' ').toUpperCase() || 'UNKNOWN'}
               </Chip>
@@ -192,7 +184,7 @@ export default function WasteLogs(): React.ReactElement {
           </View>
 
           <View style={styles.quantitySection}>
-            <Text variant="titleMedium" style={[styles.quantity, { color: '#f44336' }]}>
+            <Text variant="titleMedium" style={[styles.quantity, { color: theme.colors.error }]}>
               -{item.quantity_wasted}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -203,7 +195,6 @@ export default function WasteLogs(): React.ReactElement {
       </Card>
     );
   };
-
   if (isLoading && wasteLogs.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -212,7 +203,6 @@ export default function WasteLogs(): React.ReactElement {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -242,7 +232,7 @@ export default function WasteLogs(): React.ReactElement {
         {/* Stats Row */}
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <Text variant="titleMedium" style={{ color: '#f44336', fontWeight: '700' }}>
+            <Text variant="titleMedium" style={{ color: theme.colors.error, fontWeight: '700' }}>
               {stats.count}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -258,7 +248,7 @@ export default function WasteLogs(): React.ReactElement {
             </Text>
           </View>
           <View style={styles.statItem}>
-            <Text variant="titleMedium" style={{ color: '#ff9800', fontWeight: '700' }}>
+            <Text variant="titleMedium" style={{ color: theme.colors.warning, fontWeight: '700' }}>
               ${stats.estimatedCost.toFixed(0)}
             </Text>
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -298,6 +288,7 @@ export default function WasteLogs(): React.ReactElement {
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={openCreate}
         label="Log Waste"
+        accessibilityLabel="Add"
       />
 
       {/* Create Dialog */}
@@ -377,8 +368,7 @@ export default function WasteLogs(): React.ReactElement {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -389,8 +379,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -410,7 +400,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: theme.colors.outlineVariant,
   },
   statItem: {
     alignItems: 'center',
@@ -429,7 +419,7 @@ const styles = StyleSheet.create({
   reasonIndicator: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -480,4 +470,4 @@ const styles = StyleSheet.create({
   reasonButton: {
     marginBottom: 4,
   },
-});
+}));

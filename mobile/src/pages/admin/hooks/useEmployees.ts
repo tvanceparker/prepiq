@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createEmployee,
-  updateEmployee,
   disableEmployee,
   getEmployees,
   getRoles,
+  updateEmployee,
 } from '../../../api/admin';
-import type { Employee, RoleWithPermissions } from '../../../interfaces/admin';
-
+import type {
+  Employee,
+  RoleWithPermissions,
+  UpdateEmployeeRequest,
+} from '../../../interfaces/admin';
 export function useEmployees() {
   const queryClient = useQueryClient();
   const employeesQuery = useQuery<Employee[]>({
@@ -25,8 +28,13 @@ export function useEmployees() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['employees'] }),
   });
   const editEmployeeMutation = useMutation({
-    mutationFn: ({ employeeId, data }: { employeeId: number | string; data: any }) =>
-      updateEmployee(employeeId, data),
+    mutationFn: ({
+      employeeId,
+      data,
+    }: {
+      employeeId: number | string;
+      data: UpdateEmployeeRequest;
+    }) => updateEmployee(employeeId, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['employees'] }),
   });
   const removeEmployeeMutation = useMutation({
@@ -40,7 +48,7 @@ export function useEmployees() {
     error: employeesQuery.error || rolesQuery.error,
     fetchEmployees: employeesQuery.refetch,
     addEmployee: addEmployeeMutation.mutateAsync,
-    editEmployee: (employeeId: number | string, data: any) =>
+    editEmployee: (employeeId: number | string, data: UpdateEmployeeRequest) =>
       editEmployeeMutation.mutateAsync({ employeeId, data }),
     removeEmployee: (employeeId: number | string) => removeEmployeeMutation.mutateAsync(employeeId),
   };

@@ -1,22 +1,22 @@
+import { createStyles } from '../../ui';
 // src/pages/settings/IntegrationSettings.tsx
-import React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { ScrollView, View } from 'react-native';
+import type { POSProvider } from '../../interfaces/pos';
 import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Chip,
+  Divider,
+  List,
+  Snackbar,
   Text,
   useTheme,
-  Card,
-  Button,
-  List,
-  Divider,
-  Snackbar,
-  ActivityIndicator,
-  Chip,
-} from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { POSProvider } from '../../interfaces/pos';
+} from '../../ui';
 import { useIntegrationSettings } from './hooks/useIntegrationSettings';
-
 export default function IntegrationSettings() {
+  const styles = useStyles();
   const theme = useTheme();
   const {
     posSettings,
@@ -36,12 +36,10 @@ export default function IntegrationSettings() {
     handleSync,
     showWebSetupMessage,
   } = useIntegrationSettings();
-
   const selectedProvider: POSProvider =
     posSettings?.pos_provider && posSettings.pos_provider !== 'none'
       ? posSettings.pos_provider
       : 'square';
-
   if (isLoading) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -49,7 +47,6 @@ export default function IntegrationSettings() {
       </View>
     );
   }
-
   if (posError) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -59,7 +56,6 @@ export default function IntegrationSettings() {
       </View>
     );
   }
-
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.colors.background }]}
@@ -247,8 +243,7 @@ export default function IntegrationSettings() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -298,4 +293,4 @@ const styles = StyleSheet.create({
   summaryBlock: {
     marginTop: 12,
   },
-});
+}));

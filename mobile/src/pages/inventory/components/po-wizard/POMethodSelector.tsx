@@ -1,22 +1,20 @@
+import { createStyles } from '../../../../ui';
 // src/pages/inventory/components/po-wizard/POMethodSelector.tsx
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Card, Chip, Text, useTheme } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-
+import React from 'react';
+import { View } from 'react-native';
+import { Card, Chip, Text, useTheme } from '../../../../ui';
 export type WizardMode = 'supplier' | 'ingredient';
-
 interface POMethodSelectorProps {
   selectedMode: WizardMode | null;
   onSelectMode: (mode: WizardMode) => void;
 }
-
 export default function POMethodSelector({
   selectedMode,
   onSelectMode,
 }: POMethodSelectorProps): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
-
   return (
     <View style={styles.container}>
       <Text variant="titleMedium" style={styles.title}>
@@ -92,8 +90,7 @@ export default function POMethodSelector({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     padding: 16,
   },
@@ -108,7 +105,7 @@ const styles = StyleSheet.create({
   },
   methodCard: {
     marginBottom: 16,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   methodCardContent: {
     alignItems: 'center',
@@ -117,7 +114,7 @@ const styles = StyleSheet.create({
   methodIcon: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    borderRadius: 5,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -139,4 +136,4 @@ const styles = StyleSheet.create({
   methodChip: {
     height: 28,
   },
-});
+}));

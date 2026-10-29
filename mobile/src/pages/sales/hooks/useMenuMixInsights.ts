@@ -1,6 +1,11 @@
-import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getSalesBreakdown, getSalesOverTime, getTopBottomItems } from '../../../api/forecast';
+import { useMemo, useState } from 'react';
+import {
+  getSalesBreakdown,
+  getSalesDateRange,
+  getSalesOverTime,
+  getTopBottomItems,
+} from '../../../api/forecast';
 
 export default function useMenuMixInsights(
   startDate: string,
@@ -11,22 +16,42 @@ export default function useMenuMixInsights(
   const [topView, setTopView] = useState(true);
   const [selectedMenuItemIds, setSelectedMenuItemIds] = useState<number[]>([]);
 
-  const { data: breakdownRaw = [], isLoading: breakdownLoading } = useQuery({
+  const {
+    data: breakdownRaw = [],
+    isLoading: breakdownLoading,
+    error: breakdownError,
+    refetch: refetchBreakdown,
+  } = useQuery({
     queryKey: ['menuMix', 'breakdown', startDate, endDate, byRevenue],
     queryFn: () => getSalesBreakdown(startDate, endDate, byRevenue),
     enabled: !!startDate && !!endDate,
   });
 
-  const { data: overTimeRaw = [], isLoading: overTimeLoading } = useQuery({
+  const {
+    data: overTimeRaw = [],
+    isLoading: overTimeLoading,
+    error: overTimeError,
+    refetch: refetchOverTime,
+  } = useQuery({
     queryKey: ['menuMix', 'overTime', startDate, endDate, byRevenue],
     queryFn: () => getSalesOverTime(startDate, endDate, byRevenue),
     enabled: !!startDate && !!endDate,
   });
 
-  const { data: topBottomRaw = [], isLoading: topBottomLoading } = useQuery({
+  const {
+    data: topBottomRaw = [],
+    isLoading: topBottomLoading,
+    error: topBottomError,
+    refetch: refetchTopBottom,
+  } = useQuery({
     queryKey: ['menuMix', 'topBottom', startDate, endDate, byRevenue, topView, topCount],
     queryFn: () => getTopBottomItems(startDate, endDate, byRevenue, topView, topCount),
     enabled: !!startDate && !!endDate,
+  });
+
+  const salesDateRangeQuery = useQuery({
+    queryKey: ['salesDateRange'],
+    queryFn: getSalesDateRange,
   });
 
   // Transform Pro tier breakdown data to have metric field
@@ -72,6 +97,15 @@ export default function useMenuMixInsights(
     topView,
     setTopView,
     loading,
+    error: breakdownError || overTimeError || topBottomError || salesDateRangeQuery.error,
+    salesDateRange: salesDateRangeQuery.data,
+    refresh: () =>
+      Promise.all([
+        refetchBreakdown(),
+        refetchOverTime(),
+        refetchTopBottom(),
+        salesDateRangeQuery.refetch(),
+      ]),
     selectedMenuItemIds,
     setSelectedMenuItemIds,
   };

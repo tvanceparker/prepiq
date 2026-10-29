@@ -1,18 +1,20 @@
+import { createStyles } from '../../../ui';
 // src/pages/prep/components/PrepLogCard.tsx
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Card, Text, Chip, useTheme, Divider } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React from 'react';
+import { View } from 'react-native';
 import type { PrepLog } from '../../../interfaces/prep';
-
+import { Card, Chip, Divider, Text, useTheme } from '../../../ui';
 interface PrepLogCardProps {
   log: PrepLog;
   getStatusColor: (status: string) => string;
   getStatusBgColor: (status: string) => string;
-  getExpiryStatus: (expiryDate: string | null) => { label: string; color: string } | null;
+  getExpiryStatus: (expiryDate: string | null) => {
+    label: string;
+    color: string;
+  } | null;
   formatDate: (dateStr: string | null | undefined) => string;
 }
-
 export function PrepLogCard({
   log,
   getStatusColor,
@@ -20,11 +22,11 @@ export function PrepLogCard({
   getExpiryStatus,
   formatDate,
 }: PrepLogCardProps): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
   const expiryStatus = getExpiryStatus(log.expiry_date);
   const statusColor = getStatusColor(log.status);
   const statusBgColor = getStatusBgColor(log.status);
-
   return (
     <Card style={styles.card} mode="outlined">
       <Card.Content>
@@ -41,7 +43,7 @@ export function PrepLogCard({
           <Chip
             compact
             style={[styles.statusChip, { backgroundColor: statusBgColor }]}
-            textStyle={{ color: statusColor, fontSize: 11, fontWeight: '600' }}
+            textStyle={{ color: statusColor, fontSize: 12, fontWeight: '600' }}
           >
             {log.status?.replace('_', ' ').toUpperCase()}
           </Chip>
@@ -52,11 +54,7 @@ export function PrepLogCard({
         {/* Quantity row */}
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <MaterialCommunityIcons
-              name="target"
-              size={16}
-              color={theme.colors.onSurfaceVariant}
-            />
+            <MaterialCommunityIcons name="target" size={16} color={theme.colors.onSurfaceVariant} />
             <Text variant="bodySmall" style={styles.statLabel}>
               Needed
             </Text>
@@ -69,7 +67,7 @@ export function PrepLogCard({
             <MaterialCommunityIcons
               name="check-circle"
               size={16}
-              color={log.quantity_prepped ? '#4caf50' : theme.colors.onSurfaceVariant}
+              color={log.quantity_prepped ? theme.colors.success : theme.colors.onSurfaceVariant}
             />
             <Text variant="bodySmall" style={styles.statLabel}>
               Prepped
@@ -78,7 +76,8 @@ export function PrepLogCard({
               variant="titleSmall"
               style={[
                 styles.statValue,
-                log.quantity_prepped != null && log.quantity_prepped > 0 && { color: '#4caf50' },
+                log.quantity_prepped != null &&
+                  log.quantity_prepped > 0 && { color: theme.colors.success },
               ]}
             >
               {log.quantity_prepped ? Number(log.quantity_prepped).toFixed(1) : '-'}
@@ -109,19 +108,24 @@ export function PrepLogCard({
               color={theme.colors.onSurfaceVariant}
             />
             <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-              Est: {log.prep_time_minutes_estimated ? `${log.prep_time_minutes_estimated} min` : '-'}
+              Est:{' '}
+              {log.prep_time_minutes_estimated ? `${log.prep_time_minutes_estimated} min` : '-'}
             </Text>
           </View>
           <View style={styles.timeItem}>
             <MaterialCommunityIcons
               name="clock-check-outline"
               size={14}
-              color={log.prep_time_minutes_actual ? '#4caf50' : theme.colors.onSurfaceVariant}
+              color={
+                log.prep_time_minutes_actual ? theme.colors.success : theme.colors.onSurfaceVariant
+              }
             />
             <Text
               variant="bodySmall"
               style={{
-                color: log.prep_time_minutes_actual ? '#4caf50' : theme.colors.onSurfaceVariant,
+                color: log.prep_time_minutes_actual
+                  ? theme.colors.success
+                  : theme.colors.onSurfaceVariant,
               }}
             >
               Actual: {log.prep_time_minutes_actual ? `${log.prep_time_minutes_actual} min` : '-'}
@@ -148,12 +152,8 @@ export function PrepLogCard({
           )}
 
           {expiryStatus && (
-            <View style={[styles.expiryBadge, { backgroundColor: `${expiryStatus.color}15` }]}>
-              <MaterialCommunityIcons
-                name="calendar-clock"
-                size={14}
-                color={expiryStatus.color}
-              />
+            <View style={[styles.expiryBadge, { backgroundColor: theme.colors.surfaceVariant }]}>
+              <MaterialCommunityIcons name="calendar-clock" size={14} color={expiryStatus.color} />
               <Text
                 variant="labelSmall"
                 style={{ color: expiryStatus.color, marginLeft: 4, fontWeight: '600' }}
@@ -167,8 +167,7 @@ export function PrepLogCard({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   card: {
     marginBottom: 10,
   },
@@ -201,9 +200,9 @@ const styles = StyleSheet.create({
     minWidth: 70,
   },
   statLabel: {
-    color: '#757575',
+    color: theme.colors.onSurfaceVariant,
     marginTop: 4,
-    fontSize: 11,
+    fontSize: 12,
   },
   statValue: {
     fontWeight: '600',
@@ -214,8 +213,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 8,
     paddingHorizontal: 4,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
+    backgroundColor: theme.colors.surfaceVariant,
+    borderRadius: 5,
     marginBottom: 12,
   },
   timeItem: {
@@ -237,8 +236,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: 5,
   },
-});
-
+}));
 export default PrepLogCard;

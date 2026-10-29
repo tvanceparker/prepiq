@@ -1,29 +1,26 @@
 import { useNavigation, useNavigationState } from '@react-navigation/native';
 import { useContext, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Button, IconButton, Switch, Text, useTheme } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AuthContext } from '../contexts/AuthContext';
-import { useAppTheme } from '../contexts/ThemeContext';
 import { screenNameFromPath as normalizePathToScreenName } from '../navigation/routePolicy';
 import { SidebarSection, sidebarDataByTier } from '../navigation/sidebarData';
+import { Button, IconButton, Text, TouchableOpacity, createStyles, useTheme } from '../ui';
 import { normalizeSubscriptionTier } from '../utils/subscriptionTier';
-
+import AppearanceSelector from './AppearanceSelector';
 interface Props {
   tier?: string;
   onNavigate?: () => void;
 }
-
 function getActiveRouteNames(state: any): string[] {
   if (!state?.routes?.length) {
     return [];
   }
-
   const activeRoute = state.routes[state.index ?? state.routes.length - 1];
   const childRouteNames = activeRoute?.state ? getActiveRouteNames(activeRoute.state) : [];
   return [activeRoute.name, ...childRouteNames].filter(Boolean);
 }
-
 export default function Sidebar({ tier, onNavigate }: Props) {
+  const styles = useStyles();
   const { logout } = useContext(AuthContext);
   const theme = useTheme();
   const nav = useNavigation<any>();
@@ -31,7 +28,6 @@ export default function Sidebar({ tier, onNavigate }: Props) {
   const activeRouteNames = useNavigationState(state => getActiveRouteNames(state));
   const normalizedTier = normalizeSubscriptionTier(tier) || 'basic';
   const sections: SidebarSection[] = sidebarDataByTier[normalizedTier] || [];
-
   const activeSectionLabel = useMemo(() => {
     const activeSection = sections.find(section =>
       section.children.some(child =>
@@ -40,7 +36,6 @@ export default function Sidebar({ tier, onNavigate }: Props) {
     );
     return activeSection?.label ?? null;
   }, [activeRouteNames, sections]);
-
   useEffect(() => {
     if (activeSectionLabel) {
       setOpenSectionLabel(current =>
@@ -48,15 +43,12 @@ export default function Sidebar({ tier, onNavigate }: Props) {
       );
       return;
     }
-
     if (sections.length) {
       setOpenSectionLabel(current => current ?? sections[0].label);
     }
   }, [activeSectionLabel, sections]);
-
   const toggle = (label: string) =>
     setOpenSectionLabel(current => (current === label ? null : label));
-
   const go = (path: string) => {
     const screenName = normalizePathToScreenName(path);
     try {
@@ -64,7 +56,6 @@ export default function Sidebar({ tier, onNavigate }: Props) {
     } catch {}
     onNavigate?.();
   };
-
   return (
     <View
       style={[
@@ -98,8 +89,10 @@ export default function Sidebar({ tier, onNavigate }: Props) {
           return (
             <View key={section.label} style={styles.section}>
               <TouchableOpacity
+                accessibilityState={{ expanded: isOpen }}
+                accessibilityLabel={section.label}
                 onPress={() => toggle(section.label)}
-                style={[styles.sectionHeader, { borderRadius: 8 }]}
+                style={[styles.sectionHeader, { borderRadius: 5 }]}
                 activeOpacity={0.7}
               >
                 <Text style={[styles.sectionLabel, { color: theme.colors.onSurface }]}>
@@ -108,7 +101,7 @@ export default function Sidebar({ tier, onNavigate }: Props) {
                 <IconButton
                   icon={isOpen ? 'chevron-up' : 'chevron-down'}
                   size={18}
-                  onPress={() => toggle(section.label)}
+                  accessible={false}
                 />
               </TouchableOpacity>
               {isOpen && (
@@ -123,7 +116,7 @@ export default function Sidebar({ tier, onNavigate }: Props) {
                           styles.itemBtn,
                           isActive && {
                             backgroundColor:
-                              (theme.colors as any).surfaceVariant || 'rgba(255,255,255,0.08)',
+                              (theme.colors as any).surfaceVariant || theme.colors.onSurfaceVariant,
                           },
                         ]}
                         onPress={() => go(child.path)}
@@ -154,27 +147,17 @@ export default function Sidebar({ tier, onNavigate }: Props) {
           <Button icon="logout" mode="outlined" onPress={logout} style={styles.logoutBtn}>
             Logout
           </Button>
-          {/* Theme toggle for development/testing */}
-          <View style={styles.themeRow}>
-            <Text style={{ color: theme.colors.onSurface }}>Dark mode</Text>
-            <ThemeToggle />
-          </View>
+          <AppearanceSelector />
         </View>
       </ScrollView>
     </View>
   );
 }
-
-function ThemeToggle() {
-  const { themeName, toggleTheme } = useAppTheme();
-  return <Switch value={themeName === 'dark'} onValueChange={toggleTheme} />;
-}
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: { width: 260, flex: 1 },
   brandRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
-  logo: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  logo: { width: 40, height: 40, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  logoText: { color: theme.colors.onPrimary, fontWeight: 'bold', fontSize: 16 },
   brand: { fontWeight: 'bold' },
   scroll: { paddingHorizontal: 8, paddingBottom: 40 },
   section: { marginBottom: 8 },
@@ -188,7 +171,7 @@ const styles = StyleSheet.create({
   sectionLabel: { fontWeight: '600' },
   items: { paddingLeft: 12 },
   itemBtn: { paddingVertical: 6, paddingHorizontal: 4, borderRadius: 4 },
-  itemText: { opacity: 0.85 },
+  itemText: { opacity: 1 },
   itemActive: {},
   itemTextActive: { fontWeight: '600', opacity: 1 },
   footer: { marginTop: 16, paddingHorizontal: 8 },
@@ -200,4 +183,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 4,
   },
-});
+}));

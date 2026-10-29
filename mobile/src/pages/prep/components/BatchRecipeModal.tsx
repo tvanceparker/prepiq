@@ -1,7 +1,9 @@
+import { createStyles } from '../../../ui';
 // src/pages/prep/components/BatchRecipeModal.tsx
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import type { BatchRecipe, BatchRecipeCreate, Ingredient } from '../../../interfaces/prep';
 import {
   Button,
   Dialog,
@@ -12,17 +14,14 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import type { BatchRecipe, BatchRecipeCreate, Ingredient } from '../../../interfaces/prep';
+} from '../../../ui';
 import {
   BatchRecipeForm,
   BatchRecipeIngredientForm,
   batchRecipePayload,
   isBatchRecipeFormValid,
 } from '../batchRecipeForm';
-
 const UNITS = ['kg', 'g', 'lbs', 'oz', 'liter', 'ml', 'count', 'each', 'cup', 'tbsp', 'tsp'];
-
 const blankForm = (): BatchRecipeForm => ({
   name: '',
   description: '',
@@ -32,7 +31,6 @@ const blankForm = (): BatchRecipeForm => ({
   shelf_life_days: '',
   ingredients: [],
 });
-
 interface Props {
   visible: boolean;
   onDismiss: () => void;
@@ -41,7 +39,6 @@ interface Props {
   loading?: boolean;
   editRecipe?: BatchRecipe | null;
 }
-
 export default function BatchRecipeModal({
   visible,
   onDismiss,
@@ -50,11 +47,11 @@ export default function BatchRecipeModal({
   loading,
   editRecipe,
 }: Props) {
+  const styles = useStyles();
   const theme = useTheme();
   const [form, setForm] = useState<BatchRecipeForm>(blankForm());
   const [ingredientMenuVisible, setIngredientMenuVisible] = useState<number | null>(null);
   const [unitMenuVisible, setUnitMenuVisible] = useState<number | null>(null);
-
   // Reset form when modal opens/closes or editRecipe changes
   useEffect(() => {
     if (visible) {
@@ -80,11 +77,9 @@ export default function BatchRecipeModal({
       }
     }
   }, [visible, editRecipe]);
-
   const handleFormChange = (field: keyof BatchRecipeForm, value: string) => {
     setForm(prev => ({ ...prev, [field]: value }));
   };
-
   const handleIngredientChange = (
     index: number,
     field: keyof BatchRecipeIngredientForm,
@@ -96,7 +91,6 @@ export default function BatchRecipeModal({
       return { ...prev, ingredients: updated };
     });
   };
-
   const handleSelectIngredient = (index: number, ingredient: Ingredient) => {
     setForm(prev => {
       const updated = [...prev.ingredients];
@@ -111,7 +105,6 @@ export default function BatchRecipeModal({
     });
     setIngredientMenuVisible(null);
   };
-
   const handleAddIngredient = () => {
     setForm(prev => ({
       ...prev,
@@ -127,7 +120,6 @@ export default function BatchRecipeModal({
       ],
     }));
   };
-
   const handleRemoveIngredient = (index: number) => {
     setForm(prev => {
       const updated = [...prev.ingredients];
@@ -135,13 +127,10 @@ export default function BatchRecipeModal({
       return { ...prev, ingredients: updated };
     });
   };
-
   const handleSubmit = async () => {
     await onSave(batchRecipePayload(form));
   };
-
   const isValid = isBatchRecipeFormValid(form);
-
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss} style={styles.dialog}>
@@ -283,6 +272,7 @@ export default function BatchRecipeModal({
                   iconColor={theme.colors.error}
                   size={20}
                   onPress={() => handleRemoveIngredient(index)}
+                  accessibilityLabel="Remove"
                 />
               </View>
             ))}
@@ -314,8 +304,7 @@ export default function BatchRecipeModal({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   dialog: {
     maxHeight: '90%',
   },
@@ -375,4 +364,4 @@ const styles = StyleSheet.create({
   addButton: {
     marginTop: 8,
   },
-});
+}));

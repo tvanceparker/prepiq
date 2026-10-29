@@ -1,11 +1,12 @@
+import { createStyles } from '../../ui';
 // src/pages/menu/RecipeEditor.tsx
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Card, FAB, Snackbar, Text, useTheme } from 'react-native-paper';
+import { ScrollView, View } from 'react-native';
+import { ActivityIndicator, Button, Card, FAB, Snackbar, Text, useTheme } from '../../ui';
 import RecipeCard from './components/RecipeCard';
 import RecipeDialog from './components/RecipeDialog';
 import { useRecipeEditor } from './hooks/useRecipeEditor';
-
 export default function RecipeEditor() {
+  const styles = useStyles();
   const theme = useTheme();
   const {
     recipes,
@@ -23,7 +24,6 @@ export default function RecipeEditor() {
     handleDelete,
     dismissSnackbar,
   } = useRecipeEditor();
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -59,7 +59,13 @@ export default function RecipeEditor() {
       )}
 
       {/* FAB */}
-      <FAB icon="plus" style={styles.fab} onPress={openCreate} label="Add Recipe" />
+      <FAB
+        icon="plus"
+        style={styles.fab}
+        onPress={openCreate}
+        label="Add Recipe"
+        accessibilityLabel="Add"
+      />
 
       {/* Dialog */}
       <RecipeDialog
@@ -81,8 +87,7 @@ export default function RecipeEditor() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -113,4 +118,4 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 16,
   },
-});
+}));

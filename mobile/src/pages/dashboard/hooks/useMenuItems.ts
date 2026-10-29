@@ -7,7 +7,6 @@ import {
   updateMenuItem,
   uploadMenuCSV,
 } from '../../../api/dashboard';
-
 export interface MobileMenuItem {
   menu_item_id: number;
   name: string;
@@ -15,10 +14,8 @@ export interface MobileMenuItem {
   price: number;
   is_active: boolean;
 }
-
 export function useMenuItems() {
   const queryClient = useQueryClient();
-
   const {
     data: menuItems = [],
     isLoading: loading,
@@ -27,7 +24,6 @@ export function useMenuItems() {
     queryKey: ['menuItems'],
     queryFn: getMenuItems,
   });
-
   const createMutation = useMutation<MobileMenuItem, Error, any>({
     mutationFn: createMenuItem,
     onSuccess: newItem => {
@@ -37,8 +33,14 @@ export function useMenuItems() {
       ]);
     },
   });
-
-  const updateMutation = useMutation<MobileMenuItem, Error, { id: number; data: any }>({
+  const updateMutation = useMutation<
+    MobileMenuItem,
+    Error,
+    {
+      id: number;
+      data: any;
+    }
+  >({
     mutationFn: ({ id, data }) => updateMenuItem(id, data),
     onSuccess: updated => {
       queryClient.setQueryData<MobileMenuItem[] | undefined>(['menuItems'], old =>
@@ -46,7 +48,6 @@ export function useMenuItems() {
       );
     },
   });
-
   const deleteMutation = useMutation<void, Error, number>({
     mutationFn: id => deleteMenuItem(id),
     onSuccess: (_res, id) => {
@@ -55,7 +56,6 @@ export function useMenuItems() {
       );
     },
   });
-
   const uploadCsvMutation = useMutation<any, Error, any>({
     mutationFn: uploadMenuCSV,
     onSuccess: uploaded => {
@@ -65,7 +65,6 @@ export function useMenuItems() {
       ]);
     },
   });
-
   const handleCreateMenuItem = async (itemData: any) => {
     // Normalize create payload to match backend DTO (MenuItemCreate)
     const payload: any = {};
@@ -77,11 +76,9 @@ export function useMenuItems() {
       if (!Number.isNaN(p)) payload.price = p;
     }
     if (itemData.is_active != null) payload.is_active = !!itemData.is_active;
-
     const res = await createMutation.mutateAsync(payload);
     return res;
   };
-
   const handleUpdateMenuItem = async (id: number, itemData: any) => {
     // Build update payload only with fields allowed by MenuItemUpdate
     const payload: any = {};
@@ -95,7 +92,6 @@ export function useMenuItems() {
     }
     if ('is_active' in itemData && itemData.is_active != null)
       payload.is_active = !!itemData.is_active;
-
     // Some backend DTOs require is_active to be present; if caller didn't provide it, default
     // to the current value from cache so update payload is acceptable.
     if (!('is_active' in payload)) {
@@ -103,25 +99,20 @@ export function useMenuItems() {
       if (existing) payload.is_active = !!existing.is_active;
       else payload.is_active = true;
     }
-
     if (Object.keys(payload).length === 0) {
       // Nothing to update
       throw new Error('No valid fields provided to update');
     }
-
     const res = await updateMutation.mutateAsync({ id, data: payload });
     return res;
   };
-
   const handleDeleteMenuItem = async (id: number) => {
     await deleteMutation.mutateAsync(id);
   };
-
   const handleUploadCSV = async (file: any) => {
     const res = await uploadCsvMutation.mutateAsync(file);
     return res;
   };
-
   return useMemo(
     () => ({
       menuItems,

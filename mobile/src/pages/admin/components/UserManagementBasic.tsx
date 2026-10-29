@@ -1,24 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, LayoutAnimation, Platform, UIManager } from 'react-native';
-import { useEmployees } from '../hooks/useEmployees';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { LayoutAnimation, Platform, ScrollView, UIManager, View } from 'react-native';
+import type { Employee } from '../../../interfaces/admin';
 import {
-  Provider as PaperProvider,
-  Text,
   ActivityIndicator,
-  Button,
-  Chip,
-  Card,
-  IconButton,
-  Dialog,
-  Portal,
-  TextInput,
-  Snackbar,
-  Searchbar,
-  Divider,
   Badge,
-} from 'react-native-paper';
-
+  Button,
+  Card,
+  Chip,
+  Dialog,
+  Divider,
+  IconButton,
+  Portal,
+  Searchbar,
+  Snackbar,
+  Text,
+  useTheme,
+} from '../../../ui';
+import { adminErrorMessage } from '../employeeForm';
+import { useEmployees } from '../hooks/useEmployees';
+import EmployeeDialog from './EmployeeDialog';
 export default function UserManagementBasic() {
+  const theme = useTheme();
   const {
     employees,
     roles,
@@ -29,24 +31,26 @@ export default function UserManagementBasic() {
     removeEmployee,
     fetchEmployees,
   } = useEmployees();
-
   const [statusFilter, setStatusFilter] = useState<'active' | 'inactive'>('active');
   const [roleFilter, setRoleFilter] = useState<number | 'all'>('all');
   const [search, setSearch] = useState('');
-  const [snack, setSnack] = useState<{ visible: boolean; message: string }>({
+  const [snack, setSnack] = useState<{
+    visible: boolean;
+    message: string;
+  }>({
     visible: false,
     message: '',
   });
   const [editOpen, setEditOpen] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
-  const [form, setForm] = useState<{ name: string; email: string; role_id: number | null }>({
-    name: '',
-    email: '',
-    role_id: null,
-  });
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [deactivating, setDeactivating] = useState(false);
+  const [deactivateError, setDeactivateError] = useState('');
+  const deactivateBusy = useRef(false);
+  const closeDeactivate = () => {
+    if (!deactivateBusy.current) setConfirmId(null);
+  };
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
-
   const rows = useMemo(() => {
     const q = search.toLowerCase();
     return employees
@@ -55,86 +59,66 @@ export default function UserManagementBasic() {
       .filter(e => !q || e.name.toLowerCase().includes(q) || e.email.toLowerCase().includes(q))
       .map(e => ({ ...e, roleName: roles.find(r => r.role_id === e.role_id)?.name }));
   }, [employees, roles, statusFilter, roleFilter, search]);
-
   useEffect(() => {
     if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
       UIManager.setLayoutAnimationEnabledExperimental(true);
     }
   }, []);
-
   const onAdd = () => {
-    setEditId(null);
-    setForm({ name: '', email: '', role_id: roles[0]?.role_id ?? null });
+    setEditingEmployee(null);
     setEditOpen(true);
   };
-
   const onEdit = (id: number) => {
-    const e = employees.find(x => x.employee_id === id);
-    if (!e) return;
-    setEditId(id);
-    setForm({ name: e.name, email: e.email, role_id: e.role_id });
-    setEditOpen(true);
-  };
-
-  const onSave = async () => {
-    try {
-      if (!form.name || !form.email || !form.role_id) {
-        setSnack({ visible: true, message: 'Name, email, and role are required' });
-        return;
-      }
-      if (editId === null) {
-        await addEmployee({ name: form.name, email: form.email, role_id: form.role_id });
-        setSnack({ visible: true, message: 'Employee created' });
-      } else {
-        await editEmployee(editId, { name: form.name, email: form.email, role_id: form.role_id });
-        setSnack({ visible: true, message: 'Employee updated' });
-      }
-      setEditOpen(false);
-    } catch (e) {
-      setSnack({ visible: true, message: 'Failed to save employee' });
+    const employee = employees.find(row => row.employee_id === id);
+    if (employee) {
+      setEditingEmployee(employee);
+      setEditOpen(true);
     }
   };
-
   const onDeactivate = async (id: number) => {
+    if (deactivateBusy.current) return;
+    deactivateBusy.current = true;
+    setDeactivating(true);
+    setDeactivateError('');
     try {
       await removeEmployee(id);
+      setConfirmId(null);
       setSnack({ visible: true, message: 'Employee deactivated' });
-    } catch (e) {
-      setSnack({ visible: true, message: 'Failed to deactivate' });
+    } catch (failure) {
+      setDeactivateError(adminErrorMessage(failure));
+    } finally {
+      deactivateBusy.current = false;
+      setDeactivating(false);
     }
   };
-
   const toggleExpand = (id: number) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   };
-
   if (loading) {
     return (
-      <PaperProvider>
+      <>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 24 }}>
           <ActivityIndicator />
           <Text style={{ marginTop: 8 }}>Loading employees…</Text>
         </View>
-      </PaperProvider>
+      </>
     );
   }
-
   if (error) {
     return (
-      <PaperProvider>
+      <>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <Text>Error loading employees</Text>
           <Button mode="contained" style={{ marginTop: 12 }} onPress={() => fetchEmployees()}>
             Retry
           </Button>
         </View>
-      </PaperProvider>
+      </>
     );
   }
-
   return (
-    <PaperProvider>
+    <>
       <View style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
@@ -202,6 +186,7 @@ export default function UserManagementBasic() {
                   <IconButton
                     icon={expanded[r.employee_id] ? 'chevron-up' : 'chevron-down'}
                     onPress={() => toggleExpand(r.employee_id)}
+                    accessibilityLabel="More options"
                   />
                 )}
               />
@@ -218,9 +203,20 @@ export default function UserManagementBasic() {
                     {r.roleName || 'No role'}
                   </Chip>
                   <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
-                    <IconButton icon="pencil" onPress={() => onEdit(r.employee_id)} />
+                    <IconButton
+                      icon="pencil"
+                      onPress={() => onEdit(r.employee_id)}
+                      accessibilityLabel="Edit"
+                    />
                     {r.is_active && (
-                      <IconButton icon="account-off" onPress={() => setConfirmId(r.employee_id)} />
+                      <IconButton
+                        icon="account-off"
+                        onPress={() => {
+                          setDeactivateError('');
+                          setConfirmId(r.employee_id);
+                        }}
+                        accessibilityLabel="account off"
+                      />
                     )}
                   </View>
                 </View>
@@ -231,55 +227,48 @@ export default function UserManagementBasic() {
         </ScrollView>
 
         <Portal>
-          {/* Add/Edit dialog */}
-          <Dialog visible={editOpen} onDismiss={() => setEditOpen(false)}>
-            <Dialog.Title>{editId === null ? 'Add User' : 'Edit User'}</Dialog.Title>
-            <Dialog.Content>
-              <TextInput
-                label="Name"
-                mode="outlined"
-                style={{ marginBottom: 8 }}
-                value={form.name}
-                onChangeText={t => setForm(prev => ({ ...prev, name: t }))}
-              />
-              <TextInput
-                label="Email"
-                mode="outlined"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                style={{ marginBottom: 8 }}
-                value={form.email}
-                onChangeText={t => setForm(prev => ({ ...prev, email: t }))}
-              />
-              <Text style={{ marginBottom: 6 }}>Role</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                {roles.map(r => (
-                  <Chip
-                    key={r.role_id ?? `role-${r.name}`}
-                    selected={form.role_id === r.role_id}
-                    onPress={() => setForm(prev => ({ ...prev, role_id: r.role_id as number }))}
-                    style={{ marginRight: 6, marginBottom: 6 }}
-                  >
-                    {r.name}
-                  </Chip>
-                ))}
-              </View>
-            </Dialog.Content>
-            <Dialog.Actions>
-              <Button onPress={() => setEditOpen(false)}>Cancel</Button>
-              <Button onPress={onSave}>Save</Button>
-            </Dialog.Actions>
-          </Dialog>
+          {editOpen && (
+            <EmployeeDialog
+              employee={editingEmployee}
+              roles={roles}
+              addEmployee={addEmployee}
+              editEmployee={editEmployee}
+              onClose={() => setEditOpen(false)}
+              onSaved={() => {
+                setSnack({
+                  visible: true,
+                  message: editingEmployee ? 'Employee updated' : 'Employee created',
+                });
+                setEditOpen(false);
+              }}
+            />
+          )}
 
           {/* Deactivate confirm */}
-          <Dialog visible={confirmId !== null} onDismiss={() => setConfirmId(null)}>
+          <Dialog
+            visible={confirmId !== null}
+            dismissable={!deactivating}
+            dismissableBackButton={!deactivating}
+            onDismiss={closeDeactivate}
+          >
             <Dialog.Title>Deactivate User</Dialog.Title>
             <Dialog.Content>
               <Text>Are you sure you want to deactivate this user?</Text>
+              {!!deactivateError && (
+                <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>
+                  {deactivateError}
+                </Text>
+              )}
             </Dialog.Content>
             <Dialog.Actions>
-              <Button onPress={() => setConfirmId(null)}>Cancel</Button>
-              <Button onPress={() => confirmId !== null && onDeactivate(confirmId)}>
+              <Button disabled={deactivating} onPress={closeDeactivate}>
+                Cancel
+              </Button>
+              <Button
+                disabled={deactivating}
+                loading={deactivating}
+                onPress={() => confirmId !== null && onDeactivate(confirmId)}
+              >
                 Deactivate
               </Button>
             </Dialog.Actions>
@@ -294,6 +283,6 @@ export default function UserManagementBasic() {
           </Snackbar>
         </Portal>
       </View>
-    </PaperProvider>
+    </>
   );
 }

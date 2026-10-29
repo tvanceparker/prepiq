@@ -1,30 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { useTheme } from 'react-native-paper';
-import { useForecastAccuracy } from '../hooks/useForecastAccuracy';
-import DateSelector from '../../../components/DateSelector';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import Svg from 'react-native-svg';
-import { VictoryChart, VictoryLine, VictoryAxis, VictoryTheme } from 'victory-native';
-
-const COLORS = [
-  '#2563eb',
-  '#ef4444',
-  '#f59e0b',
-  '#10b981',
-  '#8b5cf6',
-  '#06b6d4',
-  '#f97316',
-  '#a78bfa',
-  '#60a5fa',
-  '#84cc16',
-  '#fb7185',
-  '#34d399',
-];
-function generateHueColor(i: number) {
-  const h = (i * 137.508) % 360;
-  return `hsl(${Math.round(h)},70%,45%)`;
-}
-
+import { VictoryAxis, VictoryChart, VictoryLine } from 'victory-native';
+import DateSelector from '../../../components/DateSelector';
+import { ActivityIndicator, Text, TouchableOpacity, createValues, useTheme } from '../../../ui';
+import { chartSummary } from '../../../ui/chartData';
+import { ChartFrame, victoryTheme } from '../../../ui/charts';
+import { accuracyPercent, forecastAccuracySeries } from '../../../utils/forecastAccuracy';
+import { useForecastAccuracy } from '../hooks/useForecastAccuracy';
+const useCOLORS = createValues(theme => [...theme.colors.chart]);
 function formatDate(d: Date) {
   return d.toISOString().split('T')[0];
 }
@@ -33,24 +17,21 @@ function daysAgo(n: number) {
   d.setDate(d.getDate() - n);
   return d;
 }
-
 function getForecastSourceLabel(forecastState: any) {
   return forecastState?.forecast_source_type === 'eod' ? 'EOD' : 'On-demand';
 }
-
 function formatForecastTimestamp(value: string | null) {
   if (!value) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed.toLocaleString();
 }
-
 function formatConfidence(value?: number | null) {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   return `${Math.round(value * 100)}% confidence`;
 }
-
 export default function ForecastAccuracyBasicMobile() {
+  const COLORS = useCOLORS();
   const theme = useTheme();
   const [startDate, setStartDate] = useState(formatDate(daysAgo(7)));
   const [endDate, setEndDate] = useState(formatDate(new Date()));
@@ -66,7 +47,6 @@ export default function ForecastAccuracyBasicMobile() {
     loading,
     error,
   } = useForecastAccuracy(startDate, endDate);
-
   const allMenuItems = useMemo(() => {
     const combined = [...chartData, ...tableData, ...computedData];
     return Array.from(
@@ -77,32 +57,16 @@ export default function ForecastAccuracyBasicMobile() {
     if (!selectedMenuItemIds.length && allMenuItems.length)
       setSelectedMenuItemIds(allMenuItems.map(([id]) => id));
   }, [allMenuItems, selectedMenuItemIds]);
-
   // build color map for menu items
   const colorMap = useMemo(() => {
     const m: Record<string, string> = {};
     allMenuItems.forEach(([id, name], idx) => {
-      m[name] = COLORS[idx % COLORS.length] || generateHueColor(idx);
+      m[name] = COLORS[idx % COLORS.length] || COLORS[idx % COLORS.length];
     });
     return m;
-  }, [allMenuItems]);
-
-  // group chart data by date for VictoryLine series
-  // Convert error% -> accuracy% (accuracy = 100 - error)
-  const grouped = useMemo(() => {
-    const g: Record<string, any> = {};
-    filteredChartData.forEach((p: any) => {
-      const d = p.date;
-      if (!d) return;
-      if (!g[d]) g[d] = { date: d };
-      const rawError = Number(p.error_percentage ?? 0);
-      const acc = 100 - rawError;
-      const clamped = Math.max(0, Math.min(100, acc));
-      g[d][p.menu_item_name] = clamped;
-    });
-    return Object.values(g).sort((a: any, b: any) => a.date.localeCompare(b.date));
-  }, [filteredChartData]);
-
+  }, [allMenuItems, COLORS]);
+  const series = useMemo(() => forecastAccuracySeries(filteredChartData), [filteredChartData]);
+  const hasPlottedAccuracy = series.some(item => item.points.some(point => point.y !== null));
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <Text style={{ fontSize: 20, fontWeight: '600', marginBottom: 12 }}>Forecast Accuracy</Text>
@@ -116,9 +80,9 @@ export default function ForecastAccuracyBasicMobile() {
                 ? theme.colors.outline
                 : forecastState.forecast_status === 'failed'
                   ? theme.colors.error
-                  : '#d97706',
+                  : theme.colors.warning,
             padding: 12,
-            borderRadius: 12,
+            borderRadius: 5,
             marginBottom: 12,
           }}
         >
@@ -173,7 +137,7 @@ export default function ForecastAccuracyBasicMobile() {
                 : theme.colors.surfaceVariant,
               paddingVertical: 6,
               paddingHorizontal: 10,
-              borderRadius: 20,
+              borderRadius: 5,
               marginRight: 8,
             }}
           >
@@ -199,67 +163,76 @@ export default function ForecastAccuracyBasicMobile() {
             style={{
               backgroundColor: theme.colors.surface,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: 5,
               marginBottom: 16,
             }}
           >
             <Text style={{ fontWeight: '600', marginBottom: 8 }}>Forecast Accuracy Percentage</Text>
-            {grouped.length === 0 ? (
+            {!hasPlottedAccuracy ? (
               <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>No data</Text>
             ) : (
               <>
-                <Svg height={240} width="100%" viewBox="0 0 400 240">
-                  <VictoryChart
-                    standalone={false}
-                    width={400}
-                    height={240}
-                    theme={VictoryTheme.material}
-                    domain={{ y: [0, 100] }}
-                  >
-                    <VictoryAxis
-                      tickFormat={t => String(t).slice(5)}
-                      style={{ tickLabels: { fontSize: 10 } }}
-                    />
-                    <VictoryAxis
-                      dependentAxis
-                      tickFormat={v => `${Number(v).toFixed(1)}%`}
-                      style={{ tickLabels: { fontSize: 10 } }}
-                    />
-                    {Object.keys(grouped[0])
-                      .filter(k => k !== 'date')
-                      .map((key, idx) => (
+                <ChartFrame
+                  label="Forecast accuracy"
+                  summary={chartSummary(
+                    filteredChartData.map((point: any) => ({
+                      label: point.menu_item_name + ' on ' + point.date,
+                      value: accuracyPercent(point.error_percentage) ?? NaN,
+                    })),
+                    '%'
+                  )}
+                >
+                  <Svg height={240} width="100%" viewBox="0 0 400 240">
+                    <VictoryChart
+                      standalone={false}
+                      width={400}
+                      height={240}
+                      domain={{ y: [0, 100] }}
+                      theme={victoryTheme(theme)}
+                    >
+                      <VictoryAxis
+                        tickFormat={t => String(t).slice(5)}
+                        style={{ tickLabels: { fontSize: 12 } }}
+                      />
+                      <VictoryAxis
+                        dependentAxis
+                        tickFormat={v => `${Number(v).toFixed(1)}%`}
+                        style={{ tickLabels: { fontSize: 12 } }}
+                      />
+                      {series.map((item, idx) => (
                         <VictoryLine
-                          key={key}
-                          data={grouped.map((r: any) => ({ x: r.date, y: Number(r[key] || 0) }))}
-                          style={{ data: { stroke: colorMap[key] || generateHueColor(idx) } }}
+                          key={item.key}
+                          data={item.points}
+                          style={{
+                            data: { stroke: colorMap[item.label] || COLORS[idx % COLORS.length] },
+                          }}
                         />
                       ))}
-                  </VictoryChart>
-                </Svg>
+                    </VictoryChart>
+                  </Svg>
+                </ChartFrame>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={{ marginTop: 8 }}
                 >
-                  {Object.keys(grouped[0])
-                    .filter(k => k !== 'date')
-                    .map((key, i) => (
+                  {series.map((item, i) => (
+                    <View
+                      key={item.key}
+                      style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}
+                    >
                       <View
-                        key={key}
-                        style={{ flexDirection: 'row', alignItems: 'center', marginRight: 12 }}
-                      >
-                        <View
-                          style={{
-                            width: 12,
-                            height: 12,
-                            backgroundColor: colorMap[key] || generateHueColor(i),
-                            borderRadius: 3,
-                            marginRight: 6,
-                          }}
-                        />
-                        <Text style={{ fontSize: 12 }}>{key}</Text>
-                      </View>
-                    ))}
+                        style={{
+                          width: 12,
+                          height: 12,
+                          backgroundColor: colorMap[item.label] || COLORS[i % COLORS.length],
+                          borderRadius: 3,
+                          marginRight: 6,
+                        }}
+                      />
+                      <Text style={{ fontSize: 12 }}>{item.label}</Text>
+                    </View>
+                  ))}
                 </ScrollView>
               </>
             )}
@@ -268,7 +241,7 @@ export default function ForecastAccuracyBasicMobile() {
             style={{
               backgroundColor: theme.colors.surface,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: 5,
               marginBottom: 16,
             }}
           >
@@ -278,10 +251,7 @@ export default function ForecastAccuracyBasicMobile() {
                 <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>No rows.</Text>
               )}
               {filteredTableData.map((row: any, i: number) => {
-                const rawError = Number(
-                  row.error_percentage ?? row.error ?? row.accuracy_percent ?? row.accuracy ?? 0
-                );
-                const acc = Math.max(0, Math.min(100, 100 - rawError));
+                const acc = accuracyPercent(row.error_percentage);
                 return (
                   <View
                     key={i}
@@ -294,9 +264,9 @@ export default function ForecastAccuracyBasicMobile() {
                   >
                     <Text style={{ flex: 1 }}>{row.menu_item_name}</Text>
                     <Text style={{ width: 120 }}>{row.date ?? ''}</Text>
-                    <Text
-                      style={{ width: 60, textAlign: 'right', fontWeight: '600' }}
-                    >{`${acc.toFixed(1)}%`}</Text>
+                    <Text style={{ width: 60, textAlign: 'right', fontWeight: '600' }}>
+                      {acc === null ? 'Unavailable' : `${acc.toFixed(1)}%`}
+                    </Text>
                   </View>
                 );
               })}

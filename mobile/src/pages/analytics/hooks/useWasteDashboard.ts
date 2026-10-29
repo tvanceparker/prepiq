@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { WasteAnalyticsResponse, WasteInsight } from '../../../interfaces/analytics';
+import { useState } from 'react';
 import { getWasteAnalytics } from '../../../api/analytics';
+import { WasteAnalyticsResponse, WasteInsight } from '../../../interfaces/analytics';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const today = new Date();
@@ -21,21 +21,11 @@ export function useWasteDashboard() {
 
   const data = query.data;
 
-  const filteredTrend = useMemo(() => {
-    if (!data) return [];
-    if (typeFilter === 'all') return data.trend;
-    const typeEntry = data.by_type.find(b => b.usage_type === typeFilter);
-    if (!typeEntry) return data.trend;
-    const ratio =
-      typeEntry.total_cost && data.total_waste_cost
-        ? typeEntry.total_cost / data.total_waste_cost
-        : 0;
-    return data.trend.map(p => ({
-      ...p,
-      total_cost: p.total_cost * ratio,
-      total_quantity: p.total_quantity * ratio,
-    }));
-  }, [data, typeFilter]);
+  // The server provides all-type daily totals, not daily totals for each usage type.
+  const filteredTrend = data?.trend || [];
+  const filteredTypes = (data?.by_type || []).filter(
+    row => typeFilter === 'all' || row.usage_type === typeFilter
+  );
 
   const insights: WasteInsight[] = data?.insights || [];
 
@@ -57,6 +47,7 @@ export function useWasteDashboard() {
     query,
     data,
     filteredTrend,
+    filteredTypes,
     insights,
     setQuickRange,
   };

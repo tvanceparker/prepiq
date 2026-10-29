@@ -1,19 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, RefreshControl, Image, Linking, Pressable } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Linking, RefreshControl, ScrollView, View } from 'react-native';
+import type { RestaurantSettings } from '../../../interfaces/settings';
 import {
   ActivityIndicator,
-  Text,
-  Chip,
-  Snackbar,
-  Card,
   Avatar,
-  useTheme,
+  Card,
+  Chip,
   Divider,
-} from 'react-native-paper';
+  Pressable,
+  Snackbar,
+  Text,
+  useTheme,
+} from '../../../ui';
 import { useRestaurantSettings } from '../hooks/useRestaurantSettings';
 import BasicRestaurantSettingsModal from './BasicRestaurantSettingsModal';
-import type { RestaurantSettings } from '../../../interfaces/settings';
-
 export default function ProRestaurantSettingsMobile() {
   const { settings, loading, error, saveSettings, saving, refetch, isFetching } =
     useRestaurantSettings();
@@ -21,25 +21,25 @@ export default function ProRestaurantSettingsMobile() {
   const primary = theme.colors.primary;
   const secondary = (theme as any).colors?.secondary || primary;
   const tertiary = (theme as any).colors?.tertiary || secondary;
-  const surfaceVariant = (theme as any).colors?.surfaceVariant || '#f1f1f1';
-  const onSurfaceVariant = (theme as any).colors?.onSurfaceVariant || '#555';
-  const outline = (theme as any).colors?.outline || '#d0d0d0';
+  const surfaceVariant = (theme as any).colors?.surfaceVariant || theme.colors.surfaceVariant;
+  const onSurfaceVariant = (theme as any).colors?.onSurfaceVariant || theme.colors.onSurfaceVariant;
+  const outline = (theme as any).colors?.outline || theme.colors.outline;
   const [visible, setVisible] = useState(false);
   const [formData, setFormData] = useState<any | null>(null);
-  const [snack, setSnack] = useState<{ visible: boolean; message: string }>({
+  const [snack, setSnack] = useState<{
+    visible: boolean;
+    message: string;
+  }>({
     visible: false,
     message: '',
   });
-
   const withDefaults = (data: RestaurantSettings) => ({
     ...data,
     inventory_deduction_mode: data.inventory_deduction_mode ?? 'eod',
   });
-
   useEffect(() => {
     if (settings && visible && !formData) setFormData(withDefaults(settings));
   }, [settings, visible, formData]);
-
   const open = () => {
     setFormData(settings ? withDefaults(settings) : null);
     setVisible(true);
@@ -49,7 +49,6 @@ export default function ProRestaurantSettingsMobile() {
   };
   const updateField = (field: string, value: any) =>
     setFormData((s: any) => ({ ...(s || {}), [field]: value }));
-
   const handleSave = async () => {
     try {
       await saveSettings(formData);
@@ -60,7 +59,6 @@ export default function ProRestaurantSettingsMobile() {
       setSnack({ visible: true, message: 'Failed to save settings' });
     }
   };
-
   const cards = useMemo(
     () => [
       {
@@ -108,9 +106,9 @@ export default function ProRestaurantSettingsMobile() {
       tertiary,
       outline,
       theme.colors.error,
+      theme,
     ]
   );
-
   const mapUrl = useMemo(() => {
     if (!settings?.latitude || !settings?.longitude) return null;
     const lat = settings.latitude;
@@ -119,7 +117,6 @@ export default function ProRestaurantSettingsMobile() {
     const size = '600x300';
     return `https://staticmap.openstreetmap.de/staticmap.php?center=${lat},${lng}&zoom=${zoom}&size=${size}&markers=${lat},${lng},red-pushpin`;
   }, [settings?.latitude, settings?.longitude]);
-
   if (loading)
     return (
       <View style={{ padding: 16, alignItems: 'center' }}>
@@ -137,7 +134,6 @@ export default function ProRestaurantSettingsMobile() {
       </View>
     );
   if (!settings) return null;
-
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16 }}
@@ -168,7 +164,7 @@ export default function ProRestaurantSettingsMobile() {
         <Card style={{ marginBottom: 16, overflow: 'hidden' }}>
           <Image
             source={{ uri: mapUrl }}
-            style={{ width: '100%', height: 200, borderRadius: 8 }}
+            style={{ width: '100%', height: 200, borderRadius: 5 }}
             resizeMode="cover"
           />
         </Card>
@@ -204,7 +200,7 @@ export default function ProRestaurantSettingsMobile() {
                           variant="labelSmall"
                           style={{
                             color: onSurfaceVariant,
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: '500',
                             marginBottom: 3,
                           }}

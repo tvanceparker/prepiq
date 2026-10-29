@@ -1,7 +1,22 @@
+import { createStyles, createValues } from '../../ui';
 // src/pages/inventory/PurchaseOrders.tsx
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useCallback, useContext, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, SectionList, View } from 'react-native';
+import { AuthContext } from '../../contexts/AuthContext';
+import {
+  useIngredientStockLevels,
+  useIngredientSuppliers,
+  usePOSuggestions,
+  usePurchaseOrders,
+} from '../../hooks/usePurchaseOrders';
+import {
+  IngredientStockLevel,
+  IngredientSupplierOption,
+  PurchaseOrder,
+  PurchaseOrderItem,
+  PurchaseOrderStatus,
+} from '../../interfaces/inventory';
 import {
   ActivityIndicator,
   Button,
@@ -19,21 +34,7 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import { AuthContext } from '../../contexts/AuthContext';
-import {
-  useIngredientStockLevels,
-  useIngredientSuppliers,
-  usePOSuggestions,
-  usePurchaseOrders,
-} from '../../hooks/usePurchaseOrders';
-import {
-  IngredientStockLevel,
-  IngredientSupplierOption,
-  PurchaseOrder,
-  PurchaseOrderItem,
-  PurchaseOrderStatus,
-} from '../../interfaces/inventory';
+} from '../../ui';
 import {
   IngredientCartItem,
   POIngredientBrowser,
@@ -45,22 +46,17 @@ import {
 } from './components/po-wizard';
 import { usePurchaseOrderReceipt } from './hooks/usePurchaseOrderReceipt';
 import { formatReceiptSummary } from './receiving';
-
 interface POSection {
   title: string;
   status: PurchaseOrderStatus;
   data: PurchaseOrder[];
 }
-
 type WizardStep = 0 | 1;
 const WIZARD_STEPS = ['Method', 'Build'];
-
 const getForecastSourceLabel = (forecastSourceType: 'eod' | 'on_demand') =>
   forecastSourceType === 'eod' ? 'EOD' : 'On-demand';
-
 const getSupplierGroupKey = (supplierId?: number | null) =>
   supplierId === null || supplierId === undefined ? 'unspecified' : String(supplierId);
-
 const getSupplierLabel = (supplierName?: string | null, supplierId?: number | null): string => {
   if (supplierName) {
     return supplierName;
@@ -70,29 +66,28 @@ const getSupplierLabel = (supplierName?: string | null, supplierId?: number | nu
   }
   return `Supplier ${supplierId}`;
 };
-
-const getForecastStatusTone = (status: 'ready' | 'stale' | 'degraded' | 'failed') => {
-  switch (status) {
-    case 'ready':
-      return '#2e7d32';
-    case 'stale':
-      return '#ed6c02';
-    case 'degraded':
-      return '#d9822b';
-    case 'failed':
-      return '#d32f2f';
-    default:
-      return '#6b7280';
+const useGetForecastStatusTone = createValues(
+  theme => (status: 'ready' | 'stale' | 'degraded' | 'failed') => {
+    switch (status) {
+      case 'ready':
+        return theme.colors.success;
+      case 'stale':
+        return theme.colors.warning;
+      case 'degraded':
+        return theme.colors.warning;
+      case 'failed':
+        return theme.colors.error;
+      default:
+        return theme.colors.onSurfaceVariant;
+    }
   }
-};
-
+);
 const formatExplanationValue = (value: number | null | undefined): string => {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return 'n/a';
   }
   return Number.isInteger(value) ? String(value) : Number(value).toFixed(2);
 };
-
 const formatSelectionRule = (rule?: string | null): string => {
   if (rule === 'preferred_lowest_priority') {
     return 'preferred supplier rule';
@@ -102,7 +97,6 @@ const formatSelectionRule = (rule?: string | null): string => {
   }
   return rule || 'supplier rule';
 };
-
 const getOrderSourceLabel = (sourceType?: 'manual' | 'suggestion' | 'eod_auto' | null): string => {
   if (sourceType === 'eod_auto') {
     return 'EOD draft';
@@ -112,7 +106,6 @@ const getOrderSourceLabel = (sourceType?: 'manual' | 'suggestion' | 'eod_auto' |
   }
   return 'Manual order';
 };
-
 const getExplanationEmptyState = (sourceType?: 'manual' | 'suggestion' | 'eod_auto' | null) => {
   if (sourceType === 'manual') {
     return 'This order was built manually, so no reorder explanation was captured.';
@@ -125,7 +118,6 @@ const getExplanationEmptyState = (sourceType?: 'manual' | 'suggestion' | 'eod_au
   }
   return 'No explanation available for this order yet.';
 };
-
 const getReviewItemWarnings = (
   flags?: {
     lead_time_source: string;
@@ -140,7 +132,6 @@ const getReviewItemWarnings = (
   if (!flags) {
     return [];
   }
-
   const warnings: string[] = [];
   if (flags.lead_time_source !== 'supplier') warnings.push('lead time fallback');
   if (flags.moq_source !== 'supplier') warnings.push('MOQ fallback');
@@ -151,26 +142,24 @@ const getReviewItemWarnings = (
   if (flags.abc_defaulted) warnings.push('ABC defaulted to C');
   return warnings;
 };
-
 export default function PurchaseOrders(): React.JSX.Element {
+  const styles = useStyles();
+  const getForecastStatusTone = useGetForecastStatusTone();
   const theme = useTheme();
   const { tier } = useContext(AuthContext) || {};
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<PurchaseOrderStatus | 'all'>('all');
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null);
-
   // Unified Wizard State
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<WizardStep>(0);
   const [wizardMode, setWizardMode] = useState<WizardMode | null>(null);
-
   // Supplier mode state
   const [useCachedForecast, setUseCachedForecast] = useState(true);
   const [horizonDays, setHorizonDays] = useState(7);
   const [selectedItems, setSelectedItems] = useState<Map<string, number>>(new Map());
   const [expandedSuppliers, setExpandedSuppliers] = useState<Set<string>>(new Set());
-
   // Ingredient mode state
   const [selectedIngredient, setSelectedIngredient] = useState<IngredientStockLevel | null>(null);
   const [ingredientSupplier, setIngredientSupplier] = useState<IngredientSupplierOption | null>(
@@ -178,15 +167,12 @@ export default function PurchaseOrders(): React.JSX.Element {
   );
   const [ingredientQty, setIngredientQty] = useState(1);
   const [cartItems, setCartItems] = useState<IngredientCartItem[]>([]);
-
   // Notes
   const [orderNotes, setOrderNotes] = useState('');
-
   // Inline item editing
   const [editingItem, setEditingItem] = useState<PurchaseOrderItem | null>(null);
   const [editQty, setEditQty] = useState('');
   const [snackbar, setSnackbar] = useState({ open: false, message: '' });
-
   // Queries & hooks
   const {
     orders: purchaseOrders,
@@ -204,7 +190,6 @@ export default function PurchaseOrders(): React.JSX.Element {
   } = usePurchaseOrders({
     status: statusFilter !== 'all' ? statusFilter : undefined,
   });
-
   const {
     lastEodDate,
     generateSuggestions,
@@ -214,15 +199,12 @@ export default function PurchaseOrders(): React.JSX.Element {
     creating,
     reset: resetSuggestions,
   } = usePOSuggestions();
-
   const { stockLevels, loading: stockLoading } = useIngredientStockLevels(
     wizardOpen && wizardMode === 'ingredient'
   );
-
   const { suppliers: ingredientSuppliers, loading: suppliersLoading } = useIngredientSuppliers(
     selectedIngredient?.ingredient_id ?? null
   );
-
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -232,7 +214,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       setRefreshing(false);
     }
   }, [refresh]);
-
   const showToast = (message: string) => setSnackbar({ open: true, message });
   const {
     receiptDraft,
@@ -247,7 +228,6 @@ export default function PurchaseOrders(): React.JSX.Element {
     notify: showToast,
     onReceived: () => setSelectedPO(null),
   });
-
   // Filter POs
   const filteredPOs = useMemo(() => {
     if (!searchQuery) return purchaseOrders;
@@ -257,18 +237,15 @@ export default function PurchaseOrders(): React.JSX.Element {
         po.order_id?.toString().includes(query) || po.supplier_name?.toLowerCase().includes(query)
     );
   }, [purchaseOrders, searchQuery]);
-
   // Group by status
   const sections: POSection[] = useMemo(() => {
     const statusOrder: PurchaseOrderStatus[] = ['cart', 'pending', 'delivered', 'cancelled'];
     const grouped: Record<string, PurchaseOrder[]> = {};
-
     filteredPOs.forEach(po => {
       const status = po.status || 'pending';
       if (!grouped[status]) grouped[status] = [];
       grouped[status].push(po);
     });
-
     return statusOrder
       .filter(status => grouped[status]?.length > 0)
       .map(status => ({
@@ -277,7 +254,6 @@ export default function PurchaseOrders(): React.JSX.Element {
         data: grouped[status],
       }));
   }, [filteredPOs]);
-
   // Keep selected PO in sync with latest query data
   React.useEffect(() => {
     if (!selectedPO) return;
@@ -286,29 +262,26 @@ export default function PurchaseOrders(): React.JSX.Element {
       setSelectedPO(next);
     }
   }, [purchaseOrders, selectedPO]);
-
   React.useEffect(() => {
     if (!selectedPO && editingItem) {
       closeItemEditor();
     }
   }, [selectedPO, editingItem]);
-
   // Status color helper
   const getStatusColor = (status: PurchaseOrderStatus): string => {
     switch (status) {
       case 'cart':
-        return '#9e9e9e';
+        return theme.colors.onSurfaceVariant;
       case 'pending':
-        return '#ff9800';
+        return theme.colors.warning;
       case 'delivered':
-        return '#4caf50';
+        return theme.colors.success;
       case 'cancelled':
-        return '#f44336';
+        return theme.colors.error;
       default:
-        return '#9e9e9e';
+        return theme.colors.onSurfaceVariant;
     }
   };
-
   // Handle status update
   const handleStatusUpdate = async (poId: number, newStatus: PurchaseOrderStatus) => {
     const result = await updateStatus({ orderId: poId, status: newStatus });
@@ -329,18 +302,15 @@ export default function PurchaseOrders(): React.JSX.Element {
     }
     setSelectedPO(null);
   };
-
   const openItemEditor = (item: PurchaseOrderItem) => {
     if (!selectedPO || selectedPO.status !== 'cart') return;
     setEditingItem(item);
     setEditQty(item.quantity_ordered.toString());
   };
-
   const closeItemEditor = () => {
     setEditingItem(null);
     setEditQty('');
   };
-
   const handleSaveItemEdit = async () => {
     if (!selectedPO || !editingItem) return;
     const qtyNum = Number(editQty);
@@ -355,7 +325,6 @@ export default function PurchaseOrders(): React.JSX.Element {
           quantity_ordered: qtyNum,
         },
       });
-
       // Optimistic local update for the open modal
       setSelectedPO(prev => {
         if (!prev) return prev;
@@ -376,17 +345,14 @@ export default function PurchaseOrders(): React.JSX.Element {
               : prev.total_order_price,
         };
       });
-
       closeItemEditor();
     } catch (err) {
       console.error('Failed to update item', err);
     }
   };
-
   const handleNudgeDraftItemQty = async (item: PurchaseOrderItem, delta: number) => {
     if (!selectedPO) return;
     const nextQty = Math.max(1, Number(item.quantity_ordered) + delta);
-
     try {
       const result = await updateItem({
         orderId: selectedPO.order_id,
@@ -395,7 +361,6 @@ export default function PurchaseOrders(): React.JSX.Element {
           quantity_ordered: nextQty,
         },
       });
-
       setSelectedPO(prev => {
         if (!prev) return prev;
         return {
@@ -419,16 +384,13 @@ export default function PurchaseOrders(): React.JSX.Element {
       console.error('Failed to update item quantity', err);
     }
   };
-
   const handleRemoveDraftItem = async (item: PurchaseOrderItem) => {
     if (!selectedPO) return;
-
     try {
       const result = await removeItem({
         orderId: selectedPO.order_id,
         orderItemId: item.order_item_id,
       });
-
       setSelectedPO(prev => {
         if (!prev) return prev;
         return {
@@ -444,7 +406,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       console.error('Failed to remove draft item', err);
     }
   };
-
   // Wizard helpers
   const closeWizard = useCallback(() => {
     setWizardOpen(false);
@@ -458,19 +419,16 @@ export default function PurchaseOrders(): React.JSX.Element {
     setCartItems([]);
     setOrderNotes('');
   }, [resetSuggestions]);
-
   const openWizard = useCallback(() => {
     setWizardOpen(true);
     setWizardStep(0);
     setWizardMode(null);
   }, []);
-
   const openSupplierPreviewWizard = useCallback(() => {
     setWizardOpen(true);
     setWizardStep(1);
     setWizardMode('supplier');
   }, []);
-
   const openReorderPreviewWorkspace = useCallback(() => {
     setUseCachedForecast(true);
     resetSuggestions();
@@ -478,14 +436,12 @@ export default function PurchaseOrders(): React.JSX.Element {
     setExpandedSuppliers(new Set());
     openSupplierPreviewWizard();
   }, [openSupplierPreviewWizard, resetSuggestions]);
-
   const handleRunFreshReorderPreview = useCallback(async () => {
     setUseCachedForecast(false);
     resetSuggestions();
     setSelectedItems(new Map());
     setExpandedSuppliers(new Set());
     openSupplierPreviewWizard();
-
     try {
       const result = await generateSuggestions({ horizonDays, useCachedForecast: false });
       const allItems = new Map<string, number>();
@@ -506,7 +462,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       console.error('Failed to generate fresh preview suggestions:', error);
     }
   }, [generateSuggestions, horizonDays, openSupplierPreviewWizard, resetSuggestions]);
-
   // Generate suggestions
   const handleGenerateSuggestions = async () => {
     try {
@@ -529,7 +484,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       console.error('Failed to generate suggestions:', error);
     }
   };
-
   // Create POs from selected suggestions
   const handleCreateFromSuggestions = async () => {
     if (!suggestions) return;
@@ -543,7 +497,6 @@ export default function PurchaseOrders(): React.JSX.Element {
         });
       }
     });
-
     try {
       await createFromSuggestions({
         suggestions: selectedItemsList,
@@ -555,14 +508,12 @@ export default function PurchaseOrders(): React.JSX.Element {
       console.error('Failed to create orders:', error);
     }
   };
-
   const wizardDescriptor =
     wizardStep === 0
       ? 'Choose how you want to build the draft, then move into a focused order workspace.'
       : wizardMode === 'supplier'
         ? 'Review forecast-driven lines while the live draft stays visible before you save it.'
         : 'Assemble a supplier-grouped draft with ingredient-level control before you save it.';
-
   // Create ingredient order
   const handleAddToCart = (item: IngredientCartItem) => {
     setCartItems(prev => {
@@ -579,7 +530,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       return [...prev, item];
     });
   };
-
   const handleUpdateCartItemQty = (ingredientId: number, supplierId: number, qtyPacks: number) => {
     setCartItems(prev =>
       prev.map(item =>
@@ -589,7 +539,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       )
     );
   };
-
   const handleRemoveCartItem = (ingredientId: number, supplierId: number) => {
     setCartItems(prev =>
       prev.filter(
@@ -601,7 +550,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       )
     );
   };
-
   const handleCreateIngredientOrders = async () => {
     if (cartItems.length === 0) return;
     const grouped = new Map<number, IngredientCartItem[]>();
@@ -610,7 +558,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       list.push(item);
       grouped.set(item.supplier.supplier_id, list);
     });
-
     try {
       for (const [supplierId, items] of grouped.entries()) {
         const first = items[0];
@@ -636,14 +583,12 @@ export default function PurchaseOrders(): React.JSX.Element {
       console.error('Failed to create order:', error);
     }
   };
-
   // Calculate totals for review
   const reviewTotals = useMemo(() => {
     if (!suggestions) return { itemCount: 0, total: 0, supplierCount: 0 };
     let total = 0;
     let itemCount = 0;
     const supplierSet = new Set<string>();
-
     suggestions.all_items.forEach(item => {
       const key = `${getSupplierGroupKey(item.supplier_id)}-${item.ingredient_id}`;
       if (selectedItems.has(key)) {
@@ -653,24 +598,19 @@ export default function PurchaseOrders(): React.JSX.Element {
         supplierSet.add(getSupplierGroupKey(item.supplier_id));
       }
     });
-
     return { itemCount, total, supplierCount: supplierSet.size };
   }, [suggestions, selectedItems]);
-
   const ingredientReviewTotals = useMemo(() => {
     const supplierSet = new Set<number>();
     let total = 0;
     let itemCount = 0;
-
     cartItems.forEach(item => {
       supplierSet.add(item.supplier.supplier_id);
       itemCount += 1;
       total += item.qtyPacks * item.supplier.pack_size * item.supplier.unit_price;
     });
-
     return { supplierCount: supplierSet.size, itemCount, total };
   }, [cartItems]);
-
   // Status counts
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { all: purchaseOrders.length };
@@ -680,7 +620,6 @@ export default function PurchaseOrders(): React.JSX.Element {
     });
     return counts;
   }, [purchaseOrders]);
-
   // Navigation helpers
   const canProceed = () => {
     if (wizardStep === 0) return wizardMode !== null;
@@ -690,20 +629,17 @@ export default function PurchaseOrders(): React.JSX.Element {
     }
     return true;
   };
-
   const handleNext = () => {
     if (wizardStep === 0) {
       setWizardStep(1);
     }
   };
-
   const handleBack = () => {
     if (wizardStep === 1) {
       setWizardStep(0);
       resetSuggestions();
     }
   };
-
   const handleCreate = () => {
     if (wizardMode === 'supplier') {
       handleCreateFromSuggestions();
@@ -711,7 +647,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       handleCreateIngredientOrders();
     }
   };
-
   // Render section header
   const renderSectionHeader = ({ section }: { section: POSection }) => (
     <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}>
@@ -724,7 +659,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       </Chip>
     </View>
   );
-
   // Render PO item
   const renderItem = ({ item }: { item: PurchaseOrder }) => (
     <Card style={styles.card} mode="outlined" onPress={() => setSelectedPO(item)}>
@@ -784,13 +718,11 @@ export default function PurchaseOrders(): React.JSX.Element {
       </Card.Content>
     </Card>
   );
-
   // Wizard content router
   const renderWizardContent = () => {
     if (wizardStep === 0) {
       return <POMethodSelector selectedMode={wizardMode} onSelectMode={setWizardMode} />;
     }
-
     if (wizardMode === 'supplier') {
       return (
         <View>
@@ -830,7 +762,6 @@ export default function PurchaseOrders(): React.JSX.Element {
         </View>
       );
     }
-
     if (wizardMode === 'ingredient') {
       return (
         <View>
@@ -874,10 +805,8 @@ export default function PurchaseOrders(): React.JSX.Element {
         </View>
       );
     }
-
     return null;
   };
-
   // Loading state
   if (isLoading && purchaseOrders.length === 0) {
     return (
@@ -887,7 +816,6 @@ export default function PurchaseOrders(): React.JSX.Element {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -971,10 +899,11 @@ export default function PurchaseOrders(): React.JSX.Element {
 
       {/* FAB */}
       <FAB
-        icon={() => <MaterialCommunityIcons name="plus" size={24} color="#fff" />}
+        icon={() => <MaterialCommunityIcons name="plus" size={24} color={theme.colors.onPrimary} />}
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={openWizard}
         label="New Order"
+        accessibilityLabel="Add"
       />
 
       {/* PO Detail Modal */}
@@ -995,12 +924,13 @@ export default function PurchaseOrders(): React.JSX.Element {
                     <MaterialCommunityIcons name="close" size={24} color={theme.colors.onSurface} />
                   )}
                   onPress={() => setSelectedPO(null)}
+                  accessibilityLabel="Close"
                 />
               </View>
 
               <Chip
                 style={[styles.modalStatus, { backgroundColor: getStatusColor(selectedPO.status) }]}
-                textStyle={{ color: '#fff' }}
+                textStyle={{ color: theme.colors.onSurface }}
               >
                 {selectedPO.status?.toUpperCase()}
               </Chip>
@@ -1381,7 +1311,7 @@ export default function PurchaseOrders(): React.JSX.Element {
                 {selectedPO.status === 'cart' && (
                   <Button
                     mode="contained"
-                    buttonColor="#2196f3"
+                    buttonColor={theme.colors.info}
                     onPress={() => handleStatusUpdate(selectedPO.order_id, 'pending')}
                     loading={updatingStatus}
                   >
@@ -1396,7 +1326,7 @@ export default function PurchaseOrders(): React.JSX.Element {
                 {['cart', 'pending'].includes(selectedPO.status) && (
                   <Button
                     mode="outlined"
-                    textColor="#f44336"
+                    textColor={theme.colors.error}
                     onPress={() => handleStatusUpdate(selectedPO.order_id, 'cancelled')}
                     loading={updatingStatus}
                     style={{ marginTop: 8 }}
@@ -1576,6 +1506,7 @@ export default function PurchaseOrders(): React.JSX.Element {
                 <MaterialCommunityIcons name="close" size={24} color={theme.colors.onSurface} />
               )}
               onPress={closeWizard}
+              accessibilityLabel="Close"
             />
           </View>
 
@@ -1593,11 +1524,14 @@ export default function PurchaseOrders(): React.JSX.Element {
                   ]}
                 >
                   {index < wizardStep ? (
-                    <MaterialCommunityIcons name="check" size={16} color="#fff" />
+                    <MaterialCommunityIcons name="check" size={16} color={theme.colors.onSurface} />
                   ) : (
                     <Text
                       style={{
-                        color: index === wizardStep ? '#fff' : theme.colors.onSurfaceVariant,
+                        color:
+                          index === wizardStep
+                            ? theme.colors.onSurface
+                            : theme.colors.onSurfaceVariant,
                         fontWeight: '600',
                       }}
                     >
@@ -1639,7 +1573,7 @@ export default function PurchaseOrders(): React.JSX.Element {
               marginTop: 16,
               marginBottom: 8,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surfaceVariant,
@@ -1655,7 +1589,7 @@ export default function PurchaseOrders(): React.JSX.Element {
                 marginHorizontal: 16,
                 marginBottom: 8,
                 padding: 12,
-                borderRadius: 12,
+                borderRadius: 5,
                 borderWidth: 1,
                 borderColor: theme.colors.outlineVariant,
                 backgroundColor: theme.colors.surface,
@@ -1748,8 +1682,7 @@ export default function PurchaseOrders(): React.JSX.Element {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -1760,8 +1693,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -1816,15 +1749,15 @@ const styles = StyleSheet.create({
   },
   warningCard: {
     marginTop: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   notesCard: {
     marginTop: 8,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   explanationCard: {
     marginBottom: 10,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   explanationHeader: {
     flexDirection: 'row',
@@ -1835,8 +1768,8 @@ const styles = StyleSheet.create({
   explanationBody: {
     marginTop: 8,
     padding: 10,
-    borderRadius: 10,
-    backgroundColor: 'rgba(0,0,0,0.03)',
+    borderRadius: 5,
+    backgroundColor: theme.colors.surfaceVariant,
   },
   explanationLine: {
     marginTop: 4,
@@ -1868,8 +1801,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   statusText: {
-    color: '#fff',
-    fontSize: 11,
+    color: theme.colors.onSurface,
+    fontSize: 12,
     lineHeight: 16,
     fontWeight: '600',
     textAlignVertical: 'center',
@@ -1885,7 +1818,7 @@ const styles = StyleSheet.create({
   },
   detailText: {
     marginLeft: 4,
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
   },
   emptyState: {
     flex: 1,
@@ -1899,7 +1832,7 @@ const styles = StyleSheet.create({
   },
   modal: {
     margin: 16,
-    borderRadius: 12,
+    borderRadius: 5,
     padding: 16,
     maxHeight: '85%',
   },
@@ -1920,7 +1853,7 @@ const styles = StyleSheet.create({
   },
   draftWorkspaceCard: {
     marginBottom: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   draftSummaryRow: {
     flexDirection: 'row',
@@ -1929,11 +1862,11 @@ const styles = StyleSheet.create({
   },
   draftSummaryCard: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   draftItemCard: {
     marginBottom: 10,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   draftItemHeader: {
     flexDirection: 'row',
@@ -1956,11 +1889,11 @@ const styles = StyleSheet.create({
   builderPlaceholderCard: {
     margin: 16,
     marginTop: 0,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   wizardModal: {
     margin: 16,
-    borderRadius: 16,
+    borderRadius: 5,
     maxHeight: '90%',
     flex: 1,
   },
@@ -1985,7 +1918,7 @@ const styles = StyleSheet.create({
   wizardStepCircle: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 4,
@@ -2000,4 +1933,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
   },
-});
+}));

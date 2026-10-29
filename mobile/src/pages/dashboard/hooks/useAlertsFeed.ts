@@ -1,13 +1,12 @@
-import { useMemo, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import {
+  acknowledgeAlert,
   fetchActiveAlerts,
   fetchAllAlerts,
-  acknowledgeAlert,
-  resolveAlert,
   fixAlert,
+  resolveAlert,
 } from '../../../api/alerts';
-
 interface AlertItem {
   alert_id: number;
   status: string;
@@ -20,13 +19,10 @@ interface AlertItem {
   is_acknowledged?: boolean;
   meta?: Record<string, unknown>;
 }
-
 export default function useAlertsFeed({ pageSize = 20 } = {}) {
   const qc = useQueryClient();
   const [feedMode, setFeedMode] = useState<'active' | 'all'>('active');
-
   const queryKey = useMemo(() => ['alertsFeed', feedMode, pageSize], [feedMode, pageSize]);
-
   const fetchPage = async ({ pageParam = 0 }): Promise<AlertItem[]> => {
     const fetchFn = feedMode === 'all' ? fetchAllAlerts : fetchActiveAlerts;
     const raw: any[] = await fetchFn(pageParam, pageSize);
@@ -36,7 +32,6 @@ export default function useAlertsFeed({ pageSize = 20 } = {}) {
       severity: (a.severity || 'info').toLowerCase(),
     }));
   };
-
   const { data, status, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery({
       queryKey,
@@ -45,15 +40,17 @@ export default function useAlertsFeed({ pageSize = 20 } = {}) {
       getNextPageParam: (lastPage, allPages) =>
         lastPage.length === pageSize ? allPages.length * pageSize : undefined,
     });
-
   const alerts: AlertItem[] = useMemo(() => {
     const pages = data?.pages || [];
     return ([] as AlertItem[]).concat(...pages);
   }, [data]);
-
   // Mutations with cache updates so we don't reload the whole list
-  type AlertsInfiniteData = { pages: AlertItem[][]; pageParams: any[] } | undefined;
-
+  type AlertsInfiniteData =
+    | {
+        pages: AlertItem[][];
+        pageParams: any[];
+      }
+    | undefined;
   const ackMutation = useMutation({
     mutationFn: (id: number) => acknowledgeAlert(id),
     onSuccess: (_res, id) => {
@@ -66,7 +63,6 @@ export default function useAlertsFeed({ pageSize = 20 } = {}) {
       });
     },
   });
-
   const resolveMutation = useMutation({
     mutationFn: (id: number) => resolveAlert(id),
     onSuccess: (_res, id) => {
@@ -77,7 +73,6 @@ export default function useAlertsFeed({ pageSize = 20 } = {}) {
       });
     },
   });
-
   const fixMutation = useMutation({
     mutationFn: ({ id, fixData }: { id: number; fixData: Record<string, unknown> }) =>
       fixAlert(id, fixData),
@@ -89,7 +84,6 @@ export default function useAlertsFeed({ pageSize = 20 } = {}) {
       });
     },
   });
-
   const isFixable = (alert: AlertItem) =>
     [
       'DataQuality:NullOrZeroQuantity',
@@ -97,7 +91,6 @@ export default function useAlertsFeed({ pageSize = 20 } = {}) {
       'DataQuality:QuantityOutlier',
       'Inventory:DeductionFailed',
     ].includes(alert.alert_type);
-
   return {
     alerts,
     loading: status === 'pending' || isFetchingNextPage,

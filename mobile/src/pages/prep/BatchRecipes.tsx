@@ -1,24 +1,16 @@
+import { createStyles } from '../../ui';
 // src/pages/prep/BatchRecipes.tsx
-import React, { useState } from 'react';
-import { View, StyleSheet, RefreshControl, ScrollView } from 'react-native';
-import {
-  Text,
-  useTheme,
-  FAB,
-  Snackbar,
-  ActivityIndicator,
-  Surface,
-  Button,
-} from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useBatchRecipes, useIngredients } from './hooks/useBatchRecipes';
-import { BatchRecipeModal, BatchRecipeDetail, BatchRecipeList } from './components';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import type { BatchRecipe, BatchRecipeCreate, BatchRecipeUpdate } from '../../interfaces/prep';
-
+import { ActivityIndicator, Button, FAB, Snackbar, Surface, Text, useTheme } from '../../ui';
+import { BatchRecipeDetail, BatchRecipeList, BatchRecipeModal } from './components';
+import { useBatchRecipes, useIngredients } from './hooks/useBatchRecipes';
 export default function BatchRecipes() {
+  const styles = useStyles();
   const theme = useTheme();
   const [refreshing, setRefreshing] = useState(false);
-
   // Hooks
   const {
     recipes,
@@ -32,39 +24,32 @@ export default function BatchRecipes() {
     deleting,
     refetch,
   } = useBatchRecipes();
-
   const { ingredients, loading: loadingIngredients } = useIngredients();
-
   // State
   const [selectedRecipe, setSelectedRecipe] = useState<BatchRecipe | null>(null);
   const [editRecipe, setEditRecipe] = useState<BatchRecipe | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [snackbar, setSnackbar] = useState({ visible: false, message: '' });
-
   // Pull to refresh
   const onRefresh = async () => {
     setRefreshing(true);
     await refetch();
     setRefreshing(false);
   };
-
   // Handlers
   const handleSelectRecipe = (recipe: BatchRecipe) => {
     setSelectedRecipe(recipe);
     setShowDetailModal(true);
   };
-
   const handleEditRecipe = (recipe: BatchRecipe) => {
     setEditRecipe(recipe);
     setShowCreateModal(true);
   };
-
   const handleOpenCreate = () => {
     setEditRecipe(null);
     setShowCreateModal(true);
   };
-
   const handleSaveRecipe = async (data: BatchRecipeCreate) => {
     try {
       if (editRecipe && editRecipe.batch_recipe_id) {
@@ -80,7 +65,6 @@ export default function BatchRecipes() {
       setSnackbar({ visible: true, message: err?.message || 'Failed to save recipe' });
     }
   };
-
   const handleDeleteRecipe = async (id: number) => {
     try {
       await deleteRecipe(id);
@@ -91,10 +75,8 @@ export default function BatchRecipes() {
       setSnackbar({ visible: true, message: err?.message || 'Failed to delete recipe' });
     }
   };
-
   // Loading state
   const isLoading = loadingRecipes || loadingIngredients;
-
   if (isLoading && recipes.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -103,7 +85,6 @@ export default function BatchRecipes() {
       </View>
     );
   }
-
   // Error state
   if (errorRecipes) {
     return (
@@ -118,7 +99,6 @@ export default function BatchRecipes() {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -182,6 +162,7 @@ export default function BatchRecipes() {
         label="New Recipe"
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={handleOpenCreate}
+        accessibilityLabel="Add"
       />
 
       {/* Create/Edit Modal */}
@@ -222,8 +203,7 @@ export default function BatchRecipes() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -235,8 +215,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -266,4 +246,4 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 16,
   },
-});
+}));

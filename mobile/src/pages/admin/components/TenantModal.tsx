@@ -1,62 +1,19 @@
-import React from 'react';
-import { Modal, View, Text, ScrollView, StyleSheet, Alert } from 'react-native';
-import { Formik } from 'formik';
-import * as yup from 'yup';
+import { Formik, getIn } from 'formik';
+import { useRef, useState } from 'react';
+import { Modal, ScrollView, View } from 'react-native';
+import type { TenantInfoUpdateRequest } from '../../../interfaces/admin';
 import {
-  TextInput as PaperInput,
-  Button as PaperButton,
-  Switch,
-  useTheme,
   Divider,
   List,
-} from 'react-native-paper';
-import type { TenantInfoUpdateRequest, DayHours } from '../../../interfaces/admin';
-
-const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/; // HH:MM 24h
-
-const tenantInfoSchema = yup.object({
-  name: yup.string().required('Name is required'),
-  email: yup.string().email('Invalid email').required('Email is required'),
-  phone: yup.string().nullable(),
-  address: yup.string().nullable(),
-  city: yup.string().nullable(),
-  state: yup.string().nullable(),
-  zip_code: yup.string().nullable(),
-  hours_of_operation: yup
-    .array()
-    .of(
-      yup
-        .object({
-          day: yup.string().required(),
-          open_time: yup
-            .string()
-            .nullable()
-            .test('time-format', 'Use HH:MM (24h)', v => !v || timeRegex.test(v)),
-          close_time: yup
-            .string()
-            .nullable()
-            .test('time-format', 'Use HH:MM (24h)', v => !v || timeRegex.test(v)),
-          is_closed: yup.boolean().required(),
-        })
-        .test('open-before-close', 'Close time must be after open time', v => {
-          if (!v || v.is_closed) return true;
-          if (!v.open_time || !v.close_time) return true; // format test handles empties
-          return v.open_time < v.close_time;
-        })
-    )
-    .required(),
-});
-
-const DAYS: DayHours['day'][] = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
+  Button as PaperButton,
+  TextInput as PaperInput,
+  Switch,
+  Text,
+  createStyles,
+  useTheme,
+} from '../../../ui';
+import { adminErrorMessage } from '../employeeForm';
+import { tenantInfoSchema } from '../tenantForm';
 export default function TenantModal({
   visible,
   onClose,
@@ -68,9 +25,16 @@ export default function TenantModal({
   onSave: (data: TenantInfoUpdateRequest) => Promise<void> | void;
   initialData: TenantInfoUpdateRequest;
 }) {
+  const styles = useStyles();
   const theme = useTheme();
+  const busy = useRef(false);
+  const [failure, setFailure] = useState('');
+  const [pending, setPending] = useState(false);
+  const close = () => {
+    if (!busy.current) onClose();
+  };
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={close}>
       <ScrollView
         style={{ backgroundColor: theme.colors.background }}
         contentContainerStyle={[styles.container, { backgroundColor: theme.colors.background }]}
@@ -80,12 +44,18 @@ export default function TenantModal({
           initialValues={initialData}
           validationSchema={tenantInfoSchema}
           onSubmit={async (values, { setSubmitting }) => {
+            if (busy.current) return;
+            busy.current = true;
+            setPending(true);
+            setFailure('');
             try {
               await onSave(values);
               onClose();
             } catch (e: any) {
-              Alert.alert('Error', e.message || 'Failed to save');
+              setFailure(adminErrorMessage(e));
             } finally {
+              busy.current = false;
+              setPending(false);
               setSubmitting(false);
             }
           }}
@@ -102,6 +72,7 @@ export default function TenantModal({
           }) => (
             <View>
               <PaperInput
+                disabled={isSubmitting || pending}
                 mode="outlined"
                 label="Name"
                 value={values.name}
@@ -116,6 +87,7 @@ export default function TenantModal({
               )}
 
               <PaperInput
+                disabled={isSubmitting || pending}
                 mode="outlined"
                 label="Email"
                 value={values.email}
@@ -131,6 +103,7 @@ export default function TenantModal({
               )}
 
               <PaperInput
+                disabled={isSubmitting || pending}
                 mode="outlined"
                 label="Phone"
                 value={values.phone || ''}
@@ -141,6 +114,7 @@ export default function TenantModal({
               />
 
               <PaperInput
+                disabled={isSubmitting || pending}
                 mode="outlined"
                 label="Address"
                 value={values.address || ''}
@@ -151,6 +125,7 @@ export default function TenantModal({
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <PaperInput
+                    disabled={isSubmitting || pending}
                     mode="outlined"
                     label="City"
                     value={values.city || ''}
@@ -161,6 +136,7 @@ export default function TenantModal({
                 </View>
                 <View style={{ width: 100 }}>
                   <PaperInput
+                    disabled={isSubmitting || pending}
                     mode="outlined"
                     label="State"
                     value={values.state || ''}
@@ -171,6 +147,7 @@ export default function TenantModal({
                 </View>
                 <View style={{ width: 120 }}>
                   <PaperInput
+                    disabled={isSubmitting || pending}
                     mode="outlined"
                     label="Zip"
                     value={values.zip_code || ''}
@@ -192,6 +169,7 @@ export default function TenantModal({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Text style={{ marginRight: 6, color: theme.colors.onSurface }}>Closed</Text>
                     <Switch
+                      disabled={isSubmitting || pending}
                       value={dh.is_closed}
                       onValueChange={v => {
                         void setFieldValue(`hours_of_operation.${idx}.is_closed`, v);
@@ -205,7 +183,7 @@ export default function TenantModal({
                       value={dh.open_time || ''}
                       onChangeText={t => setFieldValue(`hours_of_operation.${idx}.open_time`, t)}
                       placeholder="HH:MM"
-                      disabled={dh.is_closed}
+                      disabled={isSubmitting || pending || dh.is_closed}
                       style={[styles.input, { flex: 1 }]}
                     />
                     <PaperInput
@@ -214,26 +192,38 @@ export default function TenantModal({
                       value={dh.close_time || ''}
                       onChangeText={t => setFieldValue(`hours_of_operation.${idx}.close_time`, t)}
                       placeholder="HH:MM"
-                      disabled={dh.is_closed}
+                      disabled={isSubmitting || pending || dh.is_closed}
                       style={[styles.input, { flex: 1 }]}
                     />
                   </View>
-                  {errors.hours_of_operation && touched.hours_of_operation && (
-                    <Text style={[styles.error, { color: theme.colors.error }]}>
-                      {/* show a generic row error if present */}
-                      {typeof errors.hours_of_operation === 'string'
-                        ? String(errors.hours_of_operation)
-                        : ''}
-                    </Text>
-                  )}
+                  {(['open_time', 'close_time'] as const).map(field => {
+                    const message = getIn(errors, `hours_of_operation.${idx}.${field}`);
+                    return typeof message === 'string' ? (
+                      <Text
+                        key={field}
+                        accessibilityRole="alert"
+                        style={{ color: theme.colors.error }}
+                      >
+                        {message}
+                      </Text>
+                    ) : null;
+                  })}
                 </View>
               ))}
 
+              {!!failure && (
+                <Text
+                  accessibilityRole="alert"
+                  style={{ color: theme.colors.error, marginVertical: 12 }}
+                >
+                  {failure}
+                </Text>
+              )}
               <View style={styles.buttonRow}>
                 <PaperButton
                   mode="text"
-                  onPress={onClose}
-                  disabled={isSubmitting}
+                  onPress={close}
+                  disabled={isSubmitting || pending}
                   style={[styles.button, styles.buttonLeft]}
                   contentStyle={{ paddingVertical: 8 }}
                 >
@@ -242,7 +232,8 @@ export default function TenantModal({
                 <PaperButton
                   mode="contained"
                   onPress={handleSubmit as any}
-                  loading={isSubmitting}
+                  loading={isSubmitting || pending}
+                  disabled={isSubmitting || pending}
                   style={[styles.button, styles.buttonRight]}
                   contentStyle={{ paddingVertical: 8 }}
                 >
@@ -256,8 +247,7 @@ export default function TenantModal({
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: { padding: 24, flexGrow: 1 },
   header: { fontSize: 22, fontWeight: '700', marginBottom: 16 },
   input: { marginBottom: 10 },
@@ -268,4 +258,4 @@ const styles = StyleSheet.create({
   buttonRight: { marginLeft: 8 },
   hoursRowItem: { marginBottom: 12 },
   hoursDay: { fontWeight: '600', marginBottom: 6 },
-});
+}));

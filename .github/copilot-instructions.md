@@ -113,13 +113,13 @@ Do not treat this file as a product README or roadmap. If older or legacy surfac
 ### UI implementation
 
 - New and migrated web UI uses PrepIQ components under `frontend/src/ui/`: React Aria behavior, CSS Modules, semantic tokens, Lucide icons and TanStack Table. Do not expose MUI types or `sx` in that graph.
-- MUI and legacy Tailwind remain only for pending pages during the operations-console pilot. Follow `docs/WEB_UI_REDESIGN.md`; migrate an owning workflow before deleting its legacy dependencies, and do not expand that footprint.
+- The web migration covers all registered Basic/Full pages. MUI, Emotion, Material React Table and Tailwind are retired. Follow `docs/WEB_UI_REDESIGN.md`; do not reintroduce their dependencies, types or `sx` props.
 - When creating new pages with non-trivial logic, keep data concerns in hooks and presentation in the page component.
 
 ## Mobile conventions
 
 - The mobile app lives in `mobile/` and uses React Native with React Native Paper.
-- Prefer React Native Paper components for new UI work unless the screen already follows a different established pattern.
+- Use the PrepIQ adapters under `mobile/src/ui/` for native controls; they retain React Native Paper behavior and enforce the shared theme. Screen code should not bypass them with direct Paper imports.
 - Respect theme-driven styling and avoid hard-coded colors when a theme token exists.
 - Mobile interfaces live in `mobile/src/interfaces/`.
 - When backend DTOs change, update mobile interfaces alongside web interfaces when the affected contract is shared.

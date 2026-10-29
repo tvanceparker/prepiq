@@ -1,7 +1,11 @@
+import { createStyles } from '../../ui';
 // src/pages/inventory/StockMovements.tsx
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useCallback, useContext, useState } from 'react';
-import { RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, SectionList, View } from 'react-native';
+import { AuthContext } from '../../contexts/AuthContext';
+import { useStockMovements } from '../../hooks/useStockMovements';
+import { StockMovement } from '../../interfaces/inventory';
 import {
   ActivityIndicator,
   Card,
@@ -11,29 +15,23 @@ import {
   Surface,
   Text,
   useTheme,
-} from 'react-native-paper';
-import { AuthContext } from '../../contexts/AuthContext';
-import { useStockMovements } from '../../hooks/useStockMovements';
-import { StockMovement } from '../../interfaces/inventory';
-
+} from '../../ui';
 interface MovementSection {
   title: string;
   data: StockMovement[];
 }
-
 export default function StockMovements(): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
   const { tier } = useContext(AuthContext) || {};
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [dateRange, setDateRange] = useState<'today' | 'week' | 'month'>('week');
-
   // Calculate date range
   const getDateRange = () => {
     const end = new Date();
     const start = new Date();
-
     switch (dateRange) {
       case 'today':
         start.setHours(0, 0, 0, 0);
@@ -45,15 +43,12 @@ export default function StockMovements(): React.JSX.Element {
         start.setMonth(start.getMonth() - 1);
         break;
     }
-
     return {
       startDate: start.toISOString().split('T')[0],
       endDate: end.toISOString().split('T')[0],
     };
   };
-
   const { startDate, endDate } = getDateRange();
-
   // Queries
   const {
     movements,
@@ -64,7 +59,6 @@ export default function StockMovements(): React.JSX.Element {
     startDate,
     endDate,
   });
-
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -74,22 +68,18 @@ export default function StockMovements(): React.JSX.Element {
       setRefreshing(false);
     }
   }, [refetch]);
-
   // Get movement types from data
   const movementTypes = React.useMemo(() => {
     const types = new Set<string>();
     movements.forEach(m => types.add(m.type));
     return ['all', ...Array.from(types)];
   }, [movements]);
-
   // Filter movements
   const filteredMovements = React.useMemo(() => {
     let items = movements;
-
     if (typeFilter !== 'all') {
       items = items.filter((m: StockMovement) => m.type === typeFilter);
     }
-
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       items = items.filter(
@@ -97,14 +87,11 @@ export default function StockMovements(): React.JSX.Element {
           m.ingredient_name?.toLowerCase().includes(query) || m.notes?.toLowerCase().includes(query)
       );
     }
-
     return items;
   }, [movements, typeFilter, searchQuery]);
-
   // Group by date
   const sections: MovementSection[] = React.useMemo(() => {
     const grouped: Record<string, StockMovement[]> = {};
-
     filteredMovements.forEach((movement: StockMovement) => {
       const date = movement.date ? new Date(movement.date).toLocaleDateString() : 'Unknown Date';
       if (!grouped[date]) {
@@ -112,29 +99,33 @@ export default function StockMovements(): React.JSX.Element {
       }
       grouped[date].push(movement);
     });
-
     return Object.entries(grouped)
       .sort(([a], [b]) => new Date(b).getTime() - new Date(a).getTime())
       .map(([title, data]) => ({ title, data }));
   }, [filteredMovements]);
-
   // Movement type styling
   const getMovementStyle = (type: string, qty: number) => {
     if (qty > 0) {
-      return { icon: 'arrow-down-bold', color: '#4caf50', bgColor: '#e8f5e9' };
+      return {
+        icon: 'arrow-down-bold',
+        color: theme.colors.success,
+        bgColor: theme.colors.successContainer,
+      };
     }
     if (type === 'Waste') {
-      return { icon: 'delete-outline', color: '#ff9800', bgColor: '#fff3e0' };
+      return {
+        icon: 'delete-outline',
+        color: theme.colors.warning,
+        bgColor: theme.colors.warningContainer,
+      };
     }
-    return { icon: 'arrow-up-bold', color: '#2196f3', bgColor: '#e3f2fd' };
+    return { icon: 'arrow-up-bold', color: theme.colors.info, bgColor: theme.colors.infoContainer };
   };
-
   // Calculate stats from movements
   const stats = React.useMemo(() => {
     let totalIn = 0;
     let totalOut = 0;
     let waste = 0;
-
     movements.forEach((m: StockMovement) => {
       const qty = Math.abs(m.quantity || 0);
       if ((m.quantity || 0) > 0) {
@@ -145,10 +136,8 @@ export default function StockMovements(): React.JSX.Element {
         totalOut += qty;
       }
     });
-
     return { totalIn, totalOut, waste, count: movements.length };
   }, [movements]);
-
   const renderSectionHeader = ({ section }: { section: MovementSection }) => (
     <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}>
       <MaterialCommunityIcons name="calendar" size={16} color={theme.colors.primary} />
@@ -160,11 +149,9 @@ export default function StockMovements(): React.JSX.Element {
       </View>
     </View>
   );
-
   const renderItem = ({ item }: { item: StockMovement }) => {
     const style = getMovementStyle(item.type, item.quantity);
     const isPositive = item.quantity > 0;
-
     return (
       <Card style={styles.card} mode="outlined">
         <Card.Content style={styles.cardContent}>
@@ -206,7 +193,10 @@ export default function StockMovements(): React.JSX.Element {
           <View style={styles.quantitySection}>
             <Text
               variant="titleMedium"
-              style={[styles.quantity, { color: isPositive ? '#4caf50' : '#f44336' }]}
+              style={[
+                styles.quantity,
+                { color: isPositive ? theme.colors.success : theme.colors.error },
+              ]}
             >
               {isPositive ? '+' : ''}
               {item.quantity}
@@ -215,7 +205,10 @@ export default function StockMovements(): React.JSX.Element {
               {item.unit || 'units'}
             </Text>
             {item.running_balance !== null && item.running_balance !== undefined && (
-              <Text variant="labelSmall" style={{ color: theme.colors.outline, marginTop: 2 }}>
+              <Text
+                variant="labelSmall"
+                style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}
+              >
                 Bal: {item.running_balance}
               </Text>
             )}
@@ -224,7 +217,6 @@ export default function StockMovements(): React.JSX.Element {
       </Card>
     );
   };
-
   if (isLoading && movements.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -233,7 +225,6 @@ export default function StockMovements(): React.JSX.Element {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -285,10 +276,10 @@ export default function StockMovements(): React.JSX.Element {
         {/* Stats Row */}
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <MaterialCommunityIcons name="arrow-down-bold" size={18} color="#4caf50" />
+            <MaterialCommunityIcons name="arrow-down-bold" size={18} color={theme.colors.success} />
             <Text
               variant="titleSmall"
-              style={{ color: '#4caf50', fontWeight: '700', marginLeft: 4 }}
+              style={{ color: theme.colors.success, fontWeight: '700', marginLeft: 4 }}
             >
               +{stats.totalIn.toFixed(0)}
             </Text>
@@ -301,10 +292,10 @@ export default function StockMovements(): React.JSX.Element {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <MaterialCommunityIcons name="arrow-up-bold" size={18} color="#2196f3" />
+            <MaterialCommunityIcons name="arrow-up-bold" size={18} color={theme.colors.info} />
             <Text
               variant="titleSmall"
-              style={{ color: '#2196f3', fontWeight: '700', marginLeft: 4 }}
+              style={{ color: theme.colors.info, fontWeight: '700', marginLeft: 4 }}
             >
               -{stats.totalOut.toFixed(0)}
             </Text>
@@ -317,10 +308,10 @@ export default function StockMovements(): React.JSX.Element {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <MaterialCommunityIcons name="delete-outline" size={18} color="#ff9800" />
+            <MaterialCommunityIcons name="delete-outline" size={18} color={theme.colors.warning} />
             <Text
               variant="titleSmall"
-              style={{ color: '#ff9800', fontWeight: '700', marginLeft: 4 }}
+              style={{ color: theme.colors.warning, fontWeight: '700', marginLeft: 4 }}
             >
               {stats.waste.toFixed(0)}
             </Text>
@@ -383,8 +374,7 @@ export default function StockMovements(): React.JSX.Element {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -395,8 +385,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -427,7 +417,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: theme.colors.outlineVariant,
   },
   statItem: {
     flexDirection: 'row',
@@ -436,7 +426,7 @@ const styles = StyleSheet.create({
   statDivider: {
     width: 1,
     height: 20,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: theme.colors.outlineVariant,
   },
   listContent: {
     padding: 16,
@@ -453,10 +443,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sectionCount: {
-    backgroundColor: '#e0e0e0',
+    backgroundColor: theme.colors.outlineVariant,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   card: {
     marginBottom: 8,
@@ -468,7 +458,7 @@ const styles = StyleSheet.create({
   movementIndicator: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -488,7 +478,7 @@ const styles = StyleSheet.create({
   typeBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   quantitySection: {
     alignItems: 'flex-end',
@@ -501,4 +491,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-});
+}));

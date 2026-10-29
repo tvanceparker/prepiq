@@ -1,16 +1,14 @@
+import { TouchableOpacity, createStyles } from '../../../ui';
 // src/pages/menu/components/MenuHintBox.tsx
-import React from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Card, Text, useTheme, Avatar } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-
+import { View } from 'react-native';
+import { Avatar, Card, Text, useTheme } from '../../../ui';
 interface MenuHintBoxProps {
   onNavigateToRecipes?: () => void;
 }
-
 export default function MenuHintBox({ onNavigateToRecipes }: MenuHintBoxProps) {
+  const styles = useStyles();
   const theme = useTheme();
-
   return (
     <Card style={styles.card} mode="outlined">
       <Card.Content style={styles.content}>
@@ -18,8 +16,8 @@ export default function MenuHintBox({ onNavigateToRecipes }: MenuHintBoxProps) {
           <Avatar.Icon
             size={44}
             icon="lightbulb-on"
-            style={{ backgroundColor: '#fff3e0' }}
-            color="#f57c00"
+            style={{ backgroundColor: theme.colors.warningContainer }}
+            color={theme.colors.warning}
           />
         </View>
         <Text variant="titleSmall" style={styles.title}>
@@ -43,12 +41,11 @@ export default function MenuHintBox({ onNavigateToRecipes }: MenuHintBoxProps) {
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   card: {
     marginBottom: 16,
-    borderColor: '#ffcc80',
-    backgroundColor: '#fffaf0',
+    borderColor: theme.colors.warning,
+    backgroundColor: theme.colors.warningContainer,
   },
   content: {
     alignItems: 'center',
@@ -76,4 +73,4 @@ const styles = StyleSheet.create({
   link: {
     fontWeight: '600',
   },
-});
+}));

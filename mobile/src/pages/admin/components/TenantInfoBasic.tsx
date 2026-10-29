@@ -1,20 +1,22 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, RefreshControl } from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
+import type { TenantInfoResponse, TenantInfoUpdateRequest } from '../../../interfaces/admin';
 import {
+  Avatar,
   Card,
   Chip,
   Divider,
   List,
   Button as PaperButton,
   Snackbar,
+  Text,
+  createStyles,
   useTheme,
-  Avatar,
-} from 'react-native-paper';
+} from '../../../ui';
 import useTenantInfo from '../hooks/useTenantInfo';
-import type { TenantInfoResponse, TenantInfoUpdateRequest } from '../../../interfaces/admin';
 import TenantModal from './TenantModal';
-
 export default function TenantInfoBasic() {
+  const styles = useStyles();
   const theme = useTheme();
   const { info, loading, error, saveTenantInfo, refetch, isFetching } = useTenantInfo();
   const [showModal, setShowModal] = useState(false);
@@ -23,7 +25,6 @@ export default function TenantInfoBasic() {
     message: string;
     type: 'success' | 'error';
   }>({ visible: false, message: '', type: 'success' });
-
   const handleSave = async (data: TenantInfoUpdateRequest) => {
     try {
       await saveTenantInfo(data);
@@ -35,14 +36,13 @@ export default function TenantInfoBasic() {
         message: e.message || 'Failed to update Tenant Info',
         type: 'error',
       });
+      throw e;
     }
   };
-
   const formatAddress = (info: TenantInfoResponse) => {
     const parts = [info.address, info.city, info.state, info.zip_code].filter(Boolean);
     return parts.join(', ');
   };
-
   if (loading)
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -53,11 +53,12 @@ export default function TenantInfoBasic() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ marginBottom: 12 }}>Error loading tenant info</Text>
-        <PaperButton mode="contained" onPress={() => refetch()}>Retry</PaperButton>
+        <PaperButton mode="contained" onPress={() => refetch()}>
+          Retry
+        </PaperButton>
       </View>
     );
   if (!info) return <Text style={styles.center}>No tenant info.</Text>;
-
   return (
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
@@ -65,7 +66,7 @@ export default function TenantInfoBasic() {
       refreshControl={<RefreshControl refreshing={!!isFetching} onRefresh={() => refetch()} />}
     >
       <Card style={styles.hero}>
-  <Card.Title
+        <Card.Title
           title={info.name}
           subtitle={info.email}
           left={props => <Avatar.Icon {...props} icon="account" />}
@@ -160,8 +161,7 @@ export default function TenantInfoBasic() {
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: { padding: 16, flexGrow: 1 },
   hero: { marginBottom: 8 },
   card: { marginBottom: 8 },
@@ -169,4 +169,4 @@ const styles = StyleSheet.create({
   hoursDay: { fontWeight: '600' },
   hoursTime: {},
   center: { textAlign: 'center', marginTop: 40 },
-});
+}));

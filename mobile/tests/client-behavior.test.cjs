@@ -29,6 +29,7 @@ function loader(overrides = {}) {
     }).outputText;
     const requireModule = specifier => {
       if (Object.hasOwn(overrides, specifier)) return overrides[specifier];
+      if (specifier === 'react-native') return { useColorScheme: () => 'dark' };
       if (!specifier.startsWith('.')) return nativeRequire(specifier);
       const base = path.resolve(path.dirname(file), specifier);
       const target = ['.ts', '.tsx', '/index.ts'].map(suffix => base + suffix).find(fs.existsSync);

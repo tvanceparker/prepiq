@@ -1,20 +1,24 @@
-import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  TextInput,
-  Modal,
-  FlatList,
-  Dimensions,
-  KeyboardAvoidingView,
-  Platform,
   Animated,
+  Dimensions,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  View,
 } from 'react-native';
-import { useMenuItems, MobileMenuItem } from './hooks/useMenuItems';
-import { useTheme, Snackbar, TextInput as PaperTextInput } from 'react-native-paper';
-
+import {
+  ActivityIndicator,
+  TextInput as PaperTextInput,
+  Snackbar,
+  Text,
+  NativeInput as TextInput,
+  TouchableOpacity,
+  createValues,
+  useTheme,
+} from '../../ui';
+import { MobileMenuItem, useMenuItems } from './hooks/useMenuItems';
 function Pill({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {
   const theme = useTheme();
   return (
@@ -23,12 +27,12 @@ function Pill({ active, label, onPress }: { active: boolean; label: string; onPr
       style={{
         paddingVertical: 6,
         paddingHorizontal: 12,
-        borderRadius: 50,
+        borderRadius: 5,
         marginRight: 8,
         marginBottom: 8,
         backgroundColor: active
           ? (theme.colors.primary as string)
-          : (theme.colors.surfaceVariant as string) || '#e5e7eb',
+          : (theme.colors.surfaceVariant as string) || theme.colors.surfaceVariant,
       }}
     >
       <Text
@@ -42,26 +46,23 @@ function Pill({ active, label, onPress }: { active: boolean; label: string; onPr
     </TouchableOpacity>
   );
 }
-
 interface MenuItemForm {
   name: string;
   category?: string | null;
   price: string; // store as string while editing to allow entering decimals
   is_active?: boolean;
 }
-
 export default function MenuItemQuickEntry() {
+  const tiStyle = useTiStyle();
   const theme = useTheme();
   const { menuItems, loading, handleCreateMenuItem, handleUpdateMenuItem, handleDeleteMenuItem } =
     useMenuItems();
-
   const categoryItems = useMemo(
     () => Array.from(new Set(menuItems.map(i => i.category).filter(Boolean))) as string[],
     [menuItems]
   );
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   useEffect(() => setSelectedCategories(categoryItems), [categoryItems]);
-
   const [statusFilter, setStatusFilter] = useState<'Active' | 'Inactive' | 'All'>('Active');
   const filtered = useMemo(
     () =>
@@ -79,7 +80,6 @@ export default function MenuItemQuickEntry() {
       }),
     [menuItems, selectedCategories, statusFilter]
   );
-
   const [createVisible, setCreateVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<MobileMenuItem | null>(null);
   const [editDraft, setEditDraft] = useState<{
@@ -87,13 +87,11 @@ export default function MenuItemQuickEntry() {
     category?: string | null;
     price: string;
   }>({ name: '', category: '', price: '' });
-
   const overlayAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const to = createVisible || !!editingItem ? 1 : 0;
     Animated.timing(overlayAnim, { toValue: to, duration: 200, useNativeDriver: true }).start();
   }, [createVisible, editingItem, overlayAnim]);
-
   const openEdit = (item: MobileMenuItem) => {
     setEditingItem(item);
     setEditDraft({
@@ -102,7 +100,6 @@ export default function MenuItemQuickEntry() {
       price: String(item.price ?? ''),
     });
   };
-
   const [form, setForm] = useState<MenuItemForm>({
     name: '',
     category: '',
@@ -110,14 +107,12 @@ export default function MenuItemQuickEntry() {
     is_active: true,
   });
   const onChange = (k: keyof MenuItemForm, v: any) => setForm(f => ({ ...f, [k]: v }));
-
   const [snackVisible, setSnackVisible] = useState(false);
   const [snackMessage, setSnackMessage] = useState('');
   const showSnack = (msg: string) => {
     setSnackMessage(msg);
     setSnackVisible(true);
   };
-
   const submit = async () => {
     if (!form.name || !form.name.trim()) return showSnack('Name is required');
     const parsedPrice = parseFloat(String(form.price));
@@ -136,7 +131,6 @@ export default function MenuItemQuickEntry() {
       showSnack(e?.message || 'Failed to add');
     }
   };
-
   const onDelete = async (id: number) => {
     try {
       await handleDeleteMenuItem(id);
@@ -146,7 +140,6 @@ export default function MenuItemQuickEntry() {
       showSnack(e?.message || 'Failed to delete');
     }
   };
-
   const onUpdate = async (id: number, data: any) => {
     try {
       await handleUpdateMenuItem(id, data);
@@ -155,10 +148,8 @@ export default function MenuItemQuickEntry() {
       showSnack(e?.message || 'Failed to save');
     }
   };
-
   const windowWidth = Dimensions.get('window').width;
   const cardWidth = Math.floor((windowWidth - 56) / 2);
-
   return (
     <View style={{ flex: 1 }}>
       <View style={{ padding: 16 }}>
@@ -207,7 +198,10 @@ export default function MenuItemQuickEntry() {
       ) : filtered.length === 0 ? (
         <View style={{ paddingHorizontal: 16 }}>
           <Text
-            style={{ color: (theme.colors.onSurfaceVariant as string) || '#888', fontSize: 12 }}
+            style={{
+              color: (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+              fontSize: 12,
+            }}
           >
             No items match filters.
           </Text>
@@ -236,7 +230,7 @@ export default function MenuItemQuickEntry() {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.45)',
+          backgroundColor: theme.colors.overlay,
           opacity: overlayAnim,
           zIndex: 40,
         }}
@@ -251,8 +245,8 @@ export default function MenuItemQuickEntry() {
           bottom: 24,
           backgroundColor: theme.colors.primary,
           padding: 14,
-          borderRadius: 30,
-          elevation: 20,
+          borderRadius: 5,
+          elevation: 0,
           zIndex: 50,
         }}
       >
@@ -274,8 +268,8 @@ export default function MenuItemQuickEntry() {
             style={{
               backgroundColor: theme.colors.surface,
               padding: 16,
-              borderTopLeftRadius: 12,
-              borderTopRightRadius: 12,
+              borderTopLeftRadius: 5,
+              borderTopRightRadius: 5,
             }}
           >
             <Text style={{ fontSize: 16, fontWeight: '700', marginBottom: 8 }}>Add Menu Item</Text>
@@ -328,8 +322,8 @@ export default function MenuItemQuickEntry() {
             style={{
               backgroundColor: theme.colors.surface,
               padding: 16,
-              borderTopLeftRadius: 12,
-              borderTopRightRadius: 12,
+              borderTopLeftRadius: 5,
+              borderTopRightRadius: 5,
             }}
           >
             <Text style={{ fontWeight: '700', fontSize: 16, marginBottom: 8 }}>Edit Item</Text>
@@ -392,14 +386,13 @@ export default function MenuItemQuickEntry() {
     </View>
   );
 }
-
 function MenuItemCard({ item }: { item: MobileMenuItem }) {
   const theme = useTheme();
   return (
     <View
       style={{
         padding: 12,
-        borderRadius: 10,
+        borderRadius: 5,
         marginBottom: 12,
         backgroundColor: theme.colors.surface,
         borderWidth: 1,
@@ -408,31 +401,44 @@ function MenuItemCard({ item }: { item: MobileMenuItem }) {
       }}
     >
       <Text style={{ fontWeight: '700', marginBottom: 6 }}>{item.name}</Text>
-      <Text style={{ fontSize: 12, color: (theme.colors.onSurfaceVariant as string) || '#666' }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+        }}
+      >
         {item.category}
       </Text>
       <Text style={{ fontSize: 14, fontWeight: '600', marginTop: 8 }}>
         ${item.price?.toFixed?.(2) ?? '0.00'}
       </Text>
-      <Text style={{ fontSize: 11, color: item.is_active ? 'green' : 'red', marginTop: 6 }}>
+      <Text
+        style={{
+          fontSize: 12,
+          color: item.is_active ? theme.colors.success : theme.colors.error,
+          marginTop: 6,
+        }}
+      >
         {item.is_active ? 'Active' : 'Inactive'}
       </Text>
     </View>
   );
 }
-
-const tiStyle = {
-  borderWidth: 1,
-  borderColor: '#d1d5db',
-  padding: 8,
-  borderRadius: 8,
-  marginBottom: 8,
-} as const;
+const useTiStyle = createValues(
+  theme =>
+    ({
+      borderWidth: 1,
+      borderColor: theme.colors.outline,
+      padding: 8,
+      borderRadius: 5,
+      marginBottom: 8,
+    }) as const
+);
 const smallBtn = (bg: string) => ({
   backgroundColor: bg,
   paddingVertical: 6,
   paddingHorizontal: 12,
-  borderRadius: 6,
+  borderRadius: 5,
   marginRight: 8,
   alignItems: 'center' as const,
 });

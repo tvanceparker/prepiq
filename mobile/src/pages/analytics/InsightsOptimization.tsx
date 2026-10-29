@@ -1,15 +1,23 @@
-import React from 'react';
 import { ScrollView, View } from 'react-native';
-import { ActivityIndicator, Card, Chip, Text, TextInput, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Card, Chip, Text, TextInput, useTheme } from '../../ui';
+import QueryFeedback from '../../ui/QueryFeedback';
 import { useWasteDashboard } from './hooks/useWasteDashboard';
-
 export default function InsightsOptimization() {
   const theme = useTheme();
   const { startDate, endDate, setStartDate, setEndDate, query, insights, setQuickRange } =
     useWasteDashboard();
-
   const loading = query.isLoading || query.isFetching;
-
+  if (query.isError || (query.isLoading && !query.data))
+    return (
+      <QueryFeedback
+        title="Insights"
+        loading={query.isLoading}
+        error={query.error}
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
+    );
   return (
     <ScrollView contentContainerStyle={{ padding: 16, backgroundColor: theme.colors.background }}>
       <Card style={{ marginBottom: 12 }}>

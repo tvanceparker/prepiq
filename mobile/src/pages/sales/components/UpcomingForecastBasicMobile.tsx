@@ -1,34 +1,24 @@
-import React, { useMemo, useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Animated,
-  Easing,
-} from 'react-native';
-import { useUpcomingForecast } from '../hooks/useUpcomingForecast';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, ScrollView, View } from 'react-native';
 import DateSelector from '../../../components/DateSelector';
-import { Chip, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Chip, Text, TouchableOpacity, useTheme } from '../../../ui';
+import { chartSummary } from '../../../ui/chartData';
+import { ChartFrame } from '../../../ui/charts';
+import { useUpcomingForecast } from '../hooks/useUpcomingForecast';
 // ...existing imports...
-
 function getForecastSourceLabel(forecastState: any) {
   return forecastState?.forecast_source_type === 'eod' ? 'EOD' : 'On-demand';
 }
-
 function formatForecastTimestamp(value: string | null) {
   if (!value) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
   return parsed.toLocaleString();
 }
-
 function formatConfidence(value?: number | null) {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   return `${Math.round(value * 100)}% confidence`;
 }
-
 function formatDate(date: Date | string) {
   if (typeof date === 'string') {
     const [y, m, d] = date.split('-');
@@ -36,16 +26,13 @@ function formatDate(date: Date | string) {
   }
   return date.toLocaleDateString();
 }
-
 function isoDate(d: Date) {
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 }
-
 // color utilities removed from this file (moved to ForecastAccuracy component)
-
 export default function UpcomingForecastBasicMobile() {
   const theme = useTheme();
   const today = new Date();
@@ -91,7 +78,6 @@ export default function UpcomingForecastBasicMobile() {
   useEffect(() => {
     /* reset selection if data changes drastically */ setSelectedItems([]);
   }, [startDate, endDate]);
-
   // no forecast-accuracy logic in this component
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
@@ -109,9 +95,9 @@ export default function UpcomingForecastBasicMobile() {
                 ? theme.colors.outline
                 : forecastState.forecast_status === 'failed'
                   ? theme.colors.error
-                  : '#d97706',
+                  : theme.colors.warning,
             padding: 12,
-            borderRadius: 12,
+            borderRadius: 5,
             marginBottom: 12,
           }}
         >
@@ -170,7 +156,7 @@ export default function UpcomingForecastBasicMobile() {
             style={{
               backgroundColor: theme.colors.surface,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: 5,
               marginBottom: 16,
             }}
           >
@@ -239,7 +225,7 @@ export default function UpcomingForecastBasicMobile() {
             style={{
               backgroundColor: theme.colors.surface,
               padding: 12,
-              borderRadius: 12,
+              borderRadius: 5,
               marginBottom: 16,
             }}
           >
@@ -255,7 +241,7 @@ export default function UpcomingForecastBasicMobile() {
             )}
           </View>
 
-          <View style={{ backgroundColor: theme.colors.surface, padding: 12, borderRadius: 12 }}>
+          <View style={{ backgroundColor: theme.colors.surface, padding: 12, borderRadius: 5 }}>
             <Text style={{ fontWeight: '600', marginBottom: 8 }}>
               Forecast Table ({mode === 'per_day' ? 'Per Day' : 'Total'})
             </Text>
@@ -318,7 +304,6 @@ export default function UpcomingForecastBasicMobile() {
     </ScrollView>
   );
 }
-
 function Toggle({
   label,
   active,
@@ -336,7 +321,7 @@ function Toggle({
         backgroundColor: active ? theme.colors.primary : theme.colors.surfaceVariant,
         paddingVertical: 8,
         paddingHorizontal: 14,
-        borderRadius: 20,
+        borderRadius: 5,
         marginRight: 8,
       }}
     >
@@ -348,7 +333,6 @@ function Toggle({
     </TouchableOpacity>
   );
 }
-
 function AnimatedBarChart({
   data,
   valueKey,
@@ -361,21 +345,27 @@ function AnimatedBarChart({
   const [containerWidth, setContainerWidth] = useState(0);
   const max = Math.max(1, ...data.map(d => Number(d[valueKey] || 0)));
   return (
-    <View onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}>
-      {data.map((d, idx) => (
-        <BarRow
-          key={String(d[labelKey])}
-          label={String(d[labelKey])}
-          value={Number(d[valueKey] || 0)}
-          max={max}
-          containerWidth={containerWidth}
-          delay={idx * 80}
-        />
-      ))}
-    </View>
+    <ChartFrame
+      label="Top forecasted items"
+      summary={chartSummary(
+        data.map(row => ({ label: String(row[labelKey]), value: Number(row[valueKey]) }))
+      )}
+    >
+      <View onLayout={e => setContainerWidth(e.nativeEvent.layout.width)}>
+        {data.map((d, idx) => (
+          <BarRow
+            key={String(d[labelKey])}
+            label={String(d[labelKey])}
+            value={Number(d[valueKey] || 0)}
+            max={max}
+            containerWidth={containerWidth}
+            delay={idx * 80}
+          />
+        ))}
+      </View>
+    </ChartFrame>
   );
 }
-
 function BarRow({
   label,
   value,
@@ -395,12 +385,12 @@ function BarRow({
     animated.setValue(0);
     Animated.timing(animated, {
       toValue: value / max,
-      duration: 600,
+      duration: theme.animation.scale ? 120 : 0,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
-      delay,
+      delay: theme.animation.scale ? delay : 0,
     }).start();
-  }, [value, max, delay]);
+  }, [value, max, delay, theme.animation.scale]);
   const barWidth = animated.interpolate({
     inputRange: [0, 1],
     outputRange: [0, Math.max(0, containerWidth - 100)],
@@ -430,7 +420,7 @@ function BarRow({
         style={{
           height: 10,
           backgroundColor: theme.colors.surfaceVariant,
-          borderRadius: 6,
+          borderRadius: 5,
           overflow: 'hidden',
         }}
       >

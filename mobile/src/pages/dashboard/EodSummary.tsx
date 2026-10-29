@@ -1,25 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, TouchableOpacity, View } from 'react-native';
-import { Text, useTheme } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
-
+import { useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { fetchLatestEodSummary } from '../../api/eod';
 import type { EodRunSummary } from '../../interfaces/eod';
-
+import { ActivityIndicator, Text, TouchableOpacity, useTheme } from '../../ui';
 const formatStageLabel = (stage: string) => stage.replace(/_/g, ' ');
 const formatDecisionLabel = (action: EodRunSummary['downstream']['forecast_action']) =>
   action.toUpperCase();
-
 export default function EodSummary() {
   const theme = useTheme();
   const navigation = useNavigation<any>();
   const [summary, setSummary] = useState<EodRunSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     let active = true;
-
     fetchLatestEodSummary()
       .then(data => {
         if (!active) {
@@ -39,42 +34,47 @@ export default function EodSummary() {
           setLoading(false);
         }
       });
-
     return () => {
       active = false;
     };
   }, []);
-
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <View
         style={{
           padding: 16,
-          borderRadius: 16,
+          borderRadius: 5,
           marginBottom: 12,
-          backgroundColor: '#20453d',
+          backgroundColor: theme.colors.surface,
         }}
       >
-        <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', marginBottom: 6 }}>
+        <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginBottom: 6 }}>
           EOD Deep Dive
         </Text>
-        <Text style={{ fontSize: 24, fontWeight: '700', color: '#fff', marginBottom: 8 }}>
+        <Text
+          style={{
+            fontSize: 24,
+            fontWeight: '700',
+            color: theme.colors.onSurface,
+            marginBottom: 8,
+          }}
+        >
           EOD Detail
         </Text>
-        <Text style={{ color: 'rgba(255,255,255,0.84)', marginBottom: 12 }}>
+        <Text style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
           Follow the run from trust signal to repair target without bouncing between disconnected
           screens.
         </Text>
         <View style={{ flexDirection: 'row', marginBottom: 10 }}>
           <View style={{ marginRight: 20 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>Open Review</Text>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>
-              {summary?.counts.open_discrepancy_count ?? 0}
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Open Review</Text>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 22, fontWeight: '700' }}>
+              {summary?.counts.open_discrepancy_count ?? '—'}
             </Text>
           </View>
           <View>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>Forecast</Text>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Forecast</Text>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 22, fontWeight: '700' }}>
               {summary?.forecast.forecast_status.toUpperCase() ?? '...'}
             </Text>
           </View>
@@ -86,13 +86,13 @@ export default function EodSummary() {
             style={{
               paddingVertical: 8,
               paddingHorizontal: 12,
-              borderRadius: 8,
+              borderRadius: 5,
               borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.35)',
+              borderColor: theme.colors.outlineVariant,
               marginRight: 8,
             }}
           >
-            <Text style={{ color: '#fff' }}>Back To Alerts</Text>
+            <Text style={{ color: theme.colors.onSurface }}>Back To Alerts</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -105,7 +105,7 @@ export default function EodSummary() {
           <View
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surface,
@@ -133,7 +133,7 @@ export default function EodSummary() {
           <View
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surface,
@@ -154,7 +154,7 @@ export default function EodSummary() {
           <View
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surface,
@@ -181,7 +181,7 @@ export default function EodSummary() {
           <View
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surface,
@@ -203,7 +203,7 @@ export default function EodSummary() {
           <View
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surface,
@@ -233,7 +233,7 @@ export default function EodSummary() {
           <View
             style={{
               padding: 14,
-              borderRadius: 12,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
               backgroundColor: theme.colors.surface,
@@ -268,7 +268,7 @@ export default function EodSummary() {
                       alignSelf: 'flex-start',
                       paddingVertical: 6,
                       paddingHorizontal: 10,
-                      borderRadius: 6,
+                      borderRadius: 5,
                       backgroundColor: theme.colors.secondaryContainer,
                     }}
                   >

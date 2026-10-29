@@ -1,41 +1,41 @@
+import { Pressable, createStyles } from '../../ui';
 // src/pages/inventory/InventoryList.tsx
-import React, { useState, useCallback, useContext, useEffect } from 'react';
-import { View, StyleSheet, SectionList, RefreshControl, Pressable, ScrollView } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import {
-  Surface,
-  Text,
-  Searchbar,
-  Chip,
-  ActivityIndicator,
-  Card,
-  Button,
-  TextInput,
-  Portal,
-  Modal,
-  Divider,
-  IconButton,
-  useTheme,
-  ProgressBar,
-  Snackbar,
-  HelperText,
-  RadioButton,
-} from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useInventory, useLotInfo } from '../../hooks/useInventory';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useCallback, useContext, useEffect, useState } from 'react';
+import { RefreshControl, ScrollView, SectionList, View } from 'react-native';
 import { AuthContext } from '../../contexts/AuthContext';
+import { useInventory, useLotInfo } from '../../hooks/useInventory';
 import {
   InventoryDeductionDiscrepancy,
   InventoryItem,
   LotBreakdown,
 } from '../../interfaces/inventory';
-
+import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Chip,
+  Divider,
+  HelperText,
+  IconButton,
+  Modal,
+  Portal,
+  ProgressBar,
+  RadioButton,
+  Searchbar,
+  Snackbar,
+  Surface,
+  Text,
+  TextInput,
+  useTheme,
+} from '../../ui';
 interface InventorySection {
   title: string;
   data: InventoryItem[];
 }
-
 export default function InventoryList(): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -63,7 +63,6 @@ export default function InventoryList(): React.JSX.Element {
   const [reviewReason, setReviewReason] = useState('count_correction');
   const [reviewNotes, setReviewNotes] = useState('');
   const [reviewError, setReviewError] = useState<string | null>(null);
-
   // Queries
   const {
     inventory,
@@ -76,7 +75,6 @@ export default function InventoryList(): React.JSX.Element {
     reconciling,
   } = useInventory();
   const { lotInfo, usedLogs, wastedLogs, loading: lotLoading } = useLotInfo(selectedLotId);
-
   const discrepancyMap = React.useMemo(() => {
     const map = new Map<string, InventoryDeductionDiscrepancy[]>();
     discrepancies.forEach(discrepancy => {
@@ -92,14 +90,12 @@ export default function InventoryList(): React.JSX.Element {
     });
     return map;
   }, [discrepancies]);
-
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
   }, [refresh]);
-
   // Get unique categories
   const categories = React.useMemo(() => {
     const cats = new Set<string>();
@@ -108,11 +104,9 @@ export default function InventoryList(): React.JSX.Element {
     });
     return ['all', ...Array.from(cats).sort()];
   }, [inventory]);
-
   // Filter inventory
   const filteredInventory = React.useMemo(() => {
     let items = inventory;
-
     if (typeFilter === 'ingredients') {
       items = items.filter(item => item.batch_recipe_id === null);
     } else if (typeFilter === 'batches') {
@@ -128,42 +122,33 @@ export default function InventoryList(): React.JSX.Element {
         return false;
       });
     }
-
     if (categoryFilter !== 'all') {
       items = items.filter(item => item.category === categoryFilter);
     }
-
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       items = items.filter(item => item.ingredient_name?.toLowerCase().includes(query));
     }
-
     return items;
   }, [inventory, categoryFilter, discrepancyMap, searchQuery, typeFilter]);
-
   const selectedItemDiscrepancies = React.useMemo(() => {
     if (!selectedItem) {
       return [];
     }
-
     const key =
       selectedItem.ingredient_id != null
         ? `ingredient:${selectedItem.ingredient_id}`
         : selectedItem.batch_recipe_id != null
           ? `batch:${selectedItem.batch_recipe_id}`
           : 'unknown';
-
     return discrepancyMap.get(key) || [];
   }, [discrepancyMap, selectedItem]);
-
   const primaryDiscrepancy = selectedItemDiscrepancies[0] || null;
-
   const inventorySummary = React.useMemo(() => {
     const reviewCount = discrepancies.length;
     const ingredientCount = inventory.filter(item => item.batch_recipe_id === null).length;
     const batchCount = inventory.filter(item => item.batch_recipe_id !== null).length;
     const lowStockCount = inventory.filter(item => item.quantity_on_hand <= 10).length;
-
     return {
       reviewCount,
       ingredientCount,
@@ -171,11 +156,9 @@ export default function InventoryList(): React.JSX.Element {
       lowStockCount,
     };
   }, [discrepancies.length, inventory]);
-
   // Group by category for SectionList
   const sections: InventorySection[] = React.useMemo(() => {
     const grouped: Record<string, InventoryItem[]> = {};
-
     filteredInventory.forEach(item => {
       const category = item.category || 'Uncategorized';
       if (!grouped[category]) {
@@ -183,20 +166,16 @@ export default function InventoryList(): React.JSX.Element {
       }
       grouped[category].push(item);
     });
-
     return Object.entries(grouped)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([title, data]) => ({ title, data }));
   }, [filteredInventory]);
-
   useEffect(() => {
     const target = route.params?.focusReview;
     if (!target || isLoading) {
       return;
     }
-
     setTypeFilter('review');
-
     const matchedItem = inventory.find(item => {
       if (target.ingredientId != null && item.ingredient_id === target.ingredientId) {
         return true;
@@ -206,7 +185,6 @@ export default function InventoryList(): React.JSX.Element {
       }
       return false;
     });
-
     if (matchedItem) {
       setSelectedItem(matchedItem);
       setCountedQuantity('');
@@ -215,10 +193,8 @@ export default function InventoryList(): React.JSX.Element {
       setReviewError(null);
       setShowLotModal(true);
     }
-
     navigation.setParams({ focusReview: undefined });
   }, [inventory, isLoading, navigation, route.params]);
-
   // Open lot breakdown modal
   const handleViewLots = (item: InventoryItem) => {
     setSelectedItem(item);
@@ -228,7 +204,6 @@ export default function InventoryList(): React.JSX.Element {
     setReviewError(null);
     setShowLotModal(true);
   };
-
   // Open lot detail modal (for a specific lot)
   const handleViewLotDetail = (lotId: number) => {
     setSelectedLotId(lotId);
@@ -241,19 +216,16 @@ export default function InventoryList(): React.JSX.Element {
     setAdjustNotes('');
     setAdjustError(null);
   };
-
   const submitCurrentStockCount = async () => {
     if (!selectedItem) {
       setReviewError('Select an inventory item first');
       return;
     }
-
     const qty = Number(countedQuantity);
     if (!Number.isFinite(qty) || qty < 0) {
       setReviewError('Enter a quantity on hand of zero or greater');
       return;
     }
-
     try {
       const response = await setCurrentStock({
         inventory_id: selectedItem.inventory_id,
@@ -261,13 +233,11 @@ export default function InventoryList(): React.JSX.Element {
         reason: reviewReason,
         notes: reviewNotes.trim() || undefined,
       });
-
       const resolvedCount = Number(response.resolved_deduction_alerts || 0);
       const delta =
         Number(response.current_quantity_on_hand) - Number(response.previous_quantity_on_hand);
       const direction = delta > 0 ? 'added' : delta < 0 ? 'removed' : 'changed';
       const absoluteDelta = Math.abs(delta);
-
       setSnackbar({
         visible: true,
         message:
@@ -286,7 +256,6 @@ export default function InventoryList(): React.JSX.Element {
       setSnackbar({ visible: true, message: 'Failed to set current stock', type: 'error' });
     }
   };
-
   const handleAdjustLot = async (params: {
     quantity: number;
     usageType: string;
@@ -295,7 +264,6 @@ export default function InventoryList(): React.JSX.Element {
     if (!selectedItem || !selectedLotId) {
       throw new Error('Select a lot first');
     }
-
     await adjustInventoryMutation({
       inventory_id: selectedItem.inventory_id,
       lot_id: selectedLotId,
@@ -303,7 +271,6 @@ export default function InventoryList(): React.JSX.Element {
       usage_type: params.usageType,
       notes: params.notes,
     });
-
     setSnackbar({ visible: true, message: 'Adjustment saved', type: 'success' });
     setSelectedLotRemaining(prev => {
       if (prev === null) return prev;
@@ -312,7 +279,6 @@ export default function InventoryList(): React.JSX.Element {
     });
     await refresh();
   };
-
   const submitLotAdjustment = async () => {
     const qty = Number(adjustQuantity);
     if (!Number.isFinite(qty) || qty <= 0) {
@@ -329,7 +295,6 @@ export default function InventoryList(): React.JSX.Element {
         return;
       }
     }
-
     try {
       await handleAdjustLot({
         quantity: qty,
@@ -344,20 +309,19 @@ export default function InventoryList(): React.JSX.Element {
       setSnackbar({ visible: true, message: 'Adjustment failed', type: 'error' });
     }
   };
-
   // Stock level indicator
   const getStockLevel = (quantity: number, reorderPoint: number = 10) => {
-    if (quantity <= 0) return { color: '#f44336', label: 'Out of Stock', icon: 'alert-circle' };
-    if (quantity <= reorderPoint) return { color: '#ff9800', label: 'Low Stock', icon: 'alert' };
-    return { color: '#4caf50', label: 'In Stock', icon: 'check-circle' };
+    if (quantity <= 0)
+      return { color: theme.colors.error, label: 'Out of Stock', icon: 'alert-circle' };
+    if (quantity <= reorderPoint)
+      return { color: theme.colors.warning, label: 'Low Stock', icon: 'alert' };
+    return { color: theme.colors.success, label: 'In Stock', icon: 'check-circle' };
   };
-
   // Format date helper
   const formatDate = (dateStr: string | null | undefined) => {
     if (!dateStr) return 'N/A';
     return new Date(dateStr).toLocaleDateString();
   };
-
   const renderSectionHeader = ({ section }: { section: InventorySection }) => (
     <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}>
       <MaterialCommunityIcons name="folder" size={18} color={theme.colors.primary} />
@@ -369,7 +333,6 @@ export default function InventoryList(): React.JSX.Element {
       </View>
     </View>
   );
-
   const renderItem = ({ item }: { item: InventoryItem }) => {
     const stockLevel = getStockLevel(item.quantity_on_hand);
     const lotsCount = item.packaging_breakdown?.length || 0;
@@ -382,7 +345,6 @@ export default function InventoryList(): React.JSX.Element {
           : 'unknown';
     const rowDiscrepancies = discrepancyMap.get(itemKey) || [];
     const hasReview = rowDiscrepancies.length > 0;
-
     return (
       <Card style={styles.itemCard} mode="outlined">
         <Pressable onPress={() => handleViewLots(item)}>
@@ -421,7 +383,7 @@ export default function InventoryList(): React.JSX.Element {
             </View>
 
             <View style={styles.itemFooter}>
-              <View style={[styles.statusBadge, { backgroundColor: `${stockLevel.color}15` }]}>
+              <View style={[styles.statusBadge, { backgroundColor: theme.colors.surfaceVariant }]}>
                 <MaterialCommunityIcons
                   name={stockLevel.icon as any}
                   size={14}
@@ -433,9 +395,11 @@ export default function InventoryList(): React.JSX.Element {
               </View>
 
               {hasReview && (
-                <View style={[styles.reviewBadge, { backgroundColor: '#fff3cd' }]}>
-                  <MaterialCommunityIcons name="alert" size={14} color="#b26a00" />
-                  <Text variant="labelSmall" style={{ color: '#b26a00', marginLeft: 4 }}>
+                <View
+                  style={[styles.reviewBadge, { backgroundColor: theme.colors.warningContainer }]}
+                >
+                  <MaterialCommunityIcons name="alert" size={14} color={theme.colors.warning} />
+                  <Text variant="labelSmall" style={{ color: theme.colors.warning, marginLeft: 4 }}>
                     {rowDiscrepancies.length} need review
                   </Text>
                 </View>
@@ -457,13 +421,11 @@ export default function InventoryList(): React.JSX.Element {
       </Card>
     );
   };
-
   // Render lot item in the breakdown modal
   const renderLotItem = (lot: LotBreakdown, index: number) => {
     const usagePercent =
       lot.quantity > 0 ? ((lot.quantity - lot.remaining_quantity) / lot.quantity) * 100 : 0;
     const lotUnit = lot.unit || selectedItem?.unit || '';
-
     return (
       <Card key={lot.lot_id || index} style={styles.lotCard} mode="outlined">
         <Pressable onPress={() => handleViewLotDetail(lot.lot_id)}>
@@ -504,20 +466,20 @@ export default function InventoryList(): React.JSX.Element {
             {/* Lot Stats */}
             <View style={styles.lotStatsRow}>
               <View style={styles.lotStat}>
-                <MaterialCommunityIcons name="plus-circle" size={14} color="#4caf50" />
-                <Text variant="labelSmall" style={{ marginLeft: 4, color: '#4caf50' }}>
+                <MaterialCommunityIcons name="plus-circle" size={14} color={theme.colors.success} />
+                <Text variant="labelSmall" style={{ marginLeft: 4, color: theme.colors.success }}>
                   +{lot.added_quantity || 0}
                 </Text>
               </View>
               <View style={styles.lotStat}>
-                <MaterialCommunityIcons name="minus-circle" size={14} color="#2196f3" />
-                <Text variant="labelSmall" style={{ marginLeft: 4, color: '#2196f3' }}>
+                <MaterialCommunityIcons name="minus-circle" size={14} color={theme.colors.info} />
+                <Text variant="labelSmall" style={{ marginLeft: 4, color: theme.colors.info }}>
                   -{lot.used_quantity || 0}
                 </Text>
               </View>
               <View style={styles.lotStat}>
-                <MaterialCommunityIcons name="delete" size={14} color="#ff9800" />
-                <Text variant="labelSmall" style={{ marginLeft: 4, color: '#ff9800' }}>
+                <MaterialCommunityIcons name="delete" size={14} color={theme.colors.warning} />
+                <Text variant="labelSmall" style={{ marginLeft: 4, color: theme.colors.warning }}>
                   -{lot.wasted_quantity || 0}
                 </Text>
               </View>
@@ -537,7 +499,6 @@ export default function InventoryList(): React.JSX.Element {
       </Card>
     );
   };
-
   if (isLoading && inventory.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -546,7 +507,6 @@ export default function InventoryList(): React.JSX.Element {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -554,7 +514,9 @@ export default function InventoryList(): React.JSX.Element {
         <View style={styles.heroCard}>
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
-              <View style={[styles.heroIconWrap, { backgroundColor: `${theme.colors.primary}14` }]}>
+              <View
+                style={[styles.heroIconWrap, { backgroundColor: theme.colors.primaryContainer }]}
+              >
                 <MaterialCommunityIcons name="warehouse" size={28} color={theme.colors.primary} />
               </View>
               <View style={{ marginLeft: 12, flex: 1 }}>
@@ -691,6 +653,7 @@ export default function InventoryList(): React.JSX.Element {
                     <MaterialCommunityIcons name="close" size={24} color={theme.colors.onSurface} />
                   )}
                   onPress={() => setShowLotModal(false)}
+                  accessibilityLabel="Close"
                 />
               </View>
 
@@ -857,6 +820,7 @@ export default function InventoryList(): React.JSX.Element {
                   setShowLotDetailModal(false);
                   setSelectedLotUnit(undefined);
                 }}
+                accessibilityLabel="Close"
               />
             </View>
 
@@ -911,14 +875,14 @@ export default function InventoryList(): React.JSX.Element {
                 {/* Used Logs */}
                 <Text
                   variant="titleSmall"
-                  style={{ fontWeight: '600', marginBottom: 8, color: '#2196f3' }}
+                  style={{ fontWeight: '600', marginBottom: 8, color: theme.colors.info }}
                 >
                   Usage Logs ({usedLogs.length})
                 </Text>
                 {usedLogs.length === 0 ? (
                   <Text
                     variant="bodySmall"
-                    style={{ color: theme.colors.outline, marginBottom: 12 }}
+                    style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}
                   >
                     No usage logs
                   </Text>
@@ -931,7 +895,7 @@ export default function InventoryList(): React.JSX.Element {
                           {formatDate(log.used_date)}
                         </Text>
                       </View>
-                      <Text variant="bodyMedium" style={{ color: '#2196f3' }}>
+                      <Text variant="bodyMedium" style={{ color: theme.colors.info }}>
                         -{log.used_quantity} {log.unit}
                       </Text>
                     </View>
@@ -943,12 +907,12 @@ export default function InventoryList(): React.JSX.Element {
                 {/* Waste Logs */}
                 <Text
                   variant="titleSmall"
-                  style={{ fontWeight: '600', marginBottom: 8, color: '#ff9800' }}
+                  style={{ fontWeight: '600', marginBottom: 8, color: theme.colors.warning }}
                 >
                   Waste Logs ({wastedLogs.length})
                 </Text>
                 {wastedLogs.length === 0 ? (
-                  <Text variant="bodySmall" style={{ color: theme.colors.outline }}>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                     No waste logs
                   </Text>
                 ) : (
@@ -960,7 +924,7 @@ export default function InventoryList(): React.JSX.Element {
                           {formatDate(log.used_date)}
                         </Text>
                       </View>
-                      <Text variant="bodyMedium" style={{ color: '#ff9800' }}>
+                      <Text variant="bodyMedium" style={{ color: theme.colors.warning }}>
                         -{log.used_quantity} {log.unit}
                       </Text>
                     </View>
@@ -1041,13 +1005,12 @@ export default function InventoryList(): React.JSX.Element {
         onDismiss={() => setSnackbar({ ...snackbar, visible: false })}
         duration={2500}
       >
-        <Text style={{ color: '#fff' }}>{snackbar.message}</Text>
+        <Text style={{ color: theme.colors.onSurface }}>{snackbar.message}</Text>
       </Snackbar>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -1059,8 +1022,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   heroCard: {
     marginBottom: 14,
@@ -1074,10 +1037,10 @@ const styles = StyleSheet.create({
   headerItemCount: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.88)',
+    backgroundColor: theme.colors.surfaceVariant,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 16,
+    borderRadius: 5,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -1087,7 +1050,7 @@ const styles = StyleSheet.create({
   heroIconWrap: {
     width: 52,
     height: 52,
-    borderRadius: 16,
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1100,7 +1063,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   heroBadge: {
-    backgroundColor: 'rgba(255,255,255,0.82)',
+    backgroundColor: theme.colors.surfaceVariant,
   },
   searchbar: {
     marginBottom: 12,
@@ -1126,14 +1089,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sectionCount: {
-    backgroundColor: '#e0e0e0',
+    backgroundColor: theme.colors.outlineVariant,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   itemCard: {
     marginBottom: 12,
-    borderRadius: 22,
+    borderRadius: 5,
     overflow: 'hidden',
   },
   itemHeader: {
@@ -1169,14 +1132,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 16,
+    borderRadius: 5,
   },
   reviewBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 16,
+    borderRadius: 5,
     marginLeft: 8,
   },
   lotsButton: {
@@ -1193,7 +1156,7 @@ const styles = StyleSheet.create({
   },
   modal: {
     margin: 16,
-    borderRadius: 12,
+    borderRadius: 5,
     padding: 16,
     maxHeight: '85%',
   },
@@ -1211,8 +1174,8 @@ const styles = StyleSheet.create({
   reviewSummaryCard: {
     marginTop: 16,
     padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#fff8e1',
+    borderRadius: 5,
+    backgroundColor: theme.colors.warningContainer,
   },
   reasonRow: {
     flexDirection: 'row',
@@ -1264,7 +1227,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: theme.colors.outlineVariant,
   },
   lotInfoSection: {
     paddingVertical: 12,
@@ -1281,6 +1244,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: theme.colors.surfaceVariant,
   },
-});
+}));

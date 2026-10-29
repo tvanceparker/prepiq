@@ -41,7 +41,7 @@ prepiq/
 ### Core Technologies
 
 - **Backend**: FastAPI (async), SQLAlchemy 2.0 async ORM, aiomysql, APScheduler, JWT auth.
-- **Web Frontend**: React 18, React Router, TanStack Query, Zustand, MUI-heavy legacy UI, controlled forms with selected Yup validation, charting libraries.
+- **Web Frontend**: React 18, React Router, TanStack Query, Zustand, PrepIQ operations console (React Aria/CSS Modules), controlled forms with selected Yup validation, charting libraries.
 - **Mobile**: React Native with React Native Paper, React Navigation, shared REST API clients.
 - **Testing**: Pytest for backend, React Testing Library/Jest for web, Playwright for E2E, mobile tests still limited.
 
@@ -118,8 +118,8 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 - React 18 with functional components and hooks.
 - Routing via `react-router-dom` (`frontend/src/routes/AppRoutes.{tsx,jsx}`).
 - State/data fetching: TanStack Query for API caching; Zustand for localized global state; React Context for auth and theme state.
-- UI: The operations-console pilot uses React Aria, PrepIQ-owned components, CSS Modules, Lucide and TanStack Table. The shell, daily overview, inventory and purchasing are migrated; MUI/Tailwind remain on pending pages until the agreed pilot review.
-- Theming: New UI tokens live in `frontend/src/ui/tokens.css`; `frontend/src/theme.ts` remains the legacy MUI adapter. Dark is the fallback; explicit light/dark/system preferences are preserved.
+- UI: All registered web pages use React Aria, PrepIQ-owned components, CSS Modules, Lucide and TanStack Table. MUI, Emotion, Material React Table, Tailwind and obsolete wrappers/types are retired.
+- Theming: UI tokens live in `frontend/src/ui/tokens.css`; there is no legacy MUI adapter. Dark is the fallback; explicit light/dark/system preferences are preserved.
 - Build/test scripts: `npm start`, `npm run build`, `npm test`. E2E via Playwright (`npx playwright test`).
 
 ### 3.2 Application Shell
@@ -171,7 +171,7 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 
 - Web forms use controlled React state and workflow hooks; tenant forms also use Yup validation. Formik is not a web dependency.
 - New and migrated components use `frontend/src/ui/`, semantic CSS variables and CSS Modules. Keep MUI types, `sx` and direct color literals out of that graph.
-- Unmigrated pages retain their existing MUI implementation until their workflow migrates. See `docs/WEB_UI_REDESIGN.md` and `docs/WEB_UI_INVENTORY.csv`; full MUI removal follows the pilot review and final-consumer migration.
+- Every Basic/Full page uses the same foundation. See `docs/WEB_UI_REDESIGN.md` and `docs/WEB_UI_INVENTORY.csv` for the migration and validation record.
 - Charts live in feature-specific pages and chart folders.
 
 ### 3.7 Testing & Quality
@@ -187,7 +187,7 @@ Identity owners live under `app/services/identity/`; restaurant policy and conta
 ### 4.1 Stack
 
 - React Native (Expo-style structure) with TypeScript.
-- UI built with React Native Paper to parallel MUI design tokens.
+- Native controls use PrepIQ adapters over React Native Paper, with coordinated graphite/amber semantic tokens and dark/light/system appearance.
 - Navigation defined in `mobile/src/navigation/` (React Navigation stack/tab config).
 - API clients in `mobile/src/api/` mirror the web Axios wrappers.
 
@@ -277,19 +277,21 @@ mobile/src/
 
 ## 8. Quick Reference
 
-| Area               | Location                                      | Notes                                                             |
-| :----------------- | :-------------------------------------------- | :---------------------------------------------------------------- |
-| FastAPI entry      | `main.py`                                     | Registers middleware, routers, scheduler                          |
-| Auth middleware    | `app/core/middleware.py`                      | Extracts JWT, populates `request.state`                           |
-| Services & repos   | `app/services/`, `app/repositories/`          | Always inject via `build_service`; enforce `restaurant_id` scope  |
-| Forecasting engine | `app/services/forecasting/pipeline.py`          | Calendar features, frozen run snapshots, observable-outcome accuracy                     |
-| EOD automation     | `app/services/eod/runner.py`                     | Runs hourly via APScheduler                                       |
-| Web layout         | `frontend/src/components/Layout.tsx`          | Typed header/sidebar shell                        |
-| Tier navigation    | `frontend/src/routes/sidebarData.ts` | Typed basic/full navigation |
-| Web API client     | `frontend/src/api/index.ts`                   | Axios instance with auth interceptor                              |
-| Mobile entry       | `mobile/src/App.tsx`                          | Configures providers, navigation                                  |
-| Mobile theme       | `mobile/src/theme.ts`                         | Light/dark palettes aligned with web                              |
+| Area               | Location                               | Notes                                                                |
+| :----------------- | :------------------------------------- | :------------------------------------------------------------------- |
+| FastAPI entry      | `main.py`                              | Registers middleware, routers, scheduler                             |
+| Auth middleware    | `app/core/middleware.py`               | Extracts JWT, populates `request.state`                              |
+| Services & repos   | `app/services/`, `app/repositories/`   | Always inject via `build_service`; enforce `restaurant_id` scope     |
+| Forecasting engine | `app/services/forecasting/pipeline.py` | Calendar features, frozen run snapshots, observable-outcome accuracy |
+| EOD automation     | `app/services/eod/runner.py`           | Runs hourly via APScheduler                                          |
+| Web layout         | `frontend/src/components/Layout.tsx`   | Typed header/sidebar shell                                           |
+| Tier navigation    | `frontend/src/routes/sidebarData.ts`   | Typed basic/full navigation                                          |
+| Web API client     | `frontend/src/api/index.ts`            | Axios instance with auth interceptor                                 |
+| Mobile entry       | `mobile/src/App.tsx`                   | Configures providers, navigation                                     |
+| Mobile theme       | `mobile/src/theme.ts`                  | Light/dark palettes aligned with web                                 |
 
 ---
 
 _Keep this file updated as architecture evolves. Use `.github/copilot-instructions.md` as the sharper implementation-rules document; use this file for broader repo context that should not conflict with those rules._
+
+Rolling demos: `app/demo/` is opt-in synthetic tenant tooling, outside customer domain processing. `docs/ROLLING_DEMO.md` describes private enrollment, startup/hourly/midnight refresh and canonical forecasting/EOD composition. Never reset an unregistered restaurant or expose the local credential registry.

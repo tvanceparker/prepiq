@@ -1,18 +1,28 @@
-import React, { useContext, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { IconButton, Surface, Text, useTheme } from 'react-native-paper';
+import React, { useContext, useEffect, useState } from 'react';
+import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthContext } from '../contexts/AuthContext';
+import { useDemoMode } from '../hooks/useDemoMode';
+import { IconButton, Pressable, Surface, Text, createStyles, useTheme } from '../ui';
 import Sidebar from './Sidebar';
-
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   const theme = useTheme();
+  const demoMode = useDemoMode();
   const { tier, user } = useContext(AuthContext);
   const [open, setOpen] = useState(true); // desktop sidebar expanded
   const [drawerVisible, setDrawerVisible] = useState(false); // mobile drawer
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isMobile = width < 860;
+  useEffect(() => {
+    if (!drawerVisible) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDrawerVisible(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [drawerVisible]);
   return (
     <View style={styles.root}>
       {!isMobile && open && (
@@ -20,7 +30,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Sidebar tier={tier || 'basic'} />
         </Surface>
       )}
-      <View style={[styles.main, { backgroundColor: theme.colors.background }]}>
+      <View
+        importantForAccessibility={drawerVisible ? 'no-hide-descendants' : 'auto'}
+        style={[styles.main, { backgroundColor: theme.colors.background }]}
+      >
         <Surface
           style={[
             styles.header,
@@ -34,9 +47,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           elevation={1}
         >
           {isMobile ? (
-            <IconButton icon="menu" onPress={() => setDrawerVisible(true)} />
+            <IconButton
+              icon="menu"
+              onPress={() => setDrawerVisible(true)}
+              accessibilityLabel="Open navigation"
+            />
           ) : (
-            <IconButton icon={open ? 'backburger' : 'menu'} onPress={() => setOpen(o => !o)} />
+            <IconButton
+              icon={open ? 'backburger' : 'menu'}
+              onPress={() => setOpen(o => !o)}
+              accessibilityLabel="More options"
+            />
           )}
           <Text variant="titleMedium" style={{ flex: 1 }}>
             PrepIQ
@@ -45,10 +66,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {user?.name}
           </Text>
         </Surface>
+        {demoMode && (
+          <View
+            style={{
+              padding: 12,
+              borderBottomWidth: 1,
+              borderColor: theme.colors.border,
+              backgroundColor: theme.colors.warningContainer,
+            }}
+          >
+            <Text accessibilityLiveRegion="polite" style={{ color: theme.colors.warning }}>
+              Demo workspace · Synthetic data refreshes daily. Changes to operational data are
+              temporary.
+            </Text>
+          </View>
+        )}
         <View style={styles.content}>{children}</View>
       </View>
       {isMobile && drawerVisible && (
-        <View style={styles.drawerOverlay} pointerEvents="box-none">
+        <View
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => setDrawerVisible(false)}
+          style={styles.drawerOverlay}
+          pointerEvents="box-none"
+        >
           {/* Render the panel first so it appears from the left, then the flexible backdrop */}
           <Surface
             style={[
@@ -61,18 +102,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <Text variant="titleMedium" style={{ flex: 1 }}>
                 Menu
               </Text>
-              <IconButton icon="close" onPress={() => setDrawerVisible(false)} />
+              <IconButton
+                icon="close"
+                onPress={() => setDrawerVisible(false)}
+                accessibilityLabel="Close"
+              />
             </View>
             <Sidebar tier={tier || 'basic'} onNavigate={() => setDrawerVisible(false)} />
           </Surface>
-          <Pressable style={styles.backdrop} onPress={() => setDrawerVisible(false)} />
+          <Pressable
+            accessibilityLabel="Close navigation"
+            style={styles.backdrop}
+            onPress={() => setDrawerVisible(false)}
+          />
         </View>
       )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   root: { flex: 1, flexDirection: 'row' },
   sidebar: { width: 260 },
   main: { flex: 1 },
@@ -87,7 +135,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
+  backdrop: { flex: 1, alignSelf: 'stretch', backgroundColor: theme.colors.overlay },
   drawerPanel: {
     width: 280,
     height: '100%',
@@ -98,6 +146,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: '#ddd',
+    borderColor: theme.colors.outlineVariant,
   },
-});
+}));

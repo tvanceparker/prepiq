@@ -1,22 +1,19 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  Modal,
-  Platform,
-} from 'react-native';
-import { Button, Portal, useTheme } from 'react-native-paper';
-import { Animated, Easing } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Animated, Easing, Modal, RefreshControl, ScrollView, View } from 'react-native';
 import DateSelector from '../../../components/DateSelector';
+import {
+  ActivityIndicator,
+  Button,
+  createValues,
+  Portal,
+  Text,
+  NativeInput as TextInput,
+  TouchableOpacity,
+  useTheme,
+} from '../../../ui';
 import { useSalesExplorer } from '../hooks/useSalesExplorer';
-
 export default function SalesExplorerBasicMobile() {
+  const ti = useTi();
   const theme = useTheme();
   const {
     data,
@@ -28,8 +25,10 @@ export default function SalesExplorerBasicMobile() {
     createSaleRecord,
     updateSaleRecord,
     refetch,
+    downloadExcel,
+    downloading,
+    downloadError,
   } = useSalesExplorer();
-
   const [refreshing, setRefreshing] = useState(false);
   const [editRow, setEditRow] = useState<any | null>(null);
   const [form, setForm] = useState<any>(null);
@@ -37,7 +36,6 @@ export default function SalesExplorerBasicMobile() {
   const [channelMenuVisible, setChannelMenuVisible] = useState(false);
   const menuScale = useRef(new Animated.Value(0.85)).current;
   const menuOpacity = useRef(new Animated.Value(0)).current;
-
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -50,12 +48,10 @@ export default function SalesExplorerBasicMobile() {
       setRefreshing(false);
     }
   }, [refetch]);
-
   useEffect(() => {
     if (editRow) setForm({ ...editRow });
     else setForm(null);
   }, [editRow]);
-
   const saveEdit = async () => {
     if (!editRow || !form) return;
     try {
@@ -72,7 +68,6 @@ export default function SalesExplorerBasicMobile() {
       }
       // Only include sales_channel if user selected a non-empty value
       if (form.sales_channel) payload.sales_channel = form.sales_channel;
-
       // Ensure backend gets identifying fields it may validate against: sale_timestamp and menu_item_id
       // Prefer the edited form values if present, otherwise fall back to the original row data
       const ts =
@@ -87,7 +82,6 @@ export default function SalesExplorerBasicMobile() {
       const mid =
         form.menu_item_id ?? editRow.menu_item_id ?? editRow.menu_item_id ?? editRow.menu_itemId;
       if (mid !== undefined && mid !== null) payload.menu_item_id = Number(mid);
-
       await updateSaleRecord(editRow.sale_id || editRow.saleId || editRow.id, payload);
       setEditRow(null);
     } catch (e: any) {
@@ -107,7 +101,6 @@ export default function SalesExplorerBasicMobile() {
       }
     }
   };
-
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16 }}
@@ -129,6 +122,21 @@ export default function SalesExplorerBasicMobile() {
         <Text style={{ marginLeft: 8 }}>{menuItemId ? `Item: ${menuItemId}` : 'All Items'}</Text>
       </View>
 
+      <Button
+        mode="outlined"
+        icon="download"
+        onPress={downloadExcel}
+        loading={downloading}
+        disabled={downloading || !startDate || !endDate}
+        style={{ marginBottom: 12 }}
+      >
+        Export spreadsheet
+      </Button>
+      {downloadError && (
+        <Text accessibilityRole="alert" style={{ color: theme.colors.error, marginBottom: 12 }}>
+          {downloadError.message || 'Unable to export spreadsheet.'}
+        </Text>
+      )}
       <Portal>
         {menuVisible && (
           <View
@@ -138,9 +146,9 @@ export default function SalesExplorerBasicMobile() {
               right: 20,
               bottom: 200,
               backgroundColor: theme.colors.surface,
-              borderRadius: 8,
+              borderRadius: 5,
               padding: 8,
-              elevation: 8,
+              elevation: 0,
             }}
           >
             <TouchableOpacity
@@ -183,14 +191,21 @@ export default function SalesExplorerBasicMobile() {
       </Portal>
 
       {loading && <ActivityIndicator />}
-      {error && <Text style={{ color: theme.colors.error }}>{error}</Text>}
+      {error && (
+        <Text style={{ color: theme.colors.error }}>
+          {error.message || 'Unable to load sales.'}
+        </Text>
+      )}
 
       {!loading && !error && (
-        <View style={{ backgroundColor: theme.colors.surface, padding: 12, borderRadius: 12 }}>
+        <View style={{ backgroundColor: theme.colors.surface, padding: 12, borderRadius: 5 }}>
           <Text style={{ fontWeight: '600', marginBottom: 8 }}>Sales ({data.length})</Text>
           {data.length === 0 && (
             <Text
-              style={{ fontSize: 12, color: (theme.colors.onSurfaceVariant as string) || '#888' }}
+              style={{
+                fontSize: 12,
+                color: (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
+              }}
             >
               No records.
             </Text>
@@ -213,7 +228,8 @@ export default function SalesExplorerBasicMobile() {
                 <Text
                   style={{
                     fontSize: 12,
-                    color: (theme.colors.onSurfaceVariant as string) || '#888',
+                    color:
+                      (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
                   }}
                 >
                   {new Date(
@@ -226,7 +242,8 @@ export default function SalesExplorerBasicMobile() {
                 <Text
                   style={{
                     fontSize: 12,
-                    color: (theme.colors.onSurfaceVariant as string) || '#888',
+                    color:
+                      (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
                   }}
                 >
                   {row.sales_channel}
@@ -244,7 +261,7 @@ export default function SalesExplorerBasicMobile() {
             justifyContent: 'flex-end',
             alignItems: 'center',
             padding: 16,
-            backgroundColor: 'rgba(0,0,0,0.3)',
+            backgroundColor: theme.colors.overlay,
           }}
         >
           <View
@@ -253,7 +270,7 @@ export default function SalesExplorerBasicMobile() {
               maxWidth: 420,
               backgroundColor: theme.colors.surface,
               padding: 12,
-              borderRadius: 10,
+              borderRadius: 5,
             }}
           >
             <Text style={{ fontWeight: '700', marginBottom: 8 }}>Edit Sale</Text>
@@ -262,7 +279,8 @@ export default function SalesExplorerBasicMobile() {
                 <Text
                   style={{
                     fontSize: 12,
-                    color: (theme.colors.onSurfaceVariant as string) || '#888',
+                    color:
+                      (theme.colors.onSurfaceVariant as string) || theme.colors.onSurfaceVariant,
                     marginBottom: 6,
                   }}
                 >
@@ -306,7 +324,7 @@ export default function SalesExplorerBasicMobile() {
                   style={{
                     paddingVertical: 8,
                     paddingHorizontal: 12,
-                    borderRadius: 6,
+                    borderRadius: 5,
                     borderWidth: 1,
                     borderColor: theme.colors.outline as string,
                     alignItems: 'center',
@@ -319,9 +337,9 @@ export default function SalesExplorerBasicMobile() {
                   <Animated.View
                     style={{
                       backgroundColor: theme.colors.surface,
-                      borderRadius: 8,
+                      borderRadius: 5,
                       marginTop: 8,
-                      elevation: 6,
+                      elevation: 0,
                       transform: [{ scale: menuScale }],
                       opacity: menuOpacity,
                     }}
@@ -332,7 +350,11 @@ export default function SalesExplorerBasicMobile() {
                         style={{ padding: 12 }}
                       >
                         <Text
-                          style={{ color: (theme.colors.onSurfaceVariant as string) || '#888' }}
+                          style={{
+                            color:
+                              (theme.colors.onSurfaceVariant as string) ||
+                              theme.colors.onSurfaceVariant,
+                          }}
                         >
                           No channels configured
                         </Text>
@@ -384,8 +406,9 @@ export default function SalesExplorerBasicMobile() {
                     style={{
                       flex: 1,
                       padding: 10,
-                      borderRadius: 8,
-                      backgroundColor: (theme.colors.surfaceVariant as string) || '#e5e7eb',
+                      borderRadius: 5,
+                      backgroundColor:
+                        (theme.colors.surfaceVariant as string) || theme.colors.surfaceVariant,
                       marginRight: 8,
                       alignItems: 'center',
                     }}
@@ -397,7 +420,7 @@ export default function SalesExplorerBasicMobile() {
                     style={{
                       flex: 1,
                       padding: 10,
-                      borderRadius: 8,
+                      borderRadius: 5,
                       backgroundColor: theme.colors.primary,
                       alignItems: 'center',
                     }}
@@ -416,11 +439,13 @@ export default function SalesExplorerBasicMobile() {
     </ScrollView>
   );
 }
-
-const ti = {
-  borderWidth: 1,
-  borderColor: '#d1d5db',
-  padding: 8,
-  borderRadius: 8,
-  marginBottom: 8,
-} as const;
+const useTi = createValues(
+  theme =>
+    ({
+      borderWidth: 1,
+      borderColor: theme.colors.outline,
+      padding: 8,
+      borderRadius: 5,
+      marginBottom: 8,
+    }) as const
+);

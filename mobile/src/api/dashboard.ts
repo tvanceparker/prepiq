@@ -1,12 +1,13 @@
 import type {
   DailyOverviewDTO,
   EodSalesEntriesInDTO,
+  FullDailyOverviewDTO,
   MenuItemDTO,
+  QuickAnalyticsDTO,
   SalesConflictOutDTO,
   SalesUploadResponseDTO,
 } from '../interfaces/dashboard';
 import client, { del, get, post } from './index';
-
 export const getDailyOverview = () => get<DailyOverviewDTO>('/dashboard/daily_overview');
 export const getMenuItems = () => get<MenuItemDTO[]>('/dashboard/list_menu_items');
 export const createMenuItem = (data: any) => post('/dashboard/create_menu_item', data);
@@ -25,7 +26,6 @@ export const updateMenuItem = async (menuItemId: string | number, data: any) => 
 };
 export const deleteMenuItem = (menuItemId: string | number) =>
   del(`/dashboard/delete/${menuItemId}`);
-
 export const uploadMenuCSV = async (file: any) => {
   const formData = new FormData();
   formData.append('file', file);
@@ -34,7 +34,6 @@ export const uploadMenuCSV = async (file: any) => {
   });
   return res.data;
 };
-
 export const downloadSalesTemplate = async (defaultDate?: string) => {
   let url = '/dashboard/sales-upload-template';
   if (defaultDate) url += `?default_date=${encodeURIComponent(defaultDate)}`;
@@ -60,7 +59,6 @@ export const downloadSalesTemplate = async (defaultDate?: string) => {
   const blob = res.data;
   return { blob, filename };
 };
-
 export const uploadSalesData = async (
   file: any,
   overwrite = false
@@ -73,10 +71,8 @@ export const uploadSalesData = async (
   });
   return res.data;
 };
-
 export const uploadSalesManual = async (payload: EodSalesEntriesInDTO) =>
   post<SalesUploadResponseDTO>('/dashboard/upload-sales-manual', payload);
-
 export const checkSalesExist = async (
   sale_date: string,
   channels?: Array<string | null>
@@ -96,3 +92,7 @@ export const checkSalesExist = async (
     throw err;
   }
 };
+
+export const getFullDailyOverview = () => get<FullDailyOverviewDTO>('/dashboard/pro-overview');
+export const getQuickAnalytics = (days: number) =>
+  get<QuickAnalyticsDTO>(`/dashboard/quick-analytics?days=${days}`);

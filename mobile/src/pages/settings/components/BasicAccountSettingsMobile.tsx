@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
-import { ActivityIndicator, Button, Text, TextInput, Dialog, Portal } from 'react-native-paper';
+import { useContext, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { AuthContext } from '../../../contexts/AuthContext';
+import {
+  ActivityIndicator,
+  Button,
+  Chip,
+  Dialog,
+  Portal,
+  Text,
+  TextInput,
+  useTheme,
+} from '../../../ui';
 import { useAccountSettings } from '../hooks/useAccountSettings';
-
 export default function BasicAccountSettingsMobile() {
+  const theme = useTheme();
+  const { preferences } = useContext(AuthContext);
   const {
     accountInfo,
     loadingAccountInfo,
@@ -17,20 +28,21 @@ export default function BasicAccountSettingsMobile() {
   } = useAccountSettings();
   const [modalType, setModalType] = useState<string | null>(null);
   const [formData, setFormData] = useState<any>({});
-
   const openModal = (type: string) => {
     setModalType(type);
     if (type === 'preferences')
-      setFormData({ auto_logout_minutes: accountInfo?.preferences?.auto_logout_minutes || 15 });
+      setFormData({
+        auto_logout_minutes:
+          accountInfo?.preferences?.auto_logout_minutes ?? preferences.auto_logout_minutes,
+        theme: preferences.theme,
+      });
     if (type === 'email') setFormData({ currentPassword: '', newEmail: accountInfo?.email || '' });
     if (type === 'phone') setFormData({ currentPassword: '', newPhone: accountInfo?.phone || '' });
     if (type === 'password') setFormData({ currentPassword: '', newPassword: '' });
   };
   const closeModal = () => setModalType(null);
-
   const handleChange = (field: string, value: any) =>
     setFormData((s: any) => ({ ...s, [field]: value }));
-
   const handleSave = async () => {
     try {
       if (modalType === 'preferences') await savePreferences(formData);
@@ -42,7 +54,6 @@ export default function BasicAccountSettingsMobile() {
       // error surfaced via updateError state
     }
   };
-
   if (loadingAccountInfo)
     return (
       <View style={{ padding: 16, alignItems: 'center' }}>
@@ -51,15 +62,14 @@ export default function BasicAccountSettingsMobile() {
     );
   if (errorAccountInfo)
     return (
-      <View style={{ padding: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
         <Text>Error loading account info</Text>
-      </View>
+      </ScrollView>
     );
   if (!accountInfo) return null;
-
   const Row = ({ label, value, onEdit }: { label: string; value?: any; onEdit?: () => void }) => (
     <View style={{ marginBottom: 12 }}>
-      <Text style={{ fontSize: 12, fontWeight: '600', opacity: 0.7 }}>{label}</Text>
+      <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.muted }}>{label}</Text>
       <Text style={{ fontSize: 16, marginBottom: 4 }}>{value ?? '-'}</Text>
       {onEdit && (
         <Button mode="contained" compact onPress={onEdit}>
@@ -68,9 +78,8 @@ export default function BasicAccountSettingsMobile() {
       )}
     </View>
   );
-
   return (
-    <View style={{ padding: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 16 }}>
       <Text variant="titleLarge" style={{ marginBottom: 12 }}>
         Account
       </Text>
@@ -107,13 +116,30 @@ export default function BasicAccountSettingsMobile() {
           </Dialog.Title>
           <Dialog.Content>
             {modalType === 'preferences' && (
-              <TextInput
-                label="Auto Logout Minutes"
-                keyboardType="numeric"
-                value={String(formData.auto_logout_minutes || 15)}
-                onChangeText={v => handleChange('auto_logout_minutes', parseInt(v || '0', 10))}
-                style={{ marginBottom: 12 }}
-              />
+              <>
+                <View
+                  accessibilityRole="radiogroup"
+                  accessibilityLabel="Appearance preference"
+                  style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginBottom: 12 }}
+                >
+                  {(['dark', 'light', 'system'] as const).map(mode => (
+                    <Chip
+                      key={mode}
+                      selected={formData.theme === mode}
+                      onPress={() => handleChange('theme', mode)}
+                    >
+                      {mode}
+                    </Chip>
+                  ))}
+                </View>
+                <TextInput
+                  label="Auto Logout Minutes"
+                  keyboardType="numeric"
+                  value={String(formData.auto_logout_minutes ?? 30)}
+                  onChangeText={v => handleChange('auto_logout_minutes', parseInt(v || '0', 10))}
+                  style={{ marginBottom: 12 }}
+                />
+              </>
             )}
             {modalType === 'email' && (
               <>
@@ -170,7 +196,7 @@ export default function BasicAccountSettingsMobile() {
               </>
             )}
             {updateError && (
-              <Text style={{ color: 'red', marginTop: 4 }}>
+              <Text style={{ color: theme.colors.error, marginTop: 4 }}>
                 {(updateError as any).message || 'Error'}
               </Text>
             )}
@@ -185,6 +211,6 @@ export default function BasicAccountSettingsMobile() {
           </Dialog.Actions>
         </Dialog>
       </Portal>
-    </View>
+    </ScrollView>
   );
 }

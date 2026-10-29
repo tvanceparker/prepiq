@@ -1,42 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useTheme, Card, Chip, Divider } from 'react-native-paper';
-import { useQuery } from '@tanstack/react-query';
-import useMenuMixInsights from '../hooks/useMenuMixInsights';
-import DateSelector from '../../../components/DateSelector';
-import { getSalesDateRange } from '../../../api/forecast';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import Svg from 'react-native-svg';
+import { VictoryAxis, VictoryBar, VictoryChart, VictoryLine, VictoryPie } from 'victory-native';
+import DateSelector from '../../../components/DateSelector';
 import {
-  VictoryPie,
-  VictoryChart,
-  VictoryLine,
-  VictoryBar,
-  VictoryAxis,
-  VictoryTheme,
-  VictoryLabel,
-} from 'victory-native';
-
-const COLORS = [
-  '#2563eb',
-  '#ef4444',
-  '#f59e0b',
-  '#10b981',
-  '#8b5cf6',
-  '#06b6d4',
-  '#f97316',
-  '#a78bfa',
-  '#60a5fa',
-  '#84cc16',
-  '#fb7185',
-  '#34d399',
-];
-
-function generateHueColor(i: number) {
-  // generate an HSL color distributed across the hue wheel
-  const h = (i * 137.508) % 360; // golden angle for distribution
-  return `hsl(${Math.round(h)}, 70%, 45%)`;
-}
-
+  ActivityIndicator,
+  Button,
+  Card,
+  Chip,
+  createValues,
+  Divider,
+  Text,
+  TouchableOpacity,
+  useTheme,
+} from '../../../ui';
+import { chartSummary } from '../../../ui/chartData';
+import { ChartFrame, TreemapChart, victoryTheme } from '../../../ui/charts';
+import useMenuMixInsights from '../hooks/useMenuMixInsights';
+const useCOLORS = createValues(theme => [...theme.colors.chart]);
 function daysAgo(n: number) {
   const d = new Date();
   d.setDate(d.getDate() - n);
@@ -45,25 +26,22 @@ function daysAgo(n: number) {
 function fmt(d: Date) {
   return d.toISOString().slice(0, 10);
 }
-
 function formatCurrency(value: number) {
   return `$${Number(value || 0).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
 }
-
 function formatPercent(value: number) {
   return `${Number(value || 0).toFixed(1)}%`;
 }
-
-function getMarginColor(marginPct: number) {
-  if (marginPct >= 60) return '#10b981';
-  if (marginPct >= 40) return '#f59e0b';
-  return '#ef4444';
+function getMarginColor(marginPct: number, theme: ReturnType<typeof useTheme>) {
+  if (marginPct >= 60) return theme.colors.success;
+  if (marginPct >= 40) return theme.colors.warning;
+  return theme.colors.error;
 }
-
 export default function MenuMixInsightsBasicMobile() {
+  const COLORS = useCOLORS();
   const theme = useTheme();
   const defaultEnd = daysAgo(0);
   const defaultStart = daysAgo(7);
@@ -80,15 +58,12 @@ export default function MenuMixInsightsBasicMobile() {
     selectedMenuItemIds,
     setSelectedMenuItemIds,
     loading,
+    error,
+    refresh,
+    salesDateRange,
     topView,
     setTopView,
   } = useMenuMixInsights(startDate, endDate, byRevenue, topCount);
-
-  const { data: salesDateRange } = useQuery({
-    queryKey: ['salesDateRange'],
-    queryFn: getSalesDateRange,
-  });
-
   useEffect(() => {
     if (!autoRange) return;
     const minDate = salesDateRange?.min_date;
@@ -107,30 +82,29 @@ export default function MenuMixInsightsBasicMobile() {
   // map menu item name -> color for consistent coloring across charts
   const colorMap = useMemo(() => {
     const map: Record<string, string> = {};
-    allMenuItems.forEach(([id, name], idx) => {
-      // prefer the hard-coded palette first then fall back to generated hues
-      map[name] = COLORS[idx % COLORS.length] || generateHueColor(idx);
+    allMenuItems.forEach(([, name], idx) => {
+      map[name] = COLORS[idx % COLORS.length];
     });
-    // if there are more unique names than COLORS, ensure generated colors for the overflow
-    if (allMenuItems.length > COLORS.length) {
-      allMenuItems.forEach(([id, name], idx) => {
-        if (!map[name]) map[name] = generateHueColor(idx);
-      });
-    }
     return map;
-  }, [allMenuItems]);
+  }, [allMenuItems, COLORS]);
   useEffect(() => {
     if (allMenuItems.length > 0 && selectedMenuItemIds.length === 0)
       setSelectedMenuItemIds(allMenuItems.map(([id]) => id));
   }, [allMenuItems, selectedMenuItemIds]);
-
   const filteredBreakdown =
     selectedMenuItemIds.length === 0
       ? breakdownData
       : breakdownData.filter((item: any) => selectedMenuItemIds.includes(item.menu_item_id));
   // Aggregate breakdown by menu_item_id so the pie shows total metric per item
   const aggregatedBreakdown = useMemo(() => {
-    const m = new Map<any, { menu_item_id: any; menu_item_name: string; metric: number }>();
+    const m = new Map<
+      any,
+      {
+        menu_item_id: any;
+        menu_item_name: string;
+        metric: number;
+      }
+    >();
     filteredBreakdown.forEach((it: any) => {
       const id = it.menu_item_id ?? it.menu_item_name;
       const name = it.menu_item_name ?? String(id);
@@ -150,7 +124,6 @@ export default function MenuMixInsightsBasicMobile() {
     selectedMenuItemIds.length === 0
       ? topBottomData
       : topBottomData.filter((item: any) => selectedMenuItemIds.includes(item.menu_item_id));
-
   const groupedOverTime = useMemo(() => {
     const grouped: Record<string, any> = {};
     filteredOverTime.forEach((row: any) => {
@@ -161,7 +134,6 @@ export default function MenuMixInsightsBasicMobile() {
     });
     return Object.values(grouped).sort((a: any, b: any) => a.date.localeCompare(b.date));
   }, [filteredOverTime]);
-
   const groupedTopBottomForChart = useMemo(() => {
     return (
       topView ? filteredTopBottom.slice(0, topCount) : filteredTopBottom.slice(-topCount)
@@ -170,7 +142,6 @@ export default function MenuMixInsightsBasicMobile() {
       y: Number(d.metric) || 0,
     }));
   }, [filteredTopBottom, topView, topCount]);
-
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
       <Text style={{ fontSize: 22, fontWeight: '700', marginBottom: 4 }}>Menu Mix Insights</Text>
@@ -217,9 +188,17 @@ export default function MenuMixInsightsBasicMobile() {
         ))}
       </ScrollView>
       {loading && <ActivityIndicator />}
-      {!loading && (
+      {error && (
+        <View>
+          <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>
+            Unable to load menu mix reports.
+          </Text>
+          <Button onPress={() => refresh()}>Retry</Button>
+        </View>
+      )}
+      {!loading && !error && (
         <>
-          {/* Breakdown with Pie chart and Treemap toggle placeholder */}
+          {/* Menu mix breakdown: pie and proportional-area treemap */}
           <SectionCard title={`Breakdown (${byRevenue ? 'Revenue' : 'Qty'})`}>
             <View style={{ flexDirection: 'row', marginBottom: 6 }}>
               <Chip
@@ -245,24 +224,34 @@ export default function MenuMixInsightsBasicMobile() {
                 <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>No data</Text>
               ) : (
                 <>
-                  <Svg height={260} width="100%" viewBox="0 0 400 260">
-                    <VictoryPie
-                      standalone={false}
-                      width={400}
-                      height={260}
-                      animate={{ duration: 750, easing: 'cubicInOut' }}
-                      padAngle={1}
-                      data={aggregatedBreakdown.map((b: any) => ({
-                        x: b.menu_item_name,
-                        y: Number(b.metric) || 0,
-                      }))}
-                      // hide labels on slices (we render a legend below instead)
-                      labels={() => null}
-                      colorScale={aggregatedBreakdown.map(
-                        (b, i) => colorMap[b.menu_item_name] || COLORS[i % COLORS.length]
-                      )}
-                    />
-                  </Svg>
+                  <ChartFrame
+                    label="Menu mix share"
+                    summary={chartSummary(
+                      aggregatedBreakdown.map(row => ({
+                        label: row.menu_item_name,
+                        value: row.metric,
+                      }))
+                    )}
+                  >
+                    <Svg height={260} width="100%" viewBox="0 0 400 260">
+                      <VictoryPie
+                        standalone={false}
+                        width={400}
+                        height={260}
+                        padAngle={1}
+                        data={aggregatedBreakdown.map((b: any) => ({
+                          x: b.menu_item_name,
+                          y: Number(b.metric) || 0,
+                        }))}
+                        // hide labels on slices (we render a legend below instead)
+                        labels={() => null}
+                        colorScale={aggregatedBreakdown.map(
+                          (b, i) => colorMap[b.menu_item_name] || COLORS[i % COLORS.length]
+                        )}
+                        theme={victoryTheme(theme)}
+                      />
+                    </Svg>
+                  </ChartFrame>
 
                   {/* Legend: clean list with color swatch and value to avoid overlapping slice labels */}
                   <View style={{ marginTop: 8 }}>
@@ -296,9 +285,12 @@ export default function MenuMixInsightsBasicMobile() {
                 </>
               )
             ) : (
-              <Text style={{ fontSize: 12, color: '#555' }}>
-                Treemap view coming soon (mobile-optimized)
-              </Text>
+              <TreemapChart
+                values={aggregatedBreakdown.map(row => ({
+                  label: row.menu_item_name,
+                  value: row.metric,
+                }))}
+              />
             )}
           </SectionCard>
           <SectionCard title="Item Profitability Analysis">
@@ -317,7 +309,6 @@ export default function MenuMixInsightsBasicMobile() {
                   const foodCostPct = Number(
                     item.food_cost_pct ?? (revenue > 0 ? (totalCost / revenue) * 100 : 0)
                   );
-
                   return (
                     <View
                       key={`${item.menu_item_id}-${item.sales_channel}-${idx}`}
@@ -358,7 +349,7 @@ export default function MenuMixInsightsBasicMobile() {
                         <Chip
                           compact
                           style={{ marginRight: 6, marginBottom: 6 }}
-                          textStyle={{ color: getMarginColor(marginPct) }}
+                          textStyle={{ color: getMarginColor(marginPct, theme) }}
                         >
                           Margin {formatPercent(marginPct)}
                         </Chip>
@@ -378,45 +369,56 @@ export default function MenuMixInsightsBasicMobile() {
               <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>No data</Text>
             ) : (
               <>
-                <Svg height={240} width="100%" viewBox="0 0 400 240">
-                  <VictoryChart
-                    standalone={false}
-                    width={400}
-                    height={240}
-                    theme={VictoryTheme.material}
-                  >
-                    <VictoryAxis
-                      tickFormat={t => String(t).slice(5)}
-                      style={{ tickLabels: { fontSize: 10 } }}
-                    />
-                    <VictoryAxis
-                      dependentAxis
-                      tickFormat={v =>
-                        byRevenue
-                          ? `$${Number(v).toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}`
-                          : String(Number(Math.round(v)))
-                      }
-                      style={{ tickLabels: { fontSize: 10 } }}
-                    />
-                    {groupedOverTime.length > 0 &&
-                      Object.keys(groupedOverTime[0])
-                        .filter(k => k !== 'date')
-                        .map((key, idx) => (
-                          <VictoryLine
-                            key={key}
-                            data={groupedOverTime.map((r: any) => ({
-                              x: r.date,
-                              y: Number(r[key] || 0),
-                            }))}
-                            animate={{ duration: 600 }}
-                            style={{ data: { stroke: colorMap[key] || generateHueColor(idx) } }}
-                          />
-                        ))}
-                  </VictoryChart>
-                </Svg>
+                <ChartFrame
+                  label="Sales over time"
+                  summary={chartSummary(
+                    filteredOverTime.map((row: any) => ({
+                      label: row.menu_item_name + ' on ' + row.sale_date,
+                      value: Number(row.metric),
+                    }))
+                  )}
+                >
+                  <Svg height={240} width="100%" viewBox="0 0 400 240">
+                    <VictoryChart
+                      standalone={false}
+                      width={400}
+                      height={240}
+                      theme={victoryTheme(theme)}
+                    >
+                      <VictoryAxis
+                        tickFormat={t => String(t).slice(5)}
+                        style={{ tickLabels: { fontSize: 12 } }}
+                      />
+                      <VictoryAxis
+                        dependentAxis
+                        tickFormat={v =>
+                          byRevenue
+                            ? `$${Number(v).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}`
+                            : String(Number(Math.round(v)))
+                        }
+                        style={{ tickLabels: { fontSize: 12 } }}
+                      />
+                      {groupedOverTime.length > 0 &&
+                        Object.keys(groupedOverTime[0])
+                          .filter(k => k !== 'date')
+                          .map((key, idx) => (
+                            <VictoryLine
+                              key={key}
+                              data={groupedOverTime.map((r: any) => ({
+                                x: r.date,
+                                y: Number(r[key] || 0),
+                              }))}
+                              style={{
+                                data: { stroke: colorMap[key] || COLORS[idx % COLORS.length] },
+                              }}
+                            />
+                          ))}
+                    </VictoryChart>
+                  </Svg>
+                </ChartFrame>
 
                 {/* Legend for Sales Over Time (scrollable horizontally if many items) */}
                 {groupedOverTime.length > 0 && (
@@ -436,7 +438,7 @@ export default function MenuMixInsightsBasicMobile() {
                             style={{
                               width: 12,
                               height: 12,
-                              backgroundColor: colorMap[key] || generateHueColor(i),
+                              backgroundColor: colorMap[key] || COLORS[i % COLORS.length],
                               borderRadius: 3,
                               marginRight: 6,
                             }}
@@ -482,36 +484,45 @@ export default function MenuMixInsightsBasicMobile() {
             {filteredTopBottom.length === 0 ? (
               <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>No data</Text>
             ) : (
-              <Svg height={260} width="100%" viewBox="0 0 400 260">
-                <VictoryChart
-                  standalone={false}
-                  width={400}
-                  height={260}
-                  domainPadding={{ x: 40, y: 20 }}
-                >
-                  <VictoryAxis
-                    tickFormat={t => String(t).slice(0, 8)}
-                    style={{ tickLabels: { fontSize: 9 } }}
-                  />
-                  <VictoryAxis
-                    dependentAxis
-                    tickFormat={v =>
-                      byRevenue
-                        ? `$${Number(v).toLocaleString(undefined, {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}`
-                        : String(Number(Math.round(v)))
-                    }
-                    style={{ tickLabels: { fontSize: 10 } }}
-                  />
-                  <VictoryBar
-                    data={groupedTopBottomForChart}
-                    animate={{ duration: 650 }}
-                    style={{ data: { fill: ({ datum }) => colorMap[datum.x] || '#2563eb' } }}
-                  />
-                </VictoryChart>
-              </Svg>
+              <ChartFrame
+                label="Ranked menu items"
+                summary={chartSummary(
+                  groupedTopBottomForChart.map(row => ({ label: row.x, value: row.y }))
+                )}
+              >
+                <Svg height={260} width="100%" viewBox="0 0 400 260">
+                  <VictoryChart
+                    standalone={false}
+                    width={400}
+                    height={260}
+                    domainPadding={{ x: 40, y: 20 }}
+                    theme={victoryTheme(theme)}
+                  >
+                    <VictoryAxis
+                      tickFormat={t => String(t).slice(0, 8)}
+                      style={{ tickLabels: { fontSize: 12 } }}
+                    />
+                    <VictoryAxis
+                      dependentAxis
+                      tickFormat={v =>
+                        byRevenue
+                          ? `$${Number(v).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}`
+                          : String(Number(Math.round(v)))
+                      }
+                      style={{ tickLabels: { fontSize: 12 } }}
+                    />
+                    <VictoryBar
+                      data={groupedTopBottomForChart}
+                      style={{
+                        data: { fill: ({ datum }) => colorMap[datum.x] || theme.colors.info },
+                      }}
+                    />
+                  </VictoryChart>
+                </Svg>
+              </ChartFrame>
             )}
           </SectionCard>
         </>
@@ -519,7 +530,6 @@ export default function MenuMixInsightsBasicMobile() {
     </ScrollView>
   );
 }
-
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   const theme = useTheme();
   return (
@@ -531,7 +541,6 @@ function SectionCard({ title, children }: { title: string; children: React.React
     </Card>
   );
 }
-
 function Toggle({
   label,
   active,
@@ -541,18 +550,23 @@ function Toggle({
   active: boolean;
   onPress: () => void;
 }) {
+  const theme = useTheme();
   return (
     <TouchableOpacity
       onPress={onPress}
       style={{
-        backgroundColor: active ? '#2563eb' : '#e5e7eb',
+        backgroundColor: active ? theme.colors.primary : theme.colors.surfaceVariant,
         paddingVertical: 8,
         paddingHorizontal: 14,
-        borderRadius: 20,
+        borderRadius: 5,
         marginRight: 8,
       }}
     >
-      <Text style={{ color: active ? 'white' : '#111827', fontSize: 12 }}>{label}</Text>
+      <Text
+        style={{ color: active ? theme.colors.onPrimary : theme.colors.onSurface, fontSize: 12 }}
+      >
+        {label}
+      </Text>
     </TouchableOpacity>
   );
 }

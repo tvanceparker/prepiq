@@ -1,29 +1,20 @@
+import { createStyles } from '../../ui';
 // src/pages/prep/PrepLogs.tsx
-import React from 'react';
-import { View, StyleSheet, SectionList, RefreshControl } from 'react-native';
-import {
-  Text,
-  useTheme,
-  Surface,
-  Searchbar,
-  ActivityIndicator,
-  Card,
-  Chip,
-} from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { usePrepLogs } from './hooks/usePrepLogs';
+import React from 'react';
+import { RefreshControl, SectionList, View } from 'react-native';
+import type { PrepLog } from '../../interfaces/prep';
+import { ActivityIndicator, Card, Chip, Searchbar, Surface, Text, useTheme } from '../../ui';
 import { PrepLogCard } from './components/PrepLogCard';
 import { PrepLogFilters } from './components/PrepLogFilters';
-import type { PrepLog } from '../../interfaces/prep';
-
+import { usePrepLogs } from './hooks/usePrepLogs';
 interface PrepLogSection {
   title: string;
   data: PrepLog[];
 }
-
 export default function PrepLogs(): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
-
   const {
     logs,
     sections,
@@ -50,7 +41,6 @@ export default function PrepLogs(): React.JSX.Element {
     getExpiryStatus,
     formatDate,
   } = usePrepLogs();
-
   const renderSectionHeader = ({ section }: { section: PrepLogSection }) => (
     <View style={[styles.sectionHeader, { backgroundColor: theme.colors.surfaceVariant }]}>
       <View style={styles.sectionTitleRow}>
@@ -64,7 +54,6 @@ export default function PrepLogs(): React.JSX.Element {
       </Chip>
     </View>
   );
-
   const renderItem = ({ item }: { item: PrepLog }) => (
     <PrepLogCard
       log={item}
@@ -74,7 +63,6 @@ export default function PrepLogs(): React.JSX.Element {
       formatDate={formatDate}
     />
   );
-
   const renderEmptyState = () => (
     <Card style={styles.emptyCard} mode="outlined">
       <Card.Content style={styles.emptyContent}>
@@ -102,12 +90,11 @@ export default function PrepLogs(): React.JSX.Element {
       </Card.Content>
     </Card>
   );
-
   const renderStatsHeader = () => (
     <Surface style={styles.statsContainer} elevation={1}>
       <View style={styles.statsRow}>
         <View style={styles.statItem}>
-          <Text variant="headlineSmall" style={[styles.statValue, { color: '#4caf50' }]}>
+          <Text variant="headlineSmall" style={[styles.statValue, { color: theme.colors.success }]}>
             {stats.completed}
           </Text>
           <Text variant="labelSmall" style={styles.statLabel}>
@@ -116,7 +103,7 @@ export default function PrepLogs(): React.JSX.Element {
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text variant="headlineSmall" style={[styles.statValue, { color: '#ff9800' }]}>
+          <Text variant="headlineSmall" style={[styles.statValue, { color: theme.colors.warning }]}>
             {stats.inProgress}
           </Text>
           <Text variant="labelSmall" style={styles.statLabel}>
@@ -125,7 +112,7 @@ export default function PrepLogs(): React.JSX.Element {
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text variant="headlineSmall" style={[styles.statValue, { color: '#2196f3' }]}>
+          <Text variant="headlineSmall" style={[styles.statValue, { color: theme.colors.info }]}>
             {stats.scheduled}
           </Text>
           <Text variant="labelSmall" style={styles.statLabel}>
@@ -144,7 +131,6 @@ export default function PrepLogs(): React.JSX.Element {
       </View>
     </Surface>
   );
-
   if (loading && logs.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -155,11 +141,10 @@ export default function PrepLogs(): React.JSX.Element {
       </View>
     );
   }
-
   if (error) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
-        <MaterialCommunityIcons name="alert-circle" size={64} color="#f44336" />
+        <MaterialCommunityIcons name="alert-circle" size={64} color={theme.colors.error} />
         <Text variant="titleMedium" style={{ color: theme.colors.onSurfaceVariant, marginTop: 16 }}>
           Failed to load prep logs
         </Text>
@@ -169,7 +154,6 @@ export default function PrepLogs(): React.JSX.Element {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -234,8 +218,7 @@ export default function PrepLogs(): React.JSX.Element {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -247,8 +230,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -270,7 +253,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginBottom: 12,
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   statsRow: {
     flexDirection: 'row',
@@ -285,13 +268,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statLabel: {
-    color: '#757575',
+    color: theme.colors.onSurfaceVariant,
     marginTop: 4,
   },
   statDivider: {
     width: 1,
     height: 32,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: theme.colors.outlineVariant,
   },
   listContent: {
     padding: 16,
@@ -302,7 +285,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 5,
     marginBottom: 8,
     marginTop: 8,
   },
@@ -322,4 +305,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 32,
   },
-});
+}));

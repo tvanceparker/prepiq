@@ -1,25 +1,15 @@
+import { createStyles } from '../../../../ui';
 // src/pages/inventory/components/po-wizard/POSupplierReview.tsx
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
-import {
-  Card,
-  Checkbox,
-  Chip,
-  IconButton,
-  List,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
-import { POSuggestionsResponse, POSuggestionGroup } from '../../../../interfaces/inventory';
-
+import { ScrollView, View } from 'react-native';
+import { POSuggestionGroup, POSuggestionsResponse } from '../../../../interfaces/inventory';
+import { Card, Checkbox, Chip, IconButton, List, Text, TextInput, useTheme } from '../../../../ui';
 const formatValue = (value: number | null | undefined): string => {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return 'n/a';
   }
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
 };
-
 const formatSelectionRule = (rule?: string): string => {
   if (rule === 'preferred_lowest_priority') {
     return 'preferred supplier rule';
@@ -29,13 +19,10 @@ const formatSelectionRule = (rule?: string): string => {
   }
   return rule || 'supplier rule';
 };
-
 const getForecastSourceLabel = (suggestions: POSuggestionsResponse): string =>
   suggestions.forecast_source_type === 'eod' ? 'EOD' : 'On-demand';
-
 const getSupplierGroupKey = (supplierId?: number | null) =>
   supplierId === null || supplierId === undefined ? 'unspecified' : String(supplierId);
-
 const getSupplierLabel = (supplierName?: string | null, supplierId?: number | null): string => {
   if (supplierName) {
     return supplierName;
@@ -45,7 +32,6 @@ const getSupplierLabel = (supplierName?: string | null, supplierId?: number | nu
   }
   return `Supplier ${supplierId}`;
 };
-
 const formatForecastGeneratedAt = (value: string | null): string | null => {
   if (!value) {
     return null;
@@ -56,20 +42,17 @@ const formatForecastGeneratedAt = (value: string | null): string | null => {
   }
   return parsed.toLocaleString();
 };
-
 const formatConfidence = (value?: number | null): string | null => {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return null;
   }
   return `${Math.round(value * 100)}% confidence`;
 };
-
 const getAssumptionWarnings = (item: POSuggestionsResponse['all_items'][number]): string[] => {
   const flags = item.explanation?.assumption_flags;
   if (!flags) {
     return [];
   }
-
   const warnings: string[] = [];
   if (flags.lead_time_source !== 'supplier') {
     warnings.push('lead time fallback');
@@ -94,7 +77,6 @@ const getAssumptionWarnings = (item: POSuggestionsResponse['all_items'][number])
   }
   return warnings;
 };
-
 interface POSupplierReviewProps {
   suggestions: POSuggestionsResponse;
   selectedItems: Map<string, number>;
@@ -104,7 +86,6 @@ interface POSupplierReviewProps {
   orderNotes: string;
   setOrderNotes: (notes: string) => void;
 }
-
 export default function POSupplierReview({
   suggestions,
   selectedItems,
@@ -114,14 +95,13 @@ export default function POSupplierReview({
   orderNotes,
   setOrderNotes,
 }: POSupplierReviewProps): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
-
   // Calculate totals
   const reviewTotals = React.useMemo(() => {
     let total = 0;
     let itemCount = 0;
     const supplierSet = new Set<string>();
-
     suggestions.all_items.forEach(item => {
       const key = `${getSupplierGroupKey(item.supplier_id)}-${item.ingredient_id}`;
       if (selectedItems.has(key)) {
@@ -131,10 +111,8 @@ export default function POSupplierReview({
         supplierSet.add(getSupplierGroupKey(item.supplier_id));
       }
     });
-
     return { itemCount, total, supplierCount: supplierSet.size };
   }, [suggestions, selectedItems]);
-
   const supplierBuckets = React.useMemo(
     () =>
       suggestions.suggestions.map(supplier => {
@@ -142,7 +120,6 @@ export default function POSupplierReview({
         const selectedCount = supplier.items.filter(item =>
           selectedItems.has(`${supplierGroupKey}-${item.ingredient_id}`)
         ).length;
-
         return {
           key: supplierGroupKey,
           label: getSupplierLabel(supplier.supplier_name, supplier.supplier_id),
@@ -153,7 +130,6 @@ export default function POSupplierReview({
       }),
     [selectedItems, suggestions.suggestions]
   );
-
   // Toggle supplier expansion
   const toggleSupplierExpand = (supplierId: number | null | undefined) => {
     const groupKey = getSupplierGroupKey(supplierId);
@@ -167,7 +143,6 @@ export default function POSupplierReview({
       return next;
     });
   };
-
   // Toggle item selection
   const toggleItemSelection = (
     supplierId: number | null | undefined,
@@ -185,7 +160,6 @@ export default function POSupplierReview({
       return next;
     });
   };
-
   // Toggle all supplier items
   const toggleSupplierItems = (supplier: POSuggestionGroup) => {
     const supplierKeys = supplier.items.map(i => ({
@@ -193,7 +167,6 @@ export default function POSupplierReview({
       qty: i.quantity_to_order,
     }));
     const allSelected = supplierKeys.every(k => selectedItems.has(k.key));
-
     setSelectedItems(prev => {
       const next = new Map(prev);
       if (allSelected) {
@@ -204,7 +177,6 @@ export default function POSupplierReview({
       return next;
     });
   };
-
   // Update item quantity
   const updateItemQty = (key: string, delta: number) => {
     setSelectedItems(prev => {
@@ -215,7 +187,6 @@ export default function POSupplierReview({
       return next;
     });
   };
-
   return (
     <View style={styles.container}>
       <View style={styles.reviewHeader}>
@@ -330,7 +301,6 @@ export default function POSupplierReview({
             }
             return sum;
           }, 0);
-
           return (
             <Card key={supplierGroupKey} style={styles.supplierCard} mode="outlined">
               <List.Accordion
@@ -358,7 +328,6 @@ export default function POSupplierReview({
                   const qty = selectedItems.get(key) || item.quantity_to_order;
                   const explanation = item.explanation;
                   const assumptionWarnings = getAssumptionWarnings(item);
-
                   return (
                     <View
                       key={key}
@@ -471,6 +440,7 @@ export default function POSupplierReview({
                           size={16}
                           onPress={() => updateItemQty(key, -1)}
                           disabled={!isSelected}
+                          accessibilityLabel="Decrease quantity"
                         />
                         <Text
                           style={[
@@ -485,6 +455,7 @@ export default function POSupplierReview({
                           size={16}
                           onPress={() => updateItemQty(key, 1)}
                           disabled={!isSelected}
+                          accessibilityLabel="Add"
                         />
                       </View>
                       <Text variant="bodyMedium" style={styles.itemPrice}>
@@ -517,8 +488,7 @@ export default function POSupplierReview({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     padding: 16,
   },
@@ -541,14 +511,14 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   forecastStatusChip: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: theme.colors.warningContainer,
     marginLeft: 8,
   },
   forecastMetaText: {
     marginTop: 6,
   },
   forecastWarningText: {
-    color: '#b45309',
+    color: theme.colors.warning,
   },
   bucketRow: {
     paddingBottom: 12,
@@ -557,10 +527,10 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   unspecifiedBucketChip: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: theme.colors.warningContainer,
   },
   summaryCard: {
-    borderRadius: 12,
+    borderRadius: 5,
     marginBottom: 12,
   },
   summaryRow: {
@@ -578,7 +548,7 @@ const styles = StyleSheet.create({
   },
   supplierCard: {
     marginBottom: 8,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   unspecifiedNoteWrap: {
     paddingHorizontal: 16,
@@ -586,7 +556,7 @@ const styles = StyleSheet.create({
   },
   unspecifiedNoteChip: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: theme.colors.warningContainer,
   },
   reviewItem: {
     flexDirection: 'row',
@@ -606,8 +576,8 @@ const styles = StyleSheet.create({
   explanationCard: {
     marginTop: 6,
     padding: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.03)',
+    borderRadius: 5,
+    backgroundColor: theme.colors.surfaceVariant,
   },
   explanationLine: {
     marginTop: 2,
@@ -638,4 +608,4 @@ const styles = StyleSheet.create({
   notesHelper: {
     marginTop: 8,
   },
-});
+}));

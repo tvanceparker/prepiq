@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import DateSelector from '../../../components/DateSelector';
 import {
   Appbar,
   Button,
@@ -12,17 +13,13 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import DateSelector from '../../../components/DateSelector';
+} from '../../../ui';
 import { useSalesUpload } from '../hooks/useSalesUpload';
-
 type Mode = 'byChannel' | 'byItem';
-
 interface MenuItemLite {
   menu_item_id: number;
   name: string;
 }
-
 export default function SalesUploadWizard({ navigation }: any) {
   const theme = useTheme();
   const [step, setStep] = useState<number>(1);
@@ -32,18 +29,19 @@ export default function SalesUploadWizard({ navigation }: any) {
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [filter, setFilter] = useState<string>('');
-  const [snackbar, setSnackbar] = useState<{ visible: boolean; message: string }>({
+  const [snackbar, setSnackbar] = useState<{
+    visible: boolean;
+    message: string;
+  }>({
     visible: false,
     message: '',
   });
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [conflicts, setConflicts] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
-
   // entries[(itemId, channel)] = qty
   const [entries, setEntries] = useState<Record<string, number>>({});
   const entryKey = (itemId: number, channel: string) => `${itemId}||${channel}`;
-
   const {
     items: menuItems,
     channels: orgChannels,
@@ -51,28 +49,23 @@ export default function SalesUploadWizard({ navigation }: any) {
     checkConflicts,
     submit,
   } = useSalesUpload();
-
   useEffect(() => {
     load().catch(e =>
       setSnackbar({ visible: true, message: `Failed to load: ${e?.message || e}` })
     );
   }, [load]);
-
   // NOTE: useSalesUpload provides `menuItems` and `orgChannels` directly.
   // Avoid copying them into local state to prevent unnecessary re-renders or
   // update loops.
-
   const modeTargets = useMemo(() => {
     return mode === 'byChannel' ? selectedChannels : selectedItems;
   }, [mode, selectedChannels, selectedItems]);
-
   const currentLabel = useMemo(() => {
     if (mode === 'byChannel') return selectedChannels[currentIndex] || '';
     const id = selectedItems[currentIndex];
     const it = (menuItems || []).find(i => i.menu_item_id === id);
     return it?.name || '';
   }, [mode, selectedChannels, selectedItems, currentIndex, menuItems]);
-
   const visibleItems = useMemo(() => {
     const base = menuItems || [];
     if (!filter) return base;
@@ -81,14 +74,11 @@ export default function SalesUploadWizard({ navigation }: any) {
       i => i.name.toLowerCase().includes(f) || String(i.menu_item_id).includes(filter)
     );
   }, [menuItems, filter]);
-
   const updateQty = (itemId: number, channel: string, value: string) => {
     const v = Math.max(0, parseInt(value.replace(/[^0-9]/g, '') || '0', 10));
     setEntries(prev => ({ ...prev, [entryKey(itemId, channel)]: v }));
   };
-
   const getQty = (itemId: number, channel: string) => entries[entryKey(itemId, channel)] || 0;
-
   const goNext = () => {
     if (currentIndex < modeTargets.length - 1) setCurrentIndex(currentIndex + 1);
     else setStep(3);
@@ -96,21 +86,23 @@ export default function SalesUploadWizard({ navigation }: any) {
   const goPrev = () => {
     if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
   };
-
   const canContinueFromStep1 = useMemo(() => {
     if (!saleDate) return false;
     if (mode === 'byChannel') return selectedChannels.length > 0;
     return selectedItems.length > 0;
   }, [saleDate, mode, selectedChannels, selectedItems]);
-
   const onContinueStep1 = () => {
     if (!canContinueFromStep1) return;
     setCurrentIndex(0);
     setStep(2);
   };
-
   const nonZeroEntries = useMemo(() => {
-    const result: Array<{ item_id: number; item_name: string; channel: string; qty: number }> = [];
+    const result: Array<{
+      item_id: number;
+      item_name: string;
+      channel: string;
+      qty: number;
+    }> = [];
     Object.entries(entries).forEach(([k, qty]) => {
       if (!qty || qty <= 0) return;
       const [idStr, ch] = k.split('||');
@@ -121,7 +113,6 @@ export default function SalesUploadWizard({ navigation }: any) {
     });
     return result;
   }, [entries, menuItems]);
-
   const submitAll = async (confirmOverwrite: boolean) => {
     if (submitting) return;
     const sale_date = saleDate.toISOString().slice(0, 10);
@@ -165,14 +156,12 @@ export default function SalesUploadWizard({ navigation }: any) {
       setSubmitting(false);
     }
   };
-
   const Header = (
     <Appbar.Header>
       <Appbar.BackAction onPress={() => navigation.goBack()} />
       <Appbar.Content title="Sales Upload" subtitle={`Step ${step} of 3`} />
     </Appbar.Header>
   );
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       {Header}
@@ -349,7 +338,11 @@ export default function SalesUploadWizard({ navigation }: any) {
             <Text>Date: {saleDate.toISOString().slice(0, 10)}</Text>
             <Divider style={{ marginVertical: 8 }} />
             {nonZeroEntries.length === 0 ? (
-              <Text style={{ color: (theme.colors.onSurfaceVariant as any) || '#777' }}>
+              <Text
+                style={{
+                  color: (theme.colors.onSurfaceVariant as any) || theme.colors.onSurfaceVariant,
+                }}
+              >
                 No quantities entered.
               </Text>
             ) : (

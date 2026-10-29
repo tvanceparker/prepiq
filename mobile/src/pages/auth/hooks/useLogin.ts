@@ -1,12 +1,10 @@
 import { useContext, useState } from 'react';
 import { login as apiLogin } from '../../../api/auth';
 import { AuthContext } from '../../../contexts/AuthContext';
-
 export function useLogin() {
   const { login } = useContext(AuthContext);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
   const handleLogin = async (username: string, password: string) => {
     setLoading(true);
     setError('');
@@ -24,12 +22,7 @@ export function useLogin() {
           employee_id: data.employee_id,
           role_id: data.role_id ?? undefined,
         },
-        preferences: {
-          theme: ['light', 'dark', 'system'].includes(data.preferences?.theme)
-            ? data.preferences.theme
-            : 'light',
-          auto_logout_minutes: Number(data.preferences?.auto_logout_minutes) || 30,
-        },
+        preferences: data.preferences,
       });
       return true;
     } catch (e: any) {
@@ -39,6 +32,5 @@ export function useLogin() {
       setLoading(false);
     }
   };
-
   return { handleLogin, loading, error, setError };
 }

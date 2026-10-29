@@ -1,24 +1,22 @@
+import { createStyles } from '../../../ui';
 // src/pages/menu/components/RecipeCard.tsx
-import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Card, Text, IconButton, useTheme, List, Divider } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { Recipe } from '../../../interfaces/menu';
-
+import { Card, Divider, IconButton, List, Text, useTheme } from '../../../ui';
 interface RecipeCardProps {
   recipe: Recipe;
   onEdit: (recipe: Recipe) => void;
 }
-
 export default function RecipeCard({ recipe, onEdit }: RecipeCardProps) {
+  const styles = useStyles();
   const theme = useTheme();
   const [expanded, setExpanded] = useState(false);
-
   const ingredientCount = recipe.ingredients?.length || 0;
   const hasDescription = !!recipe.description;
   // Backend returns 'name', interface may have 'recipe_name' as alias
   const recipeName = recipe.name || recipe.recipe_name || 'Unnamed Recipe';
-
   return (
     <Card style={styles.card} mode="outlined">
       {/* Header Section */}
@@ -44,6 +42,7 @@ export default function RecipeCard({ recipe, onEdit }: RecipeCardProps) {
             size={20}
             onPress={() => onEdit(recipe)}
             style={styles.editButton}
+            accessibilityLabel="Edit"
           />
         </View>
 
@@ -106,11 +105,10 @@ export default function RecipeCard({ recipe, onEdit }: RecipeCardProps) {
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   card: {
     marginBottom: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   header: {
     flexDirection: 'row',
@@ -132,7 +130,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   description: {
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
     fontStyle: 'italic',
   },
   editButton: {
@@ -147,10 +145,10 @@ const styles = StyleSheet.create({
   ingredientChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f0f0f0',
+    backgroundColor: theme.colors.surfaceVariant,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 16,
+    borderRadius: 5,
   },
   divider: {
     marginTop: 8,
@@ -173,6 +171,6 @@ const styles = StyleSheet.create({
   },
   ingredientDescription: {
     fontSize: 13,
-    color: '#888',
+    color: theme.colors.onSurfaceVariant,
   },
-});
+}));

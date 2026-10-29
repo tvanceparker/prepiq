@@ -1,28 +1,27 @@
+import { createStyles } from '../../ui';
 // src/pages/menu/PrepBatches.tsx
-import React, { useMemo, useState } from 'react';
-import { View, StyleSheet, RefreshControl, ScrollView } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, View } from 'react-native';
+import type { BatchRecipe, BatchRecipeCreate, BatchRecipeUpdate } from '../../interfaces/prep';
 import {
-  Text,
-  useTheme,
+  ActivityIndicator,
+  Button,
+  Chip,
   FAB,
   Snackbar,
-  ActivityIndicator,
   Surface,
-  Button,
+  Text,
   TextInput,
-  Chip,
-} from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+  useTheme,
+} from '../../ui';
+import { BatchRecipeDetail, BatchRecipeList, BatchRecipeModal } from '../prep/components';
 import { useBatchRecipes, useIngredients } from '../prep/hooks/useBatchRecipes';
-import { BatchRecipeModal, BatchRecipeDetail, BatchRecipeList } from '../prep/components';
-import type { BatchRecipe, BatchRecipeCreate, BatchRecipeUpdate } from '../../interfaces/prep';
-
 type ShelfFilter = 'all' | 'short' | 'long';
-
 export default function PrepBatches() {
+  const styles = useStyles();
   const theme = useTheme();
   const [refreshing, setRefreshing] = useState(false);
-
   const {
     recipes,
     loading: loadingRecipes,
@@ -35,9 +34,7 @@ export default function PrepBatches() {
     deleting,
     refetch,
   } = useBatchRecipes();
-
   const { ingredients, loading: loadingIngredients } = useIngredients();
-
   const [selectedRecipe, setSelectedRecipe] = useState<BatchRecipe | null>(null);
   const [editRecipe, setEditRecipe] = useState<BatchRecipe | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -45,28 +42,23 @@ export default function PrepBatches() {
   const [snackbar, setSnackbar] = useState({ visible: false, message: '' });
   const [searchQuery, setSearchQuery] = useState('');
   const [shelfFilter, setShelfFilter] = useState<ShelfFilter>('all');
-
   const onRefresh = async () => {
     setRefreshing(true);
     await refetch();
     setRefreshing(false);
   };
-
   const handleSelectRecipe = (recipe: BatchRecipe) => {
     setSelectedRecipe(recipe);
     setShowDetailModal(true);
   };
-
   const handleEditRecipe = (recipe: BatchRecipe) => {
     setEditRecipe(recipe);
     setShowCreateModal(true);
   };
-
   const handleOpenCreate = () => {
     setEditRecipe(null);
     setShowCreateModal(true);
   };
-
   const handleSaveRecipe = async (data: BatchRecipeCreate) => {
     try {
       if (editRecipe && editRecipe.batch_recipe_id) {
@@ -82,7 +74,6 @@ export default function PrepBatches() {
       setSnackbar({ visible: true, message: err?.message || 'Failed to save recipe' });
     }
   };
-
   const handleDeleteRecipe = async (id: number) => {
     try {
       await deleteRecipe(id);
@@ -93,7 +84,6 @@ export default function PrepBatches() {
       setSnackbar({ visible: true, message: err?.message || 'Failed to delete recipe' });
     }
   };
-
   const filteredRecipes = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return recipes.filter(recipe => {
@@ -109,7 +99,6 @@ export default function PrepBatches() {
       return matchesQuery && matchesShelf;
     });
   }, [recipes, searchQuery, shelfFilter]);
-
   const stats = useMemo(() => {
     const totalRecipes = recipes.length;
     const shortShelfCount = recipes.filter(r => (r.shelf_life_days ?? 0) <= 2).length;
@@ -122,9 +111,7 @@ export default function PrepBatches() {
           );
     return { totalRecipes, shortShelfCount, avgPrepTime };
   }, [recipes]);
-
   const isLoading = loadingRecipes || loadingIngredients;
-
   if (isLoading && recipes.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -133,7 +120,6 @@ export default function PrepBatches() {
       </View>
     );
   }
-
   if (errorRecipes) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -147,7 +133,6 @@ export default function PrepBatches() {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Surface style={styles.headerSurface} elevation={1}>
@@ -251,6 +236,7 @@ export default function PrepBatches() {
         label="New Batch"
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={handleOpenCreate}
+        accessibilityLabel="Add"
       />
 
       <BatchRecipeModal
@@ -288,8 +274,7 @@ export default function PrepBatches() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -301,8 +286,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -344,4 +329,4 @@ const styles = StyleSheet.create({
     right: 16,
     bottom: 16,
   },
-});
+}));

@@ -76,10 +76,27 @@ export interface Employee {
   name: string;
   email: string;
   username: string;
-  phone?: string;
-  pay_rate?: number;
-  employment_type?: string;
-  role_id: number;
+  phone?: string | null;
+  pay_rate?: number | string | null;
+  employment_type?: string | null;
+  role_id: number | null;
   is_active: boolean;
 }
 // (duplicates below removed)
+
+/** Canonical identity administration write contract; nullable create keys are still required. */
+export interface EmployeeWrite {
+  name: string;
+  email: string;
+  username: string;
+  phone: string | null;
+  role_id: number;
+  pay_rate: number | null;
+  employment_type: string;
+  is_active?: boolean;
+  password?: string;
+}
+export interface CreateEmployeeRequest extends Omit<EmployeeWrite, 'password' | 'is_active'> {
+  password: string;
+}
+export type UpdateEmployeeRequest = Partial<EmployeeWrite>;

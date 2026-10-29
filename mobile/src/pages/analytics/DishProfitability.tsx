@@ -1,10 +1,8 @@
-import React from 'react';
 import { ScrollView, View } from 'react-native';
-import { ActivityIndicator, Card, Chip, Text, TextInput, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Card, Chip, Text, TextInput, useTheme } from '../../ui';
+import QueryFeedback from '../../ui/QueryFeedback';
 import { useDishProfitability } from './hooks/useDishProfitability';
-
 const currency = (value: number) => `$${(value ?? 0).toFixed(2)}`;
-
 export default function DishProfitability() {
   const theme = useTheme();
   const {
@@ -26,9 +24,18 @@ export default function DishProfitability() {
     bestMargins,
     highestFoodCost,
   } = useDishProfitability();
-
   const categoryOptions = categories && categories.length ? categories : ['all'];
-
+  if (query.isError || (query.isLoading && !query.data))
+    return (
+      <QueryFeedback
+        title="Dish profitability"
+        loading={query.isLoading}
+        error={query.error}
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
+    );
   return (
     <ScrollView contentContainerStyle={{ padding: 16, backgroundColor: theme.colors.background }}>
       <Card style={{ marginBottom: 12 }}>
@@ -40,7 +47,8 @@ export default function DishProfitability() {
             Dish Profitability
           </Text>
           <Text variant="bodySmall" style={{ marginTop: 6, color: theme.colors.onSurfaceVariant }}>
-            Latest food cost per dish using the most recent delivered PO prices.
+            Estimated food cost per dish using current ingredient cost records. Received purchase
+            costs and this estimate follow different costing policies.
           </Text>
           <Text variant="bodySmall" style={{ marginTop: 6, fontWeight: '600' }}>
             {startDate} → {endDate}

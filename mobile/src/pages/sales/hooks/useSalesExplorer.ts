@@ -1,14 +1,14 @@
-import { useState, useCallback } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { getMenuItems } from '../../../api/dashboard';
 import {
-  getSalesExplorerTable,
-  downloadSalesExplorerExcel,
   createSale,
+  downloadSalesExplorerExcel,
+  getSalesExplorerTable,
   updateSale,
 } from '../../../api/forecast';
-import { getMenuItems } from '../../../api/dashboard';
 import { getRestaurantSettings } from '../../../api/settings';
-
+import { shareDownload } from '../../../utils/shareDownload';
 export function useSalesExplorer() {
   const queryClient = useQueryClient();
   const toIso = (d: Date) => d.toISOString().slice(0, 10);
@@ -17,16 +17,15 @@ export function useSalesExplorer() {
   const [startDate, setStartDate] = useState<string | null>(toIso(thirtyDaysAgo));
   const [endDate, setEndDate] = useState<string | null>(toIso(now));
   const [menuItemId, setMenuItemId] = useState<string | number | null>(null);
-
   const { data: menuItems = [] } = useQuery({ queryKey: ['menuItems'], queryFn: getMenuItems });
   const { data: settings = null } = useQuery<any, Error>({
     queryKey: ['restaurantSettings'],
     queryFn: getRestaurantSettings as any,
   });
-
   const {
     data: tableData = [],
     isLoading: tableLoading,
+    error: tableError,
     refetch: refetchTable,
   } = useQuery({
     queryKey: ['salesExplorer', startDate, endDate, menuItemId],
@@ -36,19 +35,16 @@ export function useSalesExplorer() {
         : [],
     enabled: !!startDate && !!endDate,
   });
-
-  const downloadExcel = useCallback(async () => {
-    if (!startDate || !endDate) return;
-    try {
-      await downloadSalesExplorerExcel(startDate, endDate);
-    } catch (e) {
-      console.error('download excel', e);
-    }
-  }, [startDate, endDate]);
-
+  const downloadMutation = useMutation({
+    mutationFn: async () => {
+      if (!startDate || !endDate) throw new Error('Choose a date range first.');
+      await shareDownload(
+        await downloadSalesExplorerExcel(startDate, endDate, menuItemId ? [menuItemId] : [])
+      );
+    },
+  });
   const createFn = async (saleData: any) => createSale(saleData);
   const updateFn = async ({ id, data }: { id: number | string; data: any }) => updateSale(id, data);
-
   // useMutation for create (TanStack Query v5 object syntax)
   const createMutation = useMutation({
     mutationFn: createFn as any,
@@ -61,10 +57,15 @@ export function useSalesExplorer() {
       });
     },
   });
-
   const updateMutation = useMutation({
     mutationFn: updateFn as any,
-    onSuccess: (_res: any, vars: { id: number | string; data: any }) => {
+    onSuccess: (
+      _res: any,
+      vars: {
+        id: number | string;
+        data: any;
+      }
+    ) => {
       const key = ['salesExplorer', startDate, endDate, menuItemId];
       queryClient.setQueryData<any[]>(key, old => {
         if (!Array.isArray(old)) return old;
@@ -77,7 +78,6 @@ export function useSalesExplorer() {
       });
     },
   });
-
   const createSaleRecord = useCallback(
     async (saleData: any) => {
       const r = await (createMutation as any).mutateAsync(saleData);
@@ -85,7 +85,6 @@ export function useSalesExplorer() {
     },
     [createMutation]
   );
-
   const updateSaleRecord = useCallback(
     async (saleId: number | string, saleData: any) => {
       const r = await (updateMutation as any).mutateAsync({ id: saleId, data: saleData });
@@ -93,21 +92,22 @@ export function useSalesExplorer() {
     },
     [updateMutation]
   );
-
   return {
     data: tableData as any[],
     menuItems: menuItems as any[],
     salesChannels: (settings && (settings as any).sales_channels) || [],
     loading: tableLoading,
-    error: null,
+    error: tableError,
     refetch: refetchTable,
     filters: { startDate, setStartDate, endDate, setEndDate, menuItemId, setMenuItemId },
-    downloadExcel,
+    downloadExcel: () => downloadMutation.mutate(),
+    downloading: downloadMutation.isPending,
+    downloadError: downloadMutation.error,
     createSaleRecord,
     updateSaleRecord,
-    createLoading: (createMutation as any).isLoading as boolean,
+    createLoading: createMutation.isPending,
     createError: (createMutation as any).error ?? null,
-    updateLoading: (updateMutation as any).isLoading as boolean,
+    updateLoading: updateMutation.isPending,
     updateError: (updateMutation as any).error ?? null,
   };
 }

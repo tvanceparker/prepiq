@@ -1,13 +1,12 @@
+import { Pressable, createStyles, createValues } from '../../../ui';
 // src/pages/prep/components/PrepLogFilters.tsx
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { Surface, Text, Chip, Menu, Divider, useTheme, Portal } from 'react-native-paper';
-import { DatePickerModal } from 'react-native-paper-dates';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { DatePickerModal } from 'react-native-paper-dates';
 import type { BatchRecipe } from '../../../interfaces/prep';
-
+import { Chip, Divider, Menu, Portal, Surface, Text, useTheme } from '../../../ui';
 type PrepStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled' | '';
-
 interface PrepLogFiltersProps {
   startDate: string;
   endDate: string;
@@ -21,15 +20,19 @@ interface PrepLogFiltersProps {
   onBatchRecipeChange: (id: number | null) => void;
   onClearFilters: () => void;
 }
-
-const STATUS_OPTIONS: { value: PrepStatus; label: string; color: string }[] = [
-  { value: '', label: 'All', color: '#9e9e9e' },
-  { value: 'scheduled', label: 'Scheduled', color: '#2196f3' },
-  { value: 'in_progress', label: 'In Progress', color: '#ff9800' },
-  { value: 'completed', label: 'Completed', color: '#4caf50' },
-  { value: 'cancelled', label: 'Cancelled', color: '#f44336' },
-];
-
+const useSTATUS_OPTIONS = createValues<
+  {
+    value: PrepStatus;
+    label: string;
+    color: string;
+  }[]
+>(theme => [
+  { value: '', label: 'All', color: theme.colors.onSurfaceVariant },
+  { value: 'scheduled', label: 'Scheduled', color: theme.colors.info },
+  { value: 'in_progress', label: 'In Progress', color: theme.colors.warning },
+  { value: 'completed', label: 'Completed', color: theme.colors.success },
+  { value: 'cancelled', label: 'Cancelled', color: theme.colors.error },
+]);
 export function PrepLogFilters({
   startDate,
   endDate,
@@ -43,33 +46,29 @@ export function PrepLogFilters({
   onBatchRecipeChange,
   onClearFilters,
 }: PrepLogFiltersProps): React.JSX.Element {
+  const STATUS_OPTIONS = useSTATUS_OPTIONS();
+  const styles = useStyles();
   const theme = useTheme();
-
   // Menu states
   const [statusMenuVisible, setStatusMenuVisible] = useState(false);
   const [recipeMenuVisible, setRecipeMenuVisible] = useState(false);
-
   // Date picker states
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
-
   const selectedRecipe = batchRecipes.find(r => r.batch_recipe_id === batchRecipeFilter);
   const selectedStatus = STATUS_OPTIONS.find(s => s.value === statusFilter);
-
   const handleStartDateConfirm = (params: { date: Date | undefined }) => {
     setShowStartPicker(false);
     if (params.date) {
       onStartDateChange(params.date.toISOString().split('T')[0]);
     }
   };
-
   const handleEndDateConfirm = (params: { date: Date | undefined }) => {
     setShowEndPicker(false);
     if (params.date) {
       onEndDateChange(params.date.toISOString().split('T')[0]);
     }
   };
-
   const formatDisplayDate = (dateStr: string) => {
     if (!dateStr) return '';
     return new Date(dateStr).toLocaleDateString('en-US', {
@@ -77,7 +76,6 @@ export function PrepLogFilters({
       day: 'numeric',
     });
   };
-
   return (
     <Surface style={styles.container} elevation={1}>
       <View style={styles.header}>
@@ -141,7 +139,7 @@ export function PrepLogFilters({
                   <View
                     style={[
                       styles.statusDot,
-                      { backgroundColor: selectedStatus?.color || '#9e9e9e' },
+                      { backgroundColor: selectedStatus?.color || theme.colors.onSurfaceVariant },
                     ]}
                   />
                 )}
@@ -243,14 +241,13 @@ export function PrepLogFilters({
     </Surface>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     padding: 12,
     marginHorizontal: 16,
     marginTop: 12,
     marginBottom: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   header: {
     flexDirection: 'row',
@@ -263,10 +260,10 @@ const styles = StyleSheet.create({
   },
   filterChip: {
     marginRight: 8,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: theme.colors.surfaceVariant,
   },
   activeFilterChip: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: theme.colors.infoContainer,
   },
   statusDot: {
     width: 8,
@@ -279,6 +276,5 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     marginRight: 8,
   },
-});
-
+}));
 export default PrepLogFilters;

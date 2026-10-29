@@ -1,24 +1,22 @@
+import { createStyles } from '../../../ui';
 // src/pages/menu/components/RecipeDialog.tsx
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useEffect, useState } from 'react';
+import { Dimensions, ScrollView, View } from 'react-native';
+import { Ingredient, Recipe, RecipeCreate } from '../../../interfaces/menu';
 import {
-  Portal,
-  Modal,
-  Text,
-  TextInput,
   Button,
   Divider,
-  useTheme,
   IconButton,
-  Surface,
   Menu,
-  Chip,
-} from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Recipe, RecipeCreate, Ingredient } from '../../../interfaces/menu';
-
+  Modal,
+  Portal,
+  Surface,
+  Text,
+  TextInput,
+  useTheme,
+} from '../../../ui';
 const { height: screenHeight } = Dimensions.get('window');
-
 interface RecipeIngredientRow {
   ingredient_id: number;
   ingredient_type: 'ingredient' | 'batch' | 'recipe';
@@ -26,7 +24,6 @@ interface RecipeIngredientRow {
   quantity: string;
   unit: string;
 }
-
 interface RecipeDialogProps {
   visible: boolean;
   editingRecipe: Recipe | null;
@@ -38,7 +35,6 @@ interface RecipeDialogProps {
   onSave: (data: RecipeCreate) => void;
   onDelete?: () => void;
 }
-
 export default function RecipeDialog({
   visible,
   editingRecipe,
@@ -50,13 +46,12 @@ export default function RecipeDialog({
   onSave,
   onDelete,
 }: RecipeDialogProps) {
+  const styles = useStyles();
   const theme = useTheme();
-
   const [recipeName, setRecipeName] = useState('');
   const [description, setDescription] = useState('');
   const [ingredients, setIngredients] = useState<RecipeIngredientRow[]>([]);
   const [menuVisible, setMenuVisible] = useState<number | null>(null);
-
   // Reset form when dialog opens/closes or editingRecipe changes
   useEffect(() => {
     if (visible) {
@@ -90,7 +85,6 @@ export default function RecipeDialog({
       }
     }
   }, [visible, editingRecipe, availableIngredients]);
-
   const addIngredient = () => {
     setIngredients(prev => [
       ...prev,
@@ -103,7 +97,6 @@ export default function RecipeDialog({
       },
     ]);
   };
-
   const updateIngredient = (index: number, field: keyof RecipeIngredientRow, value: any) => {
     setIngredients(prev => {
       const updated = [...prev];
@@ -111,7 +104,6 @@ export default function RecipeDialog({
       return updated;
     });
   };
-
   const selectIngredient = (index: number, ingredient: Ingredient) => {
     setIngredients(prev => {
       const updated = [...prev];
@@ -126,14 +118,11 @@ export default function RecipeDialog({
     });
     setMenuVisible(null);
   };
-
   const removeIngredient = (index: number) => {
     setIngredients(prev => prev.filter((_, i) => i !== index));
   };
-
   const handleSave = () => {
     if (!recipeName.trim()) return;
-
     onSave({
       name: recipeName.trim(),
       description: description.trim() || undefined,
@@ -147,11 +136,17 @@ export default function RecipeDialog({
         })),
     });
   };
-
-  const isValid = !!recipeName.trim() && ingredients.length > 0 && ingredients.every(ing =>
-    ing.ingredient_id > 0 && Number.isFinite(Number(ing.quantity)) && Number(ing.quantity) > 0 && !!ing.unit.trim());
+  const isValid =
+    !!recipeName.trim() &&
+    ingredients.length > 0 &&
+    ingredients.every(
+      ing =>
+        ing.ingredient_id > 0 &&
+        Number.isFinite(Number(ing.quantity)) &&
+        Number(ing.quantity) > 0 &&
+        !!ing.unit.trim()
+    );
   const isEditing = !!editingRecipe;
-
   return (
     <Portal>
       <Modal
@@ -170,6 +165,7 @@ export default function RecipeDialog({
             )}
             size={24}
             onPress={onDismiss}
+            accessibilityLabel="Close"
           />
         </View>
 
@@ -219,7 +215,10 @@ export default function RecipeDialog({
           {ingredients.length === 0 ? (
             <View style={styles.emptyBox}>
               <MaterialCommunityIcons name="food-off" size={32} color={theme.colors.outline} />
-              <Text variant="bodyMedium" style={{ color: theme.colors.outline, marginTop: 8 }}>
+              <Text
+                variant="bodyMedium"
+                style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}
+              >
                 No ingredients added yet
               </Text>
             </View>
@@ -238,7 +237,10 @@ export default function RecipeDialog({
                         style={styles.ingredientButton}
                         contentStyle={styles.ingredientButtonContent}
                       >
-                        {ing.ingredient_name || 'Select ingredient...'}{ing.ingredient_type !== 'ingredient' ? ` (${ing.ingredient_type})` : ''}{' '}
+                        {ing.ingredient_name || 'Select ingredient...'}
+                        {ing.ingredient_type !== 'ingredient'
+                          ? ` (${ing.ingredient_type})`
+                          : ''}{' '}
                         {menuVisible === index ? '▲' : '▼'}
                       </Button>
                     }
@@ -285,6 +287,7 @@ export default function RecipeDialog({
                   size={20}
                   onPress={() => removeIngredient(index)}
                   style={styles.removeButton}
+                  accessibilityLabel="Remove"
                 />
               </Surface>
             ))
@@ -321,11 +324,10 @@ export default function RecipeDialog({
     </Portal>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   modalContainer: {
     margin: 16,
-    borderRadius: 16,
+    borderRadius: 5,
     maxHeight: screenHeight * 0.85,
     overflow: 'hidden',
   },
@@ -349,7 +351,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontWeight: '600',
     marginBottom: 12,
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -366,8 +368,8 @@ const styles = StyleSheet.create({
   emptyBox: {
     alignItems: 'center',
     padding: 32,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surfaceVariant,
+    borderRadius: 5,
     marginBottom: 12,
   },
   ingredientRow: {
@@ -375,8 +377,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: 12,
     marginBottom: 12,
-    borderRadius: 12,
-    backgroundColor: '#fafafa',
+    borderRadius: 5,
+    backgroundColor: theme.colors.surface,
   },
   ingredientMain: {
     flex: 1,
@@ -416,4 +418,4 @@ const styles = StyleSheet.create({
   footerButton: {
     minWidth: 100,
   },
-});
+}));

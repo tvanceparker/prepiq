@@ -1,10 +1,8 @@
 export type ThemeMode = 'light' | 'dark';
-
 export interface Preferences {
   theme: ThemeMode | 'system';
   auto_logout_minutes: number;
 }
-
 export interface UserInfo {
   user_id?: number;
   email?: string;
@@ -12,7 +10,6 @@ export interface UserInfo {
   name?: string;
   [key: string]: unknown;
 }
-
 export interface AuthContextType {
   user: UserInfo | null;
   token: string | null;
@@ -26,7 +23,7 @@ export interface AuthContextType {
     token: string;
     tier: string;
     user: UserInfo;
-    preferences?: Preferences;
+    preferences?: Partial<Preferences>;
   }) => Promise<void> | void;
   logout: () => Promise<void> | void;
 }

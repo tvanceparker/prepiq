@@ -1,25 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  ScrollView,
-  TextInput,
-} from 'react-native';
-import { useTheme } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
-import useAlertsFeed from '../hooks/useAlertsFeed';
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { fetchLatestEodSummary } from '../../../api/eod';
 import type { EodRunSummary } from '../../../interfaces/eod';
-
+import {
+  ActivityIndicator,
+  Text,
+  NativeInput as TextInput,
+  TouchableOpacity,
+  useTheme,
+} from '../../../ui';
+import useAlertsFeed from '../hooks/useAlertsFeed';
 const formatStageLabel = (stage: string) => stage.replace(/_/g, ' ');
 const highSignalAlertTypes = new Set([
   'MissingSalesData',
   'Inventory:DeductionFailed',
   'prep_incomplete',
 ]);
-
 const getSeverityRank = (severity: string) => {
   switch (severity) {
     case 'urgent':
@@ -32,10 +29,8 @@ const getSeverityRank = (severity: string) => {
       return 1;
   }
 };
-
 const isHighSignalAlert = (alert: { alert_type: string; severity: string }) =>
   highSignalAlertTypes.has(alert.alert_type) || getSeverityRank(alert.severity) >= 3;
-
 export default function AlertsFeedBasicMobile() {
   const theme = useTheme();
   const navigation = useNavigation<any>();
@@ -60,10 +55,8 @@ export default function AlertsFeedBasicMobile() {
   useEffect(() => {
     setFeedMode(viewAll ? 'all' : 'active');
   }, [viewAll]);
-
   useEffect(() => {
     let active = true;
-
     fetchLatestEodSummary()
       .then(summary => {
         if (active) {
@@ -75,21 +68,18 @@ export default function AlertsFeedBasicMobile() {
           setEodSummary(null);
         }
       });
-
     return () => {
       active = false;
     };
   }, []);
-
   const statusColor =
     eodSummary?.status === 'success'
       ? theme.colors.primary
       : eodSummary?.status === 'partial'
-        ? '#d9822b'
+        ? theme.colors.warning
         : eodSummary?.status === 'failed'
           ? theme.colors.error
           : theme.colors.secondary;
-
   const navigateToReview = (target: {
     alertId?: number | null;
     ingredientId?: number | null;
@@ -103,37 +93,28 @@ export default function AlertsFeedBasicMobile() {
       },
     });
   };
-
   const sortedAlerts = useMemo(() => {
     return [...alerts].sort((left, right) => {
       const highSignalDelta = Number(isHighSignalAlert(right)) - Number(isHighSignalAlert(left));
       if (highSignalDelta !== 0) return highSignalDelta;
-
       const severityDelta = getSeverityRank(right.severity) - getSeverityRank(left.severity);
       if (severityDelta !== 0) return severityDelta;
-
       const leftPriority = isFixable(left) ? 1 : 0;
       const rightPriority = isFixable(right) ? 1 : 0;
       if (rightPriority !== leftPriority) return rightPriority - leftPriority;
-
       return Number(left.is_acknowledged) - Number(right.is_acknowledged);
     });
   }, [alerts, isFixable]);
-
   const filteredAlerts = useMemo(() => {
     const search = searchTerm.trim().toLowerCase();
-
     return sortedAlerts.filter(alert => {
       if (feedFilter === 'priority') {
         const isPriority = isHighSignalAlert(alert);
         if (!isPriority) return false;
       }
-
       if (feedFilter === 'inventory' && !alert.alert_type.startsWith('Inventory:')) return false;
       if (feedFilter === 'fixable' && !isFixable(alert)) return false;
-
       if (!search) return true;
-
       const haystack = [
         alert.title,
         alert.alert_type,
@@ -143,11 +124,9 @@ export default function AlertsFeedBasicMobile() {
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-
       return haystack.includes(search);
     });
   }, [feedFilter, isFixable, searchTerm, sortedAlerts]);
-
   const trustCount = alerts.filter(alert => isHighSignalAlert(alert)).length;
   const fixableCount = alerts.filter(alert => isFixable(alert)).length;
   const inventoryCount = alerts.filter(alert => alert.alert_type.startsWith('Inventory:')).length;
@@ -159,7 +138,6 @@ export default function AlertsFeedBasicMobile() {
       alerts: typeof filteredAlerts;
     }> = [];
     const usedIds = new Set<string | number>();
-
     const takeSection = (
       key: string,
       title: string,
@@ -174,7 +152,6 @@ export default function AlertsFeedBasicMobile() {
         sections.push({ key, title, subtitle, alerts: sectionAlerts });
       }
     };
-
     takeSection(
       'trust',
       'Trust Blockers',
@@ -199,10 +176,8 @@ export default function AlertsFeedBasicMobile() {
       'Lower-noise items that still need attention.',
       () => true
     );
-
     return sections;
   }, [filteredAlerts, isFixable]);
-
   const renderAlertCard = (a: (typeof filteredAlerts)[number]) => (
     <View
       key={a.alert_id}
@@ -213,15 +188,15 @@ export default function AlertsFeedBasicMobile() {
           getSeverityRank(a.severity) >= 3
             ? theme.colors.error
             : a.alert_type.startsWith('Inventory:')
-              ? '#d9822b'
+              ? theme.colors.warning
               : theme.colors.outlineVariant,
-        borderRadius: 10,
+        borderRadius: 5,
         marginBottom: 10,
         backgroundColor: theme.colors.surface,
       }}
     >
       <Text style={{ fontWeight: '600' }}>{a.title || a.alert_type}</Text>
-      <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
+      <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
         {a.alert_type}
       </Text>
       <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
@@ -268,7 +243,7 @@ export default function AlertsFeedBasicMobile() {
               paddingVertical: 6,
               paddingHorizontal: 10,
               backgroundColor: theme.colors.secondaryContainer,
-              borderRadius: 6,
+              borderRadius: 5,
               marginRight: 8,
             }}
           >
@@ -283,7 +258,7 @@ export default function AlertsFeedBasicMobile() {
             paddingVertical: 6,
             paddingHorizontal: 10,
             backgroundColor: theme.colors.secondary,
-            borderRadius: 6,
+            borderRadius: 5,
             marginRight: 8,
           }}
         >
@@ -295,7 +270,7 @@ export default function AlertsFeedBasicMobile() {
             paddingVertical: 6,
             paddingHorizontal: 10,
             backgroundColor: theme.colors.primary,
-            borderRadius: 6,
+            borderRadius: 5,
             marginRight: isFixable(a) ? 8 : 0,
           }}
         >
@@ -311,12 +286,10 @@ export default function AlertsFeedBasicMobile() {
                 fix(a.alert_id, { target_quantity_on_hand: Math.max(target, 0) });
                 return;
               }
-
               if (a.alert_type === 'DataQuality:MissingChannel') {
                 fix(a.alert_id, { sales_channel: 'unknown' });
                 return;
               }
-
               const quantity = Number((a.meta as any)?.required_quantity ?? 1);
               fix(a.alert_id, {
                 quantity_sold: Number.isFinite(quantity) && quantity >= 0 ? quantity : 1,
@@ -326,7 +299,7 @@ export default function AlertsFeedBasicMobile() {
               paddingVertical: 6,
               paddingHorizontal: 10,
               backgroundColor: theme.colors.tertiary,
-              borderRadius: 6,
+              borderRadius: 5,
             }}
           >
             <Text style={{ color: theme.colors.onTertiary, fontSize: 12 }}>
@@ -341,35 +314,45 @@ export default function AlertsFeedBasicMobile() {
       </View>
     </View>
   );
-
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28 }}>
       <View
         style={{
           padding: 16,
-          borderRadius: 16,
+          borderRadius: 5,
           marginBottom: 12,
-          backgroundColor: '#20453d',
+          backgroundColor: theme.colors.surface,
         }}
       >
-        <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', marginBottom: 6 }}>
+        <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginBottom: 6 }}>
           Operator Queue
         </Text>
-        <Text style={{ fontSize: 24, fontWeight: '700', color: '#fff', marginBottom: 8 }}>
+        <Text
+          style={{
+            fontSize: 24,
+            fontWeight: '700',
+            color: theme.colors.onSurface,
+            marginBottom: 8,
+          }}
+        >
           Alerts & Issues
         </Text>
-        <Text style={{ color: 'rgba(255,255,255,0.84)', marginBottom: 12 }}>
+        <Text style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
           Work the highest-signal alerts first, keep inventory repairs close, and leave the
           low-noise items for later.
         </Text>
         <View style={{ flexDirection: 'row' }}>
           <View style={{ marginRight: 20 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>Trust</Text>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>{trustCount}</Text>
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Trust</Text>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 22, fontWeight: '700' }}>
+              {trustCount}
+            </Text>
           </View>
           <View>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>Fix Now</Text>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>{fixableCount}</Text>
+            <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Fix Now</Text>
+            <Text style={{ color: theme.colors.onSurface, fontSize: 22, fontWeight: '700' }}>
+              {fixableCount}
+            </Text>
           </View>
         </View>
       </View>
@@ -380,7 +363,7 @@ export default function AlertsFeedBasicMobile() {
             padding: 12,
             borderWidth: 1,
             borderColor: theme.colors.outlineVariant,
-            borderRadius: 10,
+            borderRadius: 5,
             marginBottom: 12,
             backgroundColor: theme.colors.surface,
           }}
@@ -434,7 +417,7 @@ export default function AlertsFeedBasicMobile() {
                 style={{
                   borderWidth: 1,
                   borderColor: stage.completed ? theme.colors.primary : theme.colors.outlineVariant,
-                  borderRadius: 999,
+                  borderRadius: 5,
                   paddingVertical: 4,
                   paddingHorizontal: 8,
                   marginRight: 6,
@@ -443,7 +426,7 @@ export default function AlertsFeedBasicMobile() {
               >
                 <Text
                   style={{
-                    fontSize: 11,
+                    fontSize: 12,
                     color: stage.completed ? theme.colors.primary : theme.colors.onSurfaceVariant,
                   }}
                 >
@@ -492,7 +475,7 @@ export default function AlertsFeedBasicMobile() {
                       paddingVertical: 6,
                       paddingHorizontal: 10,
                       backgroundColor: theme.colors.secondaryContainer,
-                      borderRadius: 6,
+                      borderRadius: 5,
                     }}
                   >
                     <Text style={{ color: theme.colors.onSecondaryContainer, fontSize: 12 }}>
@@ -511,7 +494,7 @@ export default function AlertsFeedBasicMobile() {
               marginTop: 8,
               paddingVertical: 6,
               paddingHorizontal: 10,
-              borderRadius: 6,
+              borderRadius: 5,
               borderWidth: 1,
               borderColor: theme.colors.outlineVariant,
             }}
@@ -526,7 +509,7 @@ export default function AlertsFeedBasicMobile() {
           padding: 12,
           borderWidth: 1,
           borderColor: theme.colors.outlineVariant,
-          borderRadius: 12,
+          borderRadius: 5,
           marginBottom: 12,
           backgroundColor: theme.colors.surface,
         }}
@@ -549,7 +532,7 @@ export default function AlertsFeedBasicMobile() {
                 style={{
                   paddingVertical: 6,
                   paddingHorizontal: 10,
-                  borderRadius: 999,
+                  borderRadius: 5,
                   marginRight: 8,
                   marginBottom: 8,
                   backgroundColor: active ? theme.colors.primary : theme.colors.surfaceVariant,
@@ -575,7 +558,7 @@ export default function AlertsFeedBasicMobile() {
           style={{
             borderWidth: 1,
             borderColor: theme.colors.outlineVariant,
-            borderRadius: 10,
+            borderRadius: 5,
             paddingHorizontal: 12,
             paddingVertical: 10,
             color: theme.colors.onSurface,
@@ -589,7 +572,7 @@ export default function AlertsFeedBasicMobile() {
         style={{
           backgroundColor: theme.colors.primary,
           padding: 10,
-          borderRadius: 8,
+          borderRadius: 5,
           marginBottom: 12,
         }}
       >
@@ -622,7 +605,7 @@ export default function AlertsFeedBasicMobile() {
             padding: 18,
             borderWidth: 1,
             borderColor: theme.colors.outlineVariant,
-            borderRadius: 12,
+            borderRadius: 5,
             backgroundColor: theme.colors.surface,
             alignItems: 'center',
           }}
@@ -641,7 +624,7 @@ export default function AlertsFeedBasicMobile() {
             style={{
               paddingVertical: 8,
               paddingHorizontal: 12,
-              borderRadius: 8,
+              borderRadius: 5,
               backgroundColor: theme.colors.secondaryContainer,
             }}
           >
@@ -657,7 +640,7 @@ export default function AlertsFeedBasicMobile() {
           style={{
             backgroundColor: theme.colors.primary,
             padding: 12,
-            borderRadius: 8,
+            borderRadius: 5,
             alignItems: 'center',
             marginTop: 8,
           }}

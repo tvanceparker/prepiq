@@ -1,16 +1,11 @@
+import { Pressable, createStyles } from '../../../ui';
 // src/pages/menu/components/MenuItemCard.tsx
-import React from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
-import { Card, Text, Chip, IconButton, useTheme, Divider } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
-import { MenuItem, MenuItemRecipe, MenuItemIngredient } from '../../../interfaces/menu';
-
+import React from 'react';
+import { View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { MenuItem, MenuItemIngredient, MenuItemRecipe } from '../../../interfaces/menu';
+import { Card, Chip, Divider, IconButton, Text, useTheme } from '../../../ui';
 interface MenuItemCardProps {
   item: MenuItem;
   expanded: boolean;
@@ -18,7 +13,6 @@ interface MenuItemCardProps {
   onEdit: (item: MenuItem) => void;
   onDelete: (item: MenuItem) => void;
 }
-
 export default function MenuItemCard({
   item,
   expanded,
@@ -26,26 +20,21 @@ export default function MenuItemCard({
   onEdit,
   onDelete,
 }: MenuItemCardProps) {
+  const styles = useStyles();
   const theme = useTheme();
-
   // Animation for collapse
   const rotateValue = useSharedValue(0);
-
   React.useEffect(() => {
     rotateValue.value = withTiming(expanded ? 90 : 0, { duration: 200 });
   }, [expanded]);
-
   const animatedChevron = useAnimatedStyle(() => ({
     transform: [{ rotate: `${rotateValue.value}deg` }],
   }));
-
   // Get recipes array from item (backend returns recipes array)
   const recipes = item.recipes || [];
   const hasRecipes = recipes.length > 0;
-
   // Get the display name (backend returns menu_item_name)
   const displayName = item.menu_item_name || item.name || 'Unnamed Item';
-
   return (
     <Card
       style={[styles.card, !item.is_active && { backgroundColor: theme.colors.surfaceDisabled }]}
@@ -63,7 +52,11 @@ export default function MenuItemCard({
               {displayName}
             </Text>
             {!item.is_active && (
-              <Chip compact style={styles.inactiveChip} textStyle={{ fontSize: 10, color: '#fff' }}>
+              <Chip
+                compact
+                style={styles.inactiveChip}
+                textStyle={{ fontSize: 12, color: theme.colors.onSurface }}
+              >
                 Inactive
               </Chip>
             )}
@@ -79,6 +72,7 @@ export default function MenuItemCard({
           )}
           size={20}
           onPress={() => onEdit(item)}
+          accessibilityLabel="Edit"
         />
       </Card.Content>
 
@@ -128,7 +122,11 @@ export default function MenuItemCard({
                     <View style={styles.ingredientsList}>
                       <Text
                         variant="labelSmall"
-                        style={{ color: theme.colors.outline, marginBottom: 4, marginLeft: 26 }}
+                        style={{
+                          color: theme.colors.onSurfaceVariant,
+                          marginBottom: 4,
+                          marginLeft: 26,
+                        }}
                       >
                         Ingredients:
                       </Text>
@@ -155,7 +153,7 @@ export default function MenuItemCard({
                   ) : (
                     <Text
                       variant="bodySmall"
-                      style={[styles.noIngredients, { color: theme.colors.outline }]}
+                      style={[styles.noIngredients, { color: theme.colors.onSurfaceVariant }]}
                     >
                       No ingredients listed for this recipe.
                     </Text>
@@ -173,7 +171,7 @@ export default function MenuItemCard({
               <MaterialCommunityIcons name="chef-hat" size={24} color={theme.colors.outline} />
               <Text
                 variant="bodySmall"
-                style={[styles.noRecipeText, { color: theme.colors.outline }]}
+                style={[styles.noRecipeText, { color: theme.colors.onSurfaceVariant }]}
               >
                 No recipes assigned to this menu item.
               </Text>
@@ -192,8 +190,8 @@ export default function MenuItemCard({
               style={[styles.actionChip, styles.deleteChip]}
               onPress={() => onDelete(item)}
             >
-              <MaterialCommunityIcons name="delete" size={16} color="#f44336" />
-              <Text variant="labelSmall" style={{ color: '#f44336', marginLeft: 4 }}>
+              <MaterialCommunityIcons name="delete" size={16} color={theme.colors.error} />
+              <Text variant="labelSmall" style={{ color: theme.colors.error, marginLeft: 4 }}>
                 Delete
               </Text>
             </Pressable>
@@ -203,11 +201,10 @@ export default function MenuItemCard({
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   card: {
     marginBottom: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   header: {
     flexDirection: 'row',
@@ -230,7 +227,7 @@ const styles = StyleSheet.create({
   },
   inactiveChip: {
     height: 22,
-    backgroundColor: '#9e9e9e',
+    backgroundColor: theme.colors.onSurfaceVariant,
   },
   toggleSection: {
     paddingHorizontal: 16,
@@ -288,18 +285,18 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: theme.colors.outlineVariant,
   },
   actionChip: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
+    borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#ccc',
+    borderColor: theme.colors.outlineVariant,
   },
   deleteChip: {
-    borderColor: '#f44336',
+    borderColor: theme.colors.error,
   },
-});
+}));

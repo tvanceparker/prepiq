@@ -1,8 +1,9 @@
-import { get, put, post } from './index';
-import type { RestaurantSettings, AccountInfo } from '../interfaces/settings';
-import type { POSModeSettings, ExternalPOSStatus, POSSyncSummary } from '../interfaces/pos';
+import type { ExternalPOSStatus, POSModeSettings, POSSyncSummary } from '../interfaces/pos';
+import type { RestaurantSettings } from '../interfaces/settings';
+import { get, post, put } from './index';
 
-export const getRestaurantSettings = async () => get('/settings/restaurant_settings');
+export const getRestaurantSettings = async () =>
+  get<RestaurantSettings>('/settings/restaurant_settings');
 export const updateRestaurantSettings = async (data: Partial<any>) =>
   put('/settings/restaurant_settings', data);
 export const getAccountInfo = async () => get('/settings/account-info');

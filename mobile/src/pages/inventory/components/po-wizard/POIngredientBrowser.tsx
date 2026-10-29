@@ -1,6 +1,9 @@
+import { createStyles, createValues } from '../../../../ui';
 // src/pages/inventory/components/po-wizard/POIngredientBrowser.tsx
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { IngredientStockLevel, IngredientSupplierOption } from '../../../../interfaces/inventory';
 import {
   ActivityIndicator,
   Badge,
@@ -12,11 +15,8 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { IngredientStockLevel, IngredientSupplierOption } from '../../../../interfaces/inventory';
+} from '../../../../ui';
 import type { IngredientCartItem } from './types';
-
 interface POIngredientBrowserProps {
   stockLevels: IngredientStockLevel[];
   stockLoading: boolean;
@@ -33,22 +33,20 @@ interface POIngredientBrowserProps {
   onUpdateCartItemQty: (ingredientId: number, supplierId: number, qtyPacks: number) => void;
   onRemoveCartItem: (ingredientId: number, supplierId: number) => void;
 }
-
-const getStockStatusColor = (status: string): string => {
+const useGetStockStatusColor = createValues(theme => (status: string): string => {
   switch (status) {
     case 'critical':
-      return '#f44336';
+      return theme.colors.error;
     case 'low':
-      return '#ff9800';
+      return theme.colors.warning;
     case 'warning':
-      return '#2196f3';
+      return theme.colors.info;
     case 'ok':
-      return '#4caf50';
+      return theme.colors.success;
     default:
-      return '#9e9e9e';
+      return theme.colors.onSurfaceVariant;
   }
-};
-
+});
 export default function POIngredientBrowser({
   stockLevels,
   stockLoading,
@@ -65,14 +63,14 @@ export default function POIngredientBrowser({
   onUpdateCartItemQty,
   onRemoveCartItem,
 }: POIngredientBrowserProps): React.JSX.Element {
+  const styles = useStyles();
+  const getStockStatusColor = useGetStockStatusColor();
   const theme = useTheme();
-
   // Sort stock levels by status (critical first)
   const sortedStockLevels = React.useMemo(() => {
     const priority: Record<string, number> = { critical: 0, low: 1, warning: 2, ok: 3 };
     return [...stockLevels].sort((a, b) => (priority[a.status] ?? 4) - (priority[b.status] ?? 4));
   }, [stockLevels]);
-
   // Ingredient List View
   if (!selectedIngredient) {
     return (
@@ -162,6 +160,7 @@ export default function POIngredientBrowser({
                           Math.max(1, item.qtyPacks - 1)
                         )
                       }
+                      accessibilityLabel="Decrease quantity"
                     />
                     <Text style={styles.qtyText}>{item.qtyPacks}</Text>
                     <IconButton
@@ -174,6 +173,7 @@ export default function POIngredientBrowser({
                           item.qtyPacks + 1
                         )
                       }
+                      accessibilityLabel="Add"
                     />
                   </View>
                   <Text variant="bodySmall" style={{ minWidth: 80, textAlign: 'right' }}>
@@ -185,6 +185,7 @@ export default function POIngredientBrowser({
                     onPress={() =>
                       onRemoveCartItem(item.ingredient.ingredient_id, item.supplier.supplier_id)
                     }
+                    accessibilityLabel="Remove"
                   />
                 </View>
               ))}
@@ -194,7 +195,6 @@ export default function POIngredientBrowser({
       </View>
     );
   }
-
   // Supplier Selection View
   return (
     <View style={styles.container}>
@@ -308,6 +308,7 @@ export default function POIngredientBrowser({
                 icon="minus"
                 mode="contained"
                 onPress={() => setIngredientQty(Math.max(1, ingredientQty - 1))}
+                accessibilityLabel="Decrease quantity"
               />
               <TextInput
                 value={ingredientQty.toString()}
@@ -321,6 +322,7 @@ export default function POIngredientBrowser({
                 icon="plus"
                 mode="contained"
                 onPress={() => setIngredientQty(ingredientQty + 1)}
+                accessibilityLabel="Add"
               />
               <Text variant="bodyMedium" style={styles.qtyLabel}>
                 × {ingredientSupplier.pack_size} = {ingredientQty * ingredientSupplier.pack_size}{' '}
@@ -366,8 +368,7 @@ export default function POIngredientBrowser({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     padding: 16,
   },
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   },
   ingredientCard: {
     marginBottom: 8,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -407,15 +408,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statusChipText: {
-    color: '#fff',
-    fontSize: 10,
+    color: theme.colors.onSurface,
+    fontSize: 12,
   },
   backButton: {
     alignSelf: 'flex-start',
     marginBottom: 8,
   },
   selectedIngredientCard: {
-    borderRadius: 12,
+    borderRadius: 5,
     marginBottom: 16,
   },
   selectedCardContent: {
@@ -438,7 +439,7 @@ const styles = StyleSheet.create({
   },
   supplierCard: {
     marginBottom: 8,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   supplierRow: {
     flexDirection: 'row',
@@ -453,11 +454,11 @@ const styles = StyleSheet.create({
   },
   qtyCard: {
     marginTop: 16,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   cartCard: {
     marginTop: 12,
-    borderRadius: 12,
+    borderRadius: 5,
   },
   cartRow: {
     flexDirection: 'row',
@@ -497,4 +498,4 @@ const styles = StyleSheet.create({
   totalPrice: {
     fontWeight: '700',
   },
-});
+}));

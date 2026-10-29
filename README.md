@@ -165,7 +165,7 @@ Some older internal and experimental surfaces still exist in the repository whil
 ## Stack
 
 - Backend: FastAPI, SQLAlchemy async, aiomysql, APScheduler, JWT auth
-- Web: React 18, TanStack Query, Zustand, MUI
+- Web: React 18, TanStack Query, Zustand, React Aria, PrepIQ CSS Modules, Lucide and TanStack Table
 - Mobile: React Native, React Native Paper, React Navigation
 - Database: MySQL or MariaDB-compatible deployment
 
@@ -240,3 +240,5 @@ This software is proprietary and confidential. All rights reserved.
 The active EOD, forecasting, net prep, inventory and reorder workflow is described in [the reorder engine guide](notes/reorder-engine-guide.md), including formulas, worked examples and pack/expiry review behavior. Basic and Full share the canonical forecast date and feature contract. Alternative replenishment policies remain offline until representative evaluation and an explicit product decision.
 
 See [launch sign-off](notes/launch-signoff.md) for the demo dataset, migration, test commands, customer stock reconciliation and operator release gates. Apply [migration 0016](scripts/migrations/0016_food_waste_pipeline_contracts.sql) before running this version against an existing database. It does not repair historical quantities or reinterpret legacy business dates automatically.
+
+For the coordinated web/native console and the automatically refreshed local demo logins, see [web UI](docs/WEB_UI_REDESIGN.md), [mobile architecture](docs/MOBILE_ARCHITECTURE.md) and [rolling demos](docs/ROLLING_DEMO.md).

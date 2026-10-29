@@ -1,7 +1,12 @@
+import { createStyles } from '../../ui';
 // src/pages/inventory/Suppliers.tsx
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useCallback, useContext, useMemo, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, View } from 'react-native';
+import { updateIngredientSupplier } from '../../api/inventory';
+import { AuthContext } from '../../contexts/AuthContext';
+import { useSuppliers } from '../../hooks/useSuppliers';
+import type { SupplierDTO, SupplierIngredient } from '../../interfaces/inventory';
 import {
   ActivityIndicator,
   Button,
@@ -19,48 +24,37 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import { updateIngredientSupplier } from '../../api/inventory';
-import { AuthContext } from '../../contexts/AuthContext';
-import { useSuppliers } from '../../hooks/useSuppliers';
-import type { SupplierDTO, SupplierIngredient } from '../../interfaces/inventory';
-
+} from '../../ui';
 interface SnackbarState {
   visible: boolean;
   message: string;
   type: 'success' | 'error';
 }
-
 const ORDER_SCHEDULE_OPTIONS = [
   { value: 'ad_hoc', label: 'Ad Hoc' },
   { value: 'fixed_days_of_week', label: 'Fixed Days' },
   { value: 'every_n_days', label: 'Every N Days' },
 ];
-
 const CADENCE_SOURCE_OPTIONS = [
   { value: 'manual', label: 'Manual' },
   { value: 'inferred', label: 'Inferred' },
   { value: 'default', label: 'Default' },
 ];
-
 const formatDayList = (value?: string[] | string | null) =>
   Array.isArray(value) ? value.join(', ') : value || '';
-
 export default function Suppliers(): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
   const { tier } = useContext(AuthContext) || {};
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterActive, setFilterActive] = useState(true);
-
   // Dialog states
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<SupplierDTO | null>(null);
   const [archiveConfirm, setArchiveConfirm] = useState<SupplierDTO | null>(null);
-
   // Detail view state
   const [expandedSupplierId, setExpandedSupplierId] = useState<number | null>(null);
-
   // Ingredient editing state
   const [editingIngredient, setEditingIngredient] = useState<SupplierIngredient | null>(null);
   const [ingredientForm, setIngredientForm] = useState({
@@ -82,14 +76,12 @@ export default function Suppliers(): React.JSX.Element {
     quantity_per_pack_item: '',
   });
   const [savingIngredient, setSavingIngredient] = useState(false);
-
   // Snackbar state
   const [snackbar, setSnackbar] = useState<SnackbarState>({
     visible: false,
     message: '',
     type: 'success',
   });
-
   // Form state for supplier
   const [formData, setFormData] = useState({
     name: '',
@@ -102,7 +94,6 @@ export default function Suppliers(): React.JSX.Element {
     supplier_feedback: '',
     contract_status: 'Active',
   });
-
   // Queries & mutations
   const {
     suppliers,
@@ -115,14 +106,12 @@ export default function Suppliers(): React.JSX.Element {
     updating,
     archiving,
   } = useSuppliers();
-
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
   }, [refresh]);
-
   // Filter suppliers by active status and search
   const filteredSuppliers = useMemo(() => {
     let result = suppliers.filter(s => (s.is_active ?? true) === filterActive);
@@ -137,7 +126,6 @@ export default function Suppliers(): React.JSX.Element {
     }
     return result;
   }, [suppliers, filterActive, searchQuery]);
-
   const supplierStats = useMemo(() => {
     const linkedIngredients = filteredSuppliers.reduce(
       (sum, supplier) => sum + (supplier.ingredients?.length || 0),
@@ -148,13 +136,11 @@ export default function Suppliers(): React.JSX.Element {
         sum + (supplier.ingredients?.filter(ingredient => ingredient.preferred).length || 0),
       0
     );
-
     return {
       linkedIngredients,
       preferredIngredients,
     };
   }, [filteredSuppliers]);
-
   // Open create dialog
   const openCreate = () => {
     setFormData({
@@ -170,7 +156,6 @@ export default function Suppliers(): React.JSX.Element {
     });
     setShowCreateDialog(true);
   };
-
   // Open edit dialog
   const openEdit = (supplier: SupplierDTO) => {
     setEditingSupplier(supplier);
@@ -186,7 +171,6 @@ export default function Suppliers(): React.JSX.Element {
       contract_status: supplier.contract_status || 'Active',
     });
   };
-
   // Handle create
   const handleCreate = async () => {
     if (!formData.name.trim()) return;
@@ -205,7 +189,6 @@ export default function Suppliers(): React.JSX.Element {
       });
     }
   };
-
   // Handle update
   const handleUpdate = async () => {
     if (!editingSupplier || !formData.name.trim()) return;
@@ -225,7 +208,6 @@ export default function Suppliers(): React.JSX.Element {
       });
     }
   };
-
   // Archive through the supported supplier update workflow
   const handleArchive = async () => {
     if (!archiveConfirm) return;
@@ -242,12 +224,10 @@ export default function Suppliers(): React.JSX.Element {
       });
     }
   };
-
   // Toggle expanded supplier
   const toggleExpand = (supplierId: number) => {
     setExpandedSupplierId(expandedSupplierId === supplierId ? null : supplierId);
   };
-
   // Open ingredient edit dialog
   const openIngredientEdit = (ing: SupplierIngredient) => {
     setEditingIngredient(ing);
@@ -270,7 +250,6 @@ export default function Suppliers(): React.JSX.Element {
       quantity_per_pack_item: ing.quantity_per_pack_item?.toString() || '',
     });
   };
-
   // Save ingredient supplier changes
   const handleSaveIngredient = async () => {
     if (!editingIngredient) return;
@@ -326,7 +305,6 @@ export default function Suppliers(): React.JSX.Element {
       setSavingIngredient(false);
     }
   };
-
   // Group ingredients by category (first letter of name as simple grouping)
   const groupIngredients = (ingredients: SupplierIngredient[]) => {
     const groups: Record<string, SupplierIngredient[]> = {};
@@ -337,12 +315,10 @@ export default function Suppliers(): React.JSX.Element {
     });
     return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
   };
-
   const renderSupplier = ({ item }: { item: SupplierDTO }) => {
     const isExpanded = expandedSupplierId === item.supplier_id;
     const ingredientGroups = groupIngredients(item.ingredients || []);
     const ingredientCount = item.ingredients?.length || 0;
-
     return (
       <Card style={styles.card} mode="outlined">
         {/* Header - tap to expand */}
@@ -357,8 +333,8 @@ export default function Suppliers(): React.JSX.Element {
                   <Chip
                     compact
                     mode="flat"
-                    style={[styles.statusChip, { backgroundColor: '#e8f5e9' }]}
-                    textStyle={{ color: '#2e7d32', fontSize: 10 }}
+                    style={[styles.statusChip, { backgroundColor: theme.colors.successContainer }]}
+                    textStyle={{ color: theme.colors.success, fontSize: 12 }}
                   >
                     Active
                   </Chip>
@@ -366,8 +342,8 @@ export default function Suppliers(): React.JSX.Element {
                   <Chip
                     compact
                     mode="flat"
-                    style={[styles.statusChip, { backgroundColor: '#ffebee' }]}
-                    textStyle={{ color: '#c62828', fontSize: 10 }}
+                    style={[styles.statusChip, { backgroundColor: theme.colors.errorContainer }]}
+                    textStyle={{ color: theme.colors.error, fontSize: 12 }}
                   >
                     Inactive
                   </Chip>
@@ -404,7 +380,9 @@ export default function Suppliers(): React.JSX.Element {
                 )}
                 {item.rating != null && item.rating > 0 && (
                   <Chip
-                    icon={() => <MaterialCommunityIcons name="star" size={14} color="#ffc107" />}
+                    icon={() => (
+                      <MaterialCommunityIcons name="star" size={14} color={theme.colors.warning} />
+                    )}
                     style={styles.infoChip}
                     textStyle={styles.infoChipText}
                   >
@@ -449,6 +427,7 @@ export default function Suppliers(): React.JSX.Element {
                 )}
                 size={18}
                 onPress={() => openEdit(item)}
+                accessibilityLabel="Edit"
               />
               <IconButton
                 icon={() => (
@@ -460,6 +439,7 @@ export default function Suppliers(): React.JSX.Element {
                 )}
                 size={18}
                 onPress={() => toggleExpand(item.supplier_id)}
+                accessibilityLabel="More options"
               />
             </View>
           </View>
@@ -487,13 +467,15 @@ export default function Suppliers(): React.JSX.Element {
                       <List.Item
                         key={`ing-${ing.ingredient_supplier_id}`}
                         title={ing.ingredient_name}
-                        description={`$${ing.cost_per_unit?.toFixed(2) || '0.00'}/${
-                          ing.unit || 'unit'
-                        } • ${ing.lead_time_days || 0}d lead`}
+                        description={`$${ing.cost_per_unit?.toFixed(2) || '0.00'}/${ing.unit || 'unit'} • ${ing.lead_time_days || 0}d lead`}
                         left={() => (
                           <View style={styles.ingredientIcon}>
                             {ing.preferred ? (
-                              <MaterialCommunityIcons name="star" size={16} color="#ffc107" />
+                              <MaterialCommunityIcons
+                                name="star"
+                                size={16}
+                                color={theme.colors.warning}
+                              />
                             ) : (
                               <MaterialCommunityIcons
                                 name="package-variant"
@@ -514,6 +496,7 @@ export default function Suppliers(): React.JSX.Element {
                             )}
                             size={16}
                             onPress={() => openIngredientEdit(ing)}
+                            accessibilityLabel="Edit"
                           />
                         )}
                         style={styles.ingredientItem}
@@ -562,7 +545,6 @@ export default function Suppliers(): React.JSX.Element {
       </Card>
     );
   };
-
   if (isLoading && suppliers.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -571,7 +553,6 @@ export default function Suppliers(): React.JSX.Element {
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -579,7 +560,9 @@ export default function Suppliers(): React.JSX.Element {
         <View style={styles.heroCard}>
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
-              <View style={[styles.heroIconWrap, { backgroundColor: `${theme.colors.primary}14` }]}>
+              <View
+                style={[styles.heroIconWrap, { backgroundColor: theme.colors.primaryContainer }]}
+              >
                 <MaterialCommunityIcons
                   name="truck-delivery"
                   size={28}
@@ -691,9 +674,10 @@ export default function Suppliers(): React.JSX.Element {
 
       {/* FAB */}
       <FAB
-        icon={() => <MaterialCommunityIcons name="plus" size={24} color="#fff" />}
+        icon={() => <MaterialCommunityIcons name="plus" size={24} color={theme.colors.onPrimary} />}
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={openCreate}
+        accessibilityLabel="Add"
       />
 
       {/* Dialogs */}
@@ -861,7 +845,10 @@ export default function Suppliers(): React.JSX.Element {
             </ScrollView>
           </Dialog.ScrollArea>
           <Dialog.Actions>
-            <Button textColor="#f44336" onPress={() => setArchiveConfirm(editingSupplier)}>
+            <Button
+              textColor={theme.colors.error}
+              onPress={() => setArchiveConfirm(editingSupplier)}
+            >
               Archive
             </Button>
             <Button onPress={() => setEditingSupplier(null)}>Cancel</Button>
@@ -890,7 +877,7 @@ export default function Suppliers(): React.JSX.Element {
             <Button onPress={() => setArchiveConfirm(null)}>Cancel</Button>
             <Button
               mode="contained"
-              buttonColor="#f44336"
+              buttonColor={theme.colors.error}
               onPress={handleArchive}
               loading={archiving}
             >
@@ -1074,7 +1061,11 @@ export default function Suppliers(): React.JSX.Element {
                     <MaterialCommunityIcons
                       name="star"
                       size={20}
-                      color={ingredientForm.preferred ? '#ffc107' : theme.colors.onSurfaceVariant}
+                      color={
+                        ingredientForm.preferred
+                          ? theme.colors.warning
+                          : theme.colors.onSurfaceVariant
+                      }
                     />
                     <Text style={{ marginLeft: 8 }}>Preferred Supplier</Text>
                   </View>
@@ -1106,7 +1097,7 @@ export default function Suppliers(): React.JSX.Element {
               <MaterialCommunityIcons
                 name={snackbar.type === 'success' ? 'check-circle' : 'alert-circle'}
                 size={20}
-                color={snackbar.type === 'success' ? '#4caf50' : '#f44336'}
+                color={snackbar.type === 'success' ? theme.colors.success : theme.colors.error}
               />
               <Text style={{ marginLeft: 8 }}>{snackbar.message}</Text>
             </View>
@@ -1116,8 +1107,7 @@ export default function Suppliers(): React.JSX.Element {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -1128,8 +1118,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   heroCard: {
     marginBottom: 14,
@@ -1152,7 +1142,7 @@ const styles = StyleSheet.create({
   heroIconWrap: {
     width: 52,
     height: 52,
-    borderRadius: 16,
+    borderRadius: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1165,7 +1155,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   heroBadge: {
-    backgroundColor: 'rgba(255,255,255,0.88)',
+    backgroundColor: theme.colors.surfaceVariant,
   },
   filterToggle: {
     flexDirection: 'row',
@@ -1181,10 +1171,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statChip: {
-    backgroundColor: 'rgba(255,255,255,0.82)',
+    backgroundColor: theme.colors.surfaceVariant,
   },
   inlineActionButton: {
-    borderRadius: 999,
+    borderRadius: 5,
   },
   listContent: {
     padding: 16,
@@ -1192,7 +1182,7 @@ const styles = StyleSheet.create({
   },
   card: {
     marginBottom: 14,
-    borderRadius: 22,
+    borderRadius: 5,
     overflow: 'hidden',
   },
   cardHeader: {
@@ -1223,7 +1213,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   infoChip: {
-    backgroundColor: '#f7f8fa',
+    backgroundColor: theme.colors.background,
   },
   infoChipText: {
     fontSize: 12,
@@ -1235,7 +1225,7 @@ const styles = StyleSheet.create({
   },
   contactText: {
     marginLeft: 6,
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
   },
   cardActions: {
     flexDirection: 'row',
@@ -1248,7 +1238,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   groupHeader: {
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
     marginBottom: 4,
     fontWeight: '600',
   },
@@ -1318,4 +1308,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-});
+}));

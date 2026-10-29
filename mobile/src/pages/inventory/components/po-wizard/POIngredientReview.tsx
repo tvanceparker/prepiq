@@ -1,9 +1,9 @@
+import { createStyles } from '../../../../ui';
 // src/pages/inventory/components/po-wizard/POIngredientReview.tsx
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Card, Divider, IconButton, Text, TextInput, useTheme } from 'react-native-paper';
+import { View } from 'react-native';
+import { Card, IconButton, Text, TextInput, useTheme } from '../../../../ui';
 import type { IngredientCartItem } from './types';
-
 interface POIngredientReviewProps {
   cartItems: IngredientCartItem[];
   onUpdateCartItemQty: (ingredientId: number, supplierId: number, qtyPacks: number) => void;
@@ -11,7 +11,6 @@ interface POIngredientReviewProps {
   orderNotes: string;
   setOrderNotes: (notes: string) => void;
 }
-
 export default function POIngredientReview({
   cartItems,
   onUpdateCartItemQty,
@@ -19,12 +18,16 @@ export default function POIngredientReview({
   orderNotes,
   setOrderNotes,
 }: POIngredientReviewProps): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
-
   const grouped = React.useMemo(() => {
     const map = new Map<
       number,
-      { supplierName: string; leadTime: number; items: IngredientCartItem[] }
+      {
+        supplierName: string;
+        leadTime: number;
+        items: IngredientCartItem[];
+      }
     >();
     cartItems.forEach(item => {
       if (!map.has(item.supplier.supplier_id)) {
@@ -41,7 +44,6 @@ export default function POIngredientReview({
       ...payload,
     }));
   }, [cartItems]);
-
   const totals = React.useMemo(() => {
     const supplierSet = new Set<number>();
     let total = 0;
@@ -53,7 +55,6 @@ export default function POIngredientReview({
     });
     return { supplierCount: supplierSet.size, itemCount, total };
   }, [cartItems]);
-
   return (
     <View style={styles.container}>
       <Text variant="titleMedium" style={styles.title}>
@@ -126,6 +127,7 @@ export default function POIngredientReview({
                           Math.max(1, item.qtyPacks - 1)
                         )
                       }
+                      accessibilityLabel="Decrease quantity"
                     />
                     <Text style={styles.qtyText}>{item.qtyPacks}</Text>
                     <IconButton
@@ -138,6 +140,7 @@ export default function POIngredientReview({
                           item.qtyPacks + 1
                         )
                       }
+                      accessibilityLabel="Add"
                     />
                   </View>
                   <Text variant="bodyMedium" style={styles.lineTotal}>
@@ -149,6 +152,7 @@ export default function POIngredientReview({
                     onPress={() =>
                       onRemoveCartItem(item.ingredient.ingredient_id, item.supplier.supplier_id)
                     }
+                    accessibilityLabel="Remove"
                   />
                 </View>
               );
@@ -169,8 +173,7 @@ export default function POIngredientReview({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     padding: 16,
   },
@@ -179,7 +182,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   summaryCard: {
-    borderRadius: 12,
+    borderRadius: 5,
     marginBottom: 12,
   },
   summaryRow: {
@@ -190,7 +193,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   reviewCard: {
-    borderRadius: 12,
+    borderRadius: 5,
     marginBottom: 12,
   },
   reviewRow: {
@@ -220,4 +223,4 @@ const styles = StyleSheet.create({
   notesInput: {
     marginTop: 8,
   },
-});
+}));

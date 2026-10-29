@@ -1,7 +1,9 @@
+import { createStyles } from '../../ui';
 // src/pages/prep/PrepSchedule.tsx
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, View } from 'react-native';
+import type { BatchRecipe, PrepScheduleItem } from '../../interfaces/prep';
 import {
   ActivityIndicator,
   Button,
@@ -18,45 +20,38 @@ import {
   Text,
   TextInput,
   useTheme,
-} from 'react-native-paper';
-import type { BatchRecipe, PrepScheduleItem } from '../../interfaces/prep';
+} from '../../ui';
 import {
   useBatchRecipesForSchedule,
   usePrepRecommendations,
   usePrepSchedule,
 } from './hooks/usePrepSchedule';
 export default function PrepSchedule(): React.JSX.Element {
+  const styles = useStyles();
   const { data: recommendations, error: recommendationError } = usePrepRecommendations();
   const theme = useTheme();
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-
   // Dialogs
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
-
   // Selected items
   const [selectedRecipe, setSelectedRecipe] = useState<BatchRecipe | null>(null);
   const [selectedSchedule, setSelectedSchedule] = useState<PrepScheduleItem | null>(null);
-
   // Form state for create
   const [createQuantity, setCreateQuantity] = useState('');
-
   // Form state for update
   const [updateStatus, setUpdateStatus] = useState<'in_progress' | 'completed'>('in_progress');
   const [updateActualTime, setUpdateActualTime] = useState('');
   const [updateBatchCount, setUpdateBatchCount] = useState('');
-
   // Snackbar
   const [snackbar, setSnackbar] = useState({ visible: false, message: '' });
-
   // Queries & mutations - Batch Recipes
   const {
     recipes: batchRecipes,
     loading: loadingRecipes,
     error: errorRecipes,
   } = useBatchRecipesForSchedule();
-
   // Queries & mutations - Prep Schedule
   const {
     schedule: scheduleItems,
@@ -70,18 +65,15 @@ export default function PrepSchedule(): React.JSX.Element {
     deletePrep,
     deleting,
   } = usePrepSchedule({ prep_date: selectedDate });
-
   // Pull to refresh
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await refreshSchedule();
     setRefreshing(false);
   }, [refreshSchedule]);
-
   // Date helpers
   const today = new Date().toISOString().split('T')[0];
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
-
   // Separate items by status
   const pendingItems = scheduleItems.filter(
     (item: PrepScheduleItem) => item.status !== 'completed'
@@ -89,19 +81,16 @@ export default function PrepSchedule(): React.JSX.Element {
   const completedItems = scheduleItems.filter(
     (item: PrepScheduleItem) => item.status === 'completed'
   );
-
   // Stats
   const completedCount = completedItems.length;
   const completionRate =
     scheduleItems.length > 0 ? Math.round((completedCount / scheduleItems.length) * 100) : 0;
-
   // --- Create Dialog Handlers ---
   const openCreateDialog = (recipe: BatchRecipe) => {
     setSelectedRecipe(recipe);
     setCreateQuantity('');
     setShowCreateDialog(true);
   };
-
   const handleCreate = async () => {
     if (!selectedRecipe || !createQuantity) return;
     const qty = parseFloat(createQuantity);
@@ -109,7 +98,6 @@ export default function PrepSchedule(): React.JSX.Element {
       setSnackbar({ visible: true, message: 'Please enter a valid quantity' });
       return;
     }
-
     try {
       await createPrep({
         batch_recipe_id: selectedRecipe.batch_recipe_id,
@@ -122,7 +110,6 @@ export default function PrepSchedule(): React.JSX.Element {
       setSnackbar({ visible: true, message: 'Failed to create prep schedule' });
     }
   };
-
   // --- Update Dialog Handlers ---
   const openUpdateDialog = (item: PrepScheduleItem) => {
     setSelectedSchedule(item);
@@ -131,10 +118,8 @@ export default function PrepSchedule(): React.JSX.Element {
     setUpdateBatchCount('');
     setShowUpdateDialog(true);
   };
-
   const handleUpdate = async () => {
     if (!selectedSchedule) return;
-
     // Validate fields if completing
     if (updateStatus === 'completed') {
       const time = parseFloat(updateActualTime);
@@ -147,7 +132,6 @@ export default function PrepSchedule(): React.JSX.Element {
         setSnackbar({ visible: true, message: 'Please enter a valid batch count' });
         return;
       }
-
       try {
         await updatePrep({
           prep_id: selectedSchedule.prep_id,
@@ -173,7 +157,6 @@ export default function PrepSchedule(): React.JSX.Element {
       }
     }
   };
-
   // --- Delete Handler ---
   const handleDelete = async (item: PrepScheduleItem) => {
     try {
@@ -183,10 +166,8 @@ export default function PrepSchedule(): React.JSX.Element {
       setSnackbar({ visible: true, message: 'Failed to delete prep schedule' });
     }
   };
-
   // --- Render ---
   const isLoading = loadingRecipes || loadingSchedule;
-
   if (isLoading && batchRecipes.length === 0 && scheduleItems.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -195,7 +176,6 @@ export default function PrepSchedule(): React.JSX.Element {
       </View>
     );
   }
-
   const hasError = errorRecipes || errorSchedule;
   if (hasError) {
     return (
@@ -210,22 +190,20 @@ export default function PrepSchedule(): React.JSX.Element {
       </View>
     );
   }
-
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed':
-        return '#4caf50';
+        return theme.colors.success;
       case 'in_progress':
-        return '#2196f3';
+        return theme.colors.info;
       case 'scheduled':
-        return '#ff9800';
+        return theme.colors.warning;
       case 'cancelled':
-        return '#f44336';
+        return theme.colors.error;
       default:
         return theme.colors.onSurfaceVariant;
     }
   };
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <ScrollView
@@ -423,7 +401,11 @@ export default function PrepSchedule(): React.JSX.Element {
               {pendingItems.length > 0 && (
                 <View style={styles.statusSection}>
                   <View style={styles.statusHeader}>
-                    <MaterialCommunityIcons name="clock-outline" size={18} color="#ff9800" />
+                    <MaterialCommunityIcons
+                      name="clock-outline"
+                      size={18}
+                      color={theme.colors.warning}
+                    />
                     <Text variant="titleSmall" style={{ marginLeft: 8, fontWeight: '600' }}>
                       Pending
                     </Text>
@@ -445,7 +427,7 @@ export default function PrepSchedule(): React.JSX.Element {
                             </Text>
                           </View>
                           <Chip
-                            style={{ backgroundColor: getStatusColor(item.status) + '20' }}
+                            style={{ backgroundColor: theme.colors.surfaceVariant }}
                             textStyle={{ color: getStatusColor(item.status) }}
                           >
                             {item.status}
@@ -487,9 +469,10 @@ export default function PrepSchedule(): React.JSX.Element {
                           </Button>
                           <IconButton
                             icon="delete"
-                            iconColor="#f44336"
+                            iconColor={theme.colors.error}
                             size={20}
                             onPress={() => handleDelete(item)}
+                            accessibilityLabel="Remove"
                           />
                         </View>
                       </Card.Content>
@@ -502,7 +485,11 @@ export default function PrepSchedule(): React.JSX.Element {
               {completedItems.length > 0 && (
                 <View style={styles.statusSection}>
                   <View style={styles.statusHeader}>
-                    <MaterialCommunityIcons name="check-circle" size={18} color="#4caf50" />
+                    <MaterialCommunityIcons
+                      name="check-circle"
+                      size={18}
+                      color={theme.colors.success}
+                    />
                     <Text variant="titleSmall" style={{ marginLeft: 8, fontWeight: '600' }}>
                       Completed
                     </Text>
@@ -528,8 +515,8 @@ export default function PrepSchedule(): React.JSX.Element {
                             </Text>
                           </View>
                           <Chip
-                            style={{ backgroundColor: '#4caf5020' }}
-                            textStyle={{ color: '#4caf50' }}
+                            style={{ backgroundColor: theme.colors.successContainer }}
+                            textStyle={{ color: theme.colors.success }}
                           >
                             completed
                           </Chip>
@@ -570,9 +557,10 @@ export default function PrepSchedule(): React.JSX.Element {
                           </Button>
                           <IconButton
                             icon="delete"
-                            iconColor="#f44336"
+                            iconColor={theme.colors.error}
                             size={20}
                             onPress={() => handleDelete(item)}
+                            accessibilityLabel="Remove"
                           />
                         </View>
                       </Card.Content>
@@ -596,6 +584,7 @@ export default function PrepSchedule(): React.JSX.Element {
             setSnackbar({ visible: true, message: 'No batch recipes available' });
           }
         }}
+        accessibilityLabel="Add"
       />
 
       {/* Create Dialog */}
@@ -719,8 +708,7 @@ export default function PrepSchedule(): React.JSX.Element {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -735,8 +723,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -752,7 +740,7 @@ const styles = StyleSheet.create({
   progressBar: {
     width: '100%',
     height: 8,
-    backgroundColor: '#e0e0e0',
+    backgroundColor: theme.colors.outlineVariant,
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 4,
@@ -837,4 +825,4 @@ const styles = StyleSheet.create({
   input: {
     marginBottom: 12,
   },
-});
+}));

@@ -1,32 +1,32 @@
+import { createStyles } from '../../ui';
 // src/pages/menu/MenuBuilder.tsx
-import React, { useState, useCallback, useContext } from 'react';
-import { View, StyleSheet, SectionList, RefreshControl } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, { useCallback, useContext, useState } from 'react';
+import { RefreshControl, SectionList, View } from 'react-native';
+import { AuthContext } from '../../contexts/AuthContext';
+import { useCategories, useMenuItems, useRecipes } from '../../hooks/useMenu';
+import { MenuItem } from '../../interfaces/menu';
 import {
-  Surface,
-  Text,
-  Searchbar,
+  ActivityIndicator,
   Button,
   Chip,
-  ActivityIndicator,
-  Portal,
   Dialog,
   FAB,
+  Portal,
+  Searchbar,
+  Surface,
+  Text,
   useTheme,
-} from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useMenuItems, useRecipes, useCategories } from '../../hooks/useMenu';
-import { AuthContext } from '../../contexts/AuthContext';
-import { MenuItem } from '../../interfaces/menu';
-import MenuItemCard from './components/MenuItemCard';
+} from '../../ui';
 import MenuHintBox from './components/MenuHintBox';
+import MenuItemCard from './components/MenuItemCard';
 import MenuItemDialog from './components/MenuItemDialog';
-
 interface MenuSection {
   title: string;
   data: MenuItem[];
 }
-
 export default function MenuBuilder({ navigation }: { navigation?: any }): React.JSX.Element {
+  const styles = useStyles();
   const theme = useTheme();
   const { tier } = useContext(AuthContext) || {};
   const [refreshing, setRefreshing] = useState(false);
@@ -36,7 +36,6 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<MenuItem | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
-
   // Queries & mutations
   const {
     menuItems,
@@ -49,20 +48,16 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
     deleteMenuItem,
     deleting,
   } = useMenuItems();
-
   // Get available recipes for dropdown
   const { recipes: availableRecipes, loading: recipesLoading } = useRecipes();
-
   // Get available categories
   const { categories: availableCategories, loading: categoriesLoading } = useCategories();
-
   // Pull to refresh
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     refresh();
     setRefreshing(false);
   }, [refresh]);
-
   // Get categories
   const categories = React.useMemo(() => {
     const cats = new Set<string>();
@@ -71,19 +66,15 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
     });
     return ['all', ...Array.from(cats).sort()];
   }, [menuItems]);
-
   // Flatten and filter items
   const allItems = React.useMemo(() => {
     return menuItems;
   }, [menuItems]);
-
   const filteredItems = React.useMemo(() => {
     let items = allItems;
-
     if (categoryFilter !== 'all') {
       items = items.filter((item: MenuItem) => item.category === categoryFilter);
     }
-
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       items = items.filter(
@@ -92,14 +83,11 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
           item.description?.toLowerCase().includes(query)
       );
     }
-
     return items;
   }, [allItems, categoryFilter, searchQuery]);
-
   // Group by category
   const sections: MenuSection[] = React.useMemo(() => {
     const grouped: Record<string, MenuItem[]> = {};
-
     filteredItems.forEach((item: MenuItem) => {
       const category = item.category || 'Uncategorized';
       if (!grouped[category]) {
@@ -107,24 +95,20 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
       }
       grouped[category].push(item);
     });
-
     return Object.entries(grouped)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([title, data]) => ({ title, data }));
   }, [filteredItems]);
-
   // Open create dialog
   const openCreate = () => {
     setEditingItem(null);
     setShowCreateDialog(true);
   };
-
   // Open edit dialog
   const openEdit = (item: MenuItem) => {
     setEditingItem(item);
     setShowCreateDialog(true);
   };
-
   // Handle save from dialog
   const handleSave = async (data: {
     name: string;
@@ -147,13 +131,11 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
     setShowCreateDialog(false);
     setEditingItem(null);
   };
-
   // Handle dialog dismiss
   const handleDismiss = () => {
     setShowCreateDialog(false);
     setEditingItem(null);
   };
-
   // Handle delete from dialog
   const handleDeleteFromDialog = () => {
     if (editingItem) {
@@ -161,24 +143,20 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
       setShowCreateDialog(false);
     }
   };
-
   // Handle delete confirmation
   const handleDelete = async () => {
     if (!deleteConfirm) return;
     await deleteMenuItem(deleteConfirm.menu_item_id);
     setDeleteConfirm(null);
   };
-
   // Toggle expanded card
   const handleToggle = (id: number) => {
     setExpandedId(prev => (prev === id ? null : id));
   };
-
   // Navigate to recipe editor
   const navigateToRecipes = () => {
     navigation?.navigate?.('menu_recipe-editor');
   };
-
   const renderSectionHeader = ({ section }: { section: MenuSection }) => (
     <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background }]}>
       <MaterialCommunityIcons name="folder" size={18} color={theme.colors.primary} />
@@ -190,7 +168,6 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
       </Chip>
     </View>
   );
-
   const renderItem = ({ item }: { item: MenuItem }) => (
     <MenuItemCard
       item={item}
@@ -200,7 +177,6 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
       onDelete={item => setDeleteConfirm(item)}
     />
   );
-
   if (isLoading && allItems.length === 0) {
     return (
       <View style={[styles.centered, { backgroundColor: theme.colors.background }]}>
@@ -209,7 +185,6 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
       </View>
     );
   }
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
@@ -289,6 +264,7 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
         icon={() => <MaterialCommunityIcons name="plus" size={24} color={theme.colors.onPrimary} />}
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={openCreate}
+        accessibilityLabel="Add"
       />
 
       {/* Create/Edit Dialog */}
@@ -319,7 +295,7 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
             <Button onPress={() => setDeleteConfirm(null)}>Cancel</Button>
             <Button
               mode="contained"
-              buttonColor="#f44336"
+              buttonColor={theme.colors.error}
               onPress={handleDelete}
               loading={deleting}
             >
@@ -331,8 +307,7 @@ export default function MenuBuilder({ navigation }: { navigation?: any }): React
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -343,8 +318,8 @@ const styles = StyleSheet.create({
   },
   headerSurface: {
     padding: 16,
-    borderBottomLeftRadius: 16,
-    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
   },
   headerRow: {
     flexDirection: 'row',
@@ -401,7 +376,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    borderRadius: 5,
+    backgroundColor: theme.colors.surfaceVariant,
   },
-});
+}));

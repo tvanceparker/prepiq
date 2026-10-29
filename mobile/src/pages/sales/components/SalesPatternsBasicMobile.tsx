@@ -1,42 +1,37 @@
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  ActivityIndicator,
-  TouchableOpacity,
-  Modal,
-  Pressable,
-} from 'react-native';
-import { useTheme } from 'react-native-paper';
+import { useState } from 'react';
+import { Modal, ScrollView, View } from 'react-native';
 import DateSelector from '../../../components/DateSelector';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  TouchableOpacity,
+  createValues,
+  useTheme,
+} from '../../../ui';
 import { useSalesPatterns } from '../hooks/useSalesPatterns';
 // imports for reusable graphs
+import { Button, Checkbox, TextInput as PaperInput, Text as PaperText } from '../../../ui';
+import { ChannelBreakdownPie } from '../../dashboard/graphs/ChannelBreakdownPie';
+import { HeatmapPreviewGraph } from '../../dashboard/graphs/HeatmapPreviewGraph';
 import { SalesOverTimeGraph, type SalesSeries } from '../../dashboard/graphs/SalesOverTimeGraph';
 import { WeekdayBarGraph } from '../../dashboard/graphs/WeekdayBarGraph';
-import { HeatmapPreviewGraph } from '../../dashboard/graphs/HeatmapPreviewGraph';
-import { ChannelBreakdownPie } from '../../dashboard/graphs/ChannelBreakdownPie';
-import { Button, Checkbox, Text as PaperText, TextInput as PaperInput } from 'react-native-paper';
-
 // Simple color palette for series
-const COLORS = ['#2563eb', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6'];
-
+const useCOLORS = createValues(theme => [...theme.colors.chart]);
 function formatDate(d: Date | string) {
   const dt = typeof d === 'string' ? new Date(d) : d;
   return dt.toISOString().slice(0, 10);
 }
-
 function safeNum(v: any) {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 }
-
 function isValidDate(v: any) {
   const d = new Date(v);
   return !isNaN(d.getTime());
 }
-
 export default function SalesPatternsBasicMobile() {
+  const COLORS = useCOLORS();
   const theme = useTheme();
   const [itemPickerOpen, setItemPickerOpen] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
@@ -59,15 +54,19 @@ export default function SalesPatternsBasicMobile() {
     refresh,
   } = useSalesPatterns();
   const [lastFetchAt, setLastFetchAt] = useState<string | null>(null);
-
   // nothing special on mount; use the hook's fetch. expose manual refresh below.
-
   // Helpers to render charts
   const renderSalesOverTime = () => {
     if (!Array.isArray(salesOverTime) || salesOverTime.length === 0)
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
     // group by menu_item_id with name mapping and compute totals (sanitize inputs)
-    const byItem: Record<string, { x: Date; y: number }[]> = {};
+    const byItem: Record<
+      string,
+      {
+        x: Date;
+        y: number;
+      }[]
+    > = {};
     const nameById: Record<string, string> = {};
     for (const r of salesOverTime) {
       if (!r) continue;
@@ -85,33 +84,27 @@ export default function SalesPatternsBasicMobile() {
       byItem[key].push({ x, y });
       nameById[key] = name;
     }
-
     // Build selection list from current dataset
     const optionEntries = Object.keys(byItem)
       .map(id => ({ id, name: nameById[id] || `Item ${id}` }))
       .sort((a, b) => a.name.localeCompare(b.name));
-
     // filter series by selected IDs (if any selected)
     let keys = Object.keys(byItem);
     if (selectedItemIds.length > 0) {
       const set = new Set(selectedItemIds);
       keys = keys.filter(k => set.has(k));
     }
-
     // guard
     if (keys.length === 0)
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
-
     // compute global y max across selected series
     let globalMax = 0;
     for (const k of keys) {
       const series = byItem[k] || [];
       for (const p of series) globalMax = Math.max(globalMax, Math.abs(p.y));
     }
-
     // ensure a minimum domain to avoid flat lines
     const yMax = globalMax > 0 ? globalMax * 1.15 : 1;
-
     // x domain should cover the selected date range so missing days are shown
     const xMin = isValidDate(startDate)
       ? new Date(startDate)
@@ -119,7 +112,6 @@ export default function SalesPatternsBasicMobile() {
     const xMax = isValidDate(endDate)
       ? new Date(endDate)
       : new Date((salesOverTime[salesOverTime.length - 1] as any).sale_date);
-
     // Prepare series for reusable graph with legend
     const series: SalesSeries[] = keys.map((k, i) => {
       const pts = (byItem[k] || [])
@@ -151,7 +143,9 @@ export default function SalesPatternsBasicMobile() {
           animationType="slide"
           onRequestClose={() => setItemPickerOpen(false)}
         >
-          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.3)' }}>
+          <View
+            style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.colors.overlay }}
+          >
             <Pressable
               style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
               onPress={() => setItemPickerOpen(false)}
@@ -161,8 +155,8 @@ export default function SalesPatternsBasicMobile() {
                 backgroundColor: theme.colors.surface,
                 padding: 16,
                 paddingBottom: 20,
-                borderTopLeftRadius: 16,
-                borderTopRightRadius: 16,
+                borderTopLeftRadius: 5,
+                borderTopRightRadius: 5,
                 width: '100%',
                 maxHeight: '75%',
               }}
@@ -214,12 +208,10 @@ export default function SalesPatternsBasicMobile() {
       </>
     );
   };
-
   const renderHeatmapPreview = () => {
     // heatmapData expected: array of { menu_item_name, metric }
     if (!Array.isArray(heatmapData) || heatmapData.length === 0)
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
-
     const list = heatmapData.slice(0, 10);
     if (list.length === 0)
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
@@ -229,15 +221,12 @@ export default function SalesPatternsBasicMobile() {
     }));
     return <HeatmapPreviewGraph items={data} />;
   };
-
   const renderWeekdayAvg = () => {
     if (!Array.isArray(weekdayAvg) || weekdayAvg.length === 0)
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
-
     // Build a fixed 7-slot map for Sun..Sat so all weekdays appear; accept numeric or string weekday formats
     const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const values: number[] = new Array(7).fill(0);
-
     const parseWeekdayIndex = (raw: any): number | null => {
       if (raw == null) return null;
       // numeric-like
@@ -262,7 +251,6 @@ export default function SalesPatternsBasicMobile() {
       if (s in nameMap) return nameMap[s];
       return null;
     };
-
     // Populate and sum values from backend (handle average_value, metric, or value)
     for (const r of weekdayAvg) {
       const wdIdx = parseWeekdayIndex((r as any).weekday);
@@ -270,10 +258,8 @@ export default function SalesPatternsBasicMobile() {
       const v = Number((r as any).average_value ?? (r as any).metric ?? (r as any).value ?? 0) || 0;
       values[wdIdx] = (values[wdIdx] || 0) + v;
     }
-
     return <WeekdayBarGraph labels={labels} values={values} color={COLORS[0]} />;
   };
-
   const renderChannelBreakdown = () => {
     if (!Array.isArray(channelBreakdown) || channelBreakdown.length === 0)
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
@@ -288,7 +274,6 @@ export default function SalesPatternsBasicMobile() {
       return <Text style={{ color: theme.colors.onSurfaceVariant }}>No data</Text>;
     return <ChannelBreakdownPie data={pieData} />;
   };
-
   return (
     <ScrollView contentContainerStyle={{ padding: 16 }}>
       <Text style={{ fontSize: 20, fontWeight: '600', marginBottom: 12 }}>Sales Patterns</Text>
@@ -329,7 +314,7 @@ export default function SalesPatternsBasicMobile() {
             backgroundColor: theme.colors.surfaceVariant,
             paddingVertical: 8,
             paddingHorizontal: 12,
-            borderRadius: 8,
+            borderRadius: 5,
             marginLeft: 8,
           }}
         >
@@ -345,7 +330,7 @@ export default function SalesPatternsBasicMobile() {
       {!loading && !error && (
         <View>
           {lastFetchAt && (
-            <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
+            <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
               Last fetch: {new Date(lastFetchAt).toLocaleString()}
             </Text>
           )}
@@ -365,7 +350,6 @@ export default function SalesPatternsBasicMobile() {
     </ScrollView>
   );
 }
-
 function Card({ title, children, style }: { title: string; children: any; style?: any }) {
   const theme = useTheme();
   return (
@@ -373,7 +357,7 @@ function Card({ title, children, style }: { title: string; children: any; style?
       style={{
         backgroundColor: theme.colors.surface,
         padding: 12,
-        borderRadius: 10,
+        borderRadius: 5,
         marginBottom: 14,
         // Paper provides elevation semantics; for RN we keep it minimal
         // while avoiding hardcoded shadow colors
@@ -385,7 +369,6 @@ function Card({ title, children, style }: { title: string; children: any; style?
     </View>
   );
 }
-
 function Toggle({
   label,
   active,
@@ -403,7 +386,7 @@ function Toggle({
         backgroundColor: active ? theme.colors.primary : theme.colors.surfaceVariant,
         paddingVertical: 8,
         paddingHorizontal: 14,
-        borderRadius: 20,
+        borderRadius: 5,
         marginRight: 8,
       }}
     >

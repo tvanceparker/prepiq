@@ -1,0 +1,62 @@
+/** Native equivalents of frontend/src/ui/tokens.css. Screens consume semantic values. */
+export const palettes = {
+  dark: {
+    background: '#111417',
+    surface: '#191e23',
+    raised: '#222930',
+    hover: '#2b343d',
+    text: '#f2f0ea',
+    muted: '#b6bdc5',
+    border: '#3c4650',
+    controlBorder: '#717e8b',
+    accent: '#efb64f',
+    accentHover: '#ffd17d',
+    onAccent: '#211a0e',
+    accentSoft: '#332b1c',
+    success: '#8bd4aa',
+    successContainer: '#192f26',
+    warning: '#f1cb7a',
+    warningContainer: '#342b1d',
+    error: '#ffaaa3',
+    errorContainer: '#3a2325',
+    info: '#a3c9f2',
+    infoContainer: '#1f2e40',
+    overlay: 'rgba(0,0,0,0.72)',
+    chart: ['#efb64f', '#a3c9f2', '#8bd4aa', '#d5b3ed', '#e3a6b5', '#7ac9d1', '#c5d58a', '#ef9e75'],
+  },
+  light: {
+    background: '#f1f0ec',
+    surface: '#fffefa',
+    raised: '#e9e8e2',
+    hover: '#e2e1d9',
+    text: '#20262c',
+    muted: '#525d68',
+    border: '#c5c9c9',
+    controlBorder: '#737e86',
+    accent: '#855000',
+    accentHover: '#633b00',
+    onAccent: '#fffefa',
+    accentSoft: '#f8e7c7',
+    success: '#225b3b',
+    successContainer: '#e5f2e9',
+    warning: '#765000',
+    warningContainer: '#fff0c9',
+    error: '#9b302a',
+    errorContainer: '#fce9e5',
+    info: '#2a5682',
+    infoContainer: '#e9f0f8',
+    overlay: 'rgba(17,20,23,0.6)',
+    chart: ['#855000', '#2a5682', '#225b3b', '#774d90', '#874557', '#22626a', '#4e621f', '#8b421f'],
+  },
+} as const;
+
+export type Palette = {
+  [K in keyof typeof palettes.dark]: K extends 'chart' ? readonly string[] : string;
+};
+export const metrics = {
+  radius: 5,
+  controlHeight: 44,
+  inputHeight: 48,
+  space: 8,
+  motion: 120,
+} as const;

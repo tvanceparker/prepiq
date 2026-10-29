@@ -1,29 +1,29 @@
+import { createStyles } from '../../ui';
 // src/pages/menu/IngredientCatalog.tsx
-import React, { useState, useMemo } from 'react';
-import { View, StyleSheet, SectionList, ScrollView } from 'react-native';
-import {
-  Text,
-  useTheme,
-  Card,
-  Button,
-  TextInput,
-  FAB,
-  Portal,
-  Dialog,
-  Modal,
-  Snackbar,
-  ActivityIndicator,
-  Chip,
-  IconButton,
-  Searchbar,
-  List,
-  Divider,
-  Switch,
-} from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useMemo, useState } from 'react';
+import { ScrollView, SectionList, View } from 'react-native';
 import { useIngredients } from '../../hooks/useMenu';
 import { IngredientWithSuppliers } from '../../interfaces/menu';
-
+import {
+  ActivityIndicator,
+  Button,
+  Card,
+  Chip,
+  Dialog,
+  Divider,
+  FAB,
+  IconButton,
+  List,
+  Modal,
+  Portal,
+  Searchbar,
+  Snackbar,
+  Switch,
+  Text,
+  TextInput,
+  useTheme,
+} from '../../ui';
 interface IngredientSupplier {
   supplier_id: number;
   supplier_name: string;
@@ -34,8 +34,8 @@ interface IngredientSupplier {
   pack_size?: number;
   quantity_per_pack_item?: number;
 }
-
 export default function IngredientCatalog() {
+  const styles = useStyles();
   const theme = useTheme();
   const {
     ingredientsWithSuppliers,
@@ -43,19 +43,15 @@ export default function IngredientCatalog() {
     upsertIngredient,
     refresh,
   } = useIngredients();
-
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState<IngredientWithSuppliers | null>(
     null
   );
   const [editMode, setEditMode] = useState(false);
-
   // Local edit state
   const [editData, setEditData] = useState<any>(null);
-
   const [snackbar, setSnackbar] = useState({ visible: false, message: '' });
-
   // Filter and group ingredients
   const filteredIngredients = useMemo(() => {
     if (!ingredientsWithSuppliers) return [];
@@ -65,7 +61,6 @@ export default function IngredientCatalog() {
         i.name.toLowerCase().includes(q) || (i.category && i.category.toLowerCase().includes(q))
     );
   }, [ingredientsWithSuppliers, search]);
-
   const sections = useMemo(() => {
     const categorySet = new Set<string>(
       filteredIngredients.map((i: IngredientWithSuppliers) => i.category || 'Uncategorized')
@@ -78,19 +73,16 @@ export default function IngredientCatalog() {
       ),
     }));
   }, [filteredIngredients]);
-
   // Open ingredient detail
   const openDetail = (ingredient: IngredientWithSuppliers) => {
     setSelectedIngredient(ingredient);
     setEditData({ ...ingredient });
     setEditMode(true); // default to editable to reduce extra taps
   };
-
   const closeDetail = () => {
     setSelectedIngredient(null);
     setEditMode(false);
   };
-
   // Open create dialog
   const openCreate = () => {
     setEditData({
@@ -102,31 +94,26 @@ export default function IngredientCatalog() {
     });
     setDialogOpen(true);
   };
-
   const closeCreate = () => {
     setDialogOpen(false);
     setEditData(null);
   };
-
   // Handle field change
   const handleFieldChange = (field: string, value: any) => {
     setEditData((prev: any) => ({ ...prev, [field]: value }));
   };
-
   // Handle supplier field change
   const handleSupplierChange = (index: number, field: string, value: any) => {
     const suppliers = [...(editData?.suppliers || [])];
     suppliers[index] = { ...suppliers[index], [field]: value };
     setEditData((prev: any) => ({ ...prev, suppliers }));
   };
-
   // Save changes
   const handleSave = async () => {
     if (!editData?.name?.trim()) {
       setSnackbar({ visible: true, message: 'Ingredient name is required' });
       return;
     }
-
     try {
       await upsertIngredient(editData);
       setSnackbar({ visible: true, message: 'Ingredient saved successfully' });
@@ -139,17 +126,14 @@ export default function IngredientCatalog() {
       setSnackbar({ visible: true, message: error?.message || 'Failed to save' });
     }
   };
-
   // Get preferred supplier
   const getPreferredSupplier = (suppliers: IngredientSupplier[] = []) => {
     return suppliers.find(s => s.preferred) || suppliers[0];
   };
-
   // Render ingredient card
   const renderIngredientCard = ({ item }: { item: IngredientWithSuppliers }) => {
     const preferredSupplier = getPreferredSupplier(item.suppliers);
     const supplierCount = item.suppliers?.length || 0;
-
     return (
       <Card style={styles.ingredientCard} mode="outlined" onPress={() => openDetail(item)}>
         <Card.Content>
@@ -214,7 +198,10 @@ export default function IngredientCatalog() {
                 </View>
               )}
               {supplierCount > 1 && (
-                <Text variant="labelSmall" style={{ color: theme.colors.outline, marginTop: 4 }}>
+                <Text
+                  variant="labelSmall"
+                  style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}
+                >
                   +{supplierCount - 1} more supplier{supplierCount > 2 ? 's' : ''}
                 </Text>
               )}
@@ -229,7 +216,10 @@ export default function IngredientCatalog() {
                 size={14}
                 color={theme.colors.outline}
               />
-              <Text variant="labelSmall" style={{ color: theme.colors.outline, marginLeft: 4 }}>
+              <Text
+                variant="labelSmall"
+                style={{ color: theme.colors.onSurfaceVariant, marginLeft: 4 }}
+              >
                 No suppliers linked
               </Text>
             </View>
@@ -238,7 +228,6 @@ export default function IngredientCatalog() {
       </Card>
     );
   };
-
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
@@ -312,6 +301,7 @@ export default function IngredientCatalog() {
         icon={() => <MaterialCommunityIcons name="plus" size={24} color={theme.colors.onPrimary} />}
         style={[styles.fab, { backgroundColor: theme.colors.primary }]}
         onPress={openCreate}
+        accessibilityLabel="Add"
       />
 
       {/* Ingredient Detail Modal */}
@@ -351,6 +341,7 @@ export default function IngredientCatalog() {
                       />
                     )}
                     onPress={closeDetail}
+                    accessibilityLabel="Close"
                   />
                 </View>
               </View>
@@ -415,9 +406,7 @@ export default function IngredientCatalog() {
                     {selectedIngredient.cost_per_unit !== undefined && (
                       <List.Item
                         title="Base Cost"
-                        description={`$${selectedIngredient.cost_per_unit?.toFixed(2) || '0.00'}/${
-                          selectedIngredient.unit || 'unit'
-                        }`}
+                        description={`$${selectedIngredient.cost_per_unit?.toFixed(2) || '0.00'}/${selectedIngredient.unit || 'unit'}`}
                         left={() => (
                           <MaterialCommunityIcons
                             name="currency-usd"
@@ -447,7 +436,7 @@ export default function IngredientCatalog() {
                     />
                     <Text
                       variant="bodyMedium"
-                      style={{ color: theme.colors.outline, marginTop: 8 }}
+                      style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}
                     >
                       No suppliers linked
                     </Text>
@@ -699,8 +688,7 @@ export default function IngredientCatalog() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
+const useStyles = createStyles(theme => ({
   container: {
     flex: 1,
   },
@@ -730,7 +718,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 5,
     marginBottom: 8,
     marginTop: 8,
   },
@@ -774,7 +762,7 @@ const styles = StyleSheet.create({
   },
   supplierDetailText: {
     marginLeft: 4,
-    color: '#666',
+    color: theme.colors.onSurfaceVariant,
   },
   noSupplierRow: {
     flexDirection: 'row',
@@ -799,7 +787,7 @@ const styles = StyleSheet.create({
   // Modal styles
   modal: {
     margin: 16,
-    borderRadius: 12,
+    borderRadius: 5,
     padding: 16,
     maxHeight: '90%',
   },
@@ -867,6 +855,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
+    borderTopColor: theme.colors.outlineVariant,
   },
-});
+}));
