@@ -2,6 +2,7 @@ import { get, post, patch, del } from './index';
 import type {
   BatchRecipe,
   BatchRecipePayload,
+  BatchRecipeCreateResult,
   BatchRecipeUsageResponse,
   CreateWasteLogRequest,
   IngredientOption,
@@ -101,7 +102,9 @@ export const getBatchRecipeUsage = async (
 /**
  * Create a new batch recipe
  */
-export const createBatchRecipe = async (batchData: BatchRecipePayload): Promise<any> => {
+export const createBatchRecipe = async (
+  batchData: BatchRecipePayload
+): Promise<BatchRecipeCreateResult> => {
   return await post('/prep/batch_recipes/create', batchData);
 };
 

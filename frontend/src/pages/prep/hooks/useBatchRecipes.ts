@@ -42,7 +42,7 @@ export function useIngredients() {
   };
 }
 
-function useBatchMutation<T>(mutationFn: (payload: T) => Promise<unknown>) {
+function useBatchMutation<T, TResult>(mutationFn: (payload: T) => Promise<TResult>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,

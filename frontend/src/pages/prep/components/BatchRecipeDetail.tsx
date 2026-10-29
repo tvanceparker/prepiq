@@ -52,6 +52,7 @@ export default function BatchRecipeDetail({
     <div className={s.stack}>
       <Field
         label="Name"
+        autoFocus
         required
         value={form.name}
         disabled={pending}

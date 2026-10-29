@@ -137,6 +137,11 @@ export interface BatchRecipeFormState {
   ingredients: BatchRecipeFormIngredient[];
 }
 
+export interface BatchRecipeCreateResult {
+  batch_recipe_id: number;
+  message?: string;
+}
+
 export interface BatchRecipePayload {
   name: string;
   description?: string;

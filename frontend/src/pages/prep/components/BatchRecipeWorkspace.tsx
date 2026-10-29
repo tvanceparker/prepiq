@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive, Pencil, Plus, Save } from 'lucide-react';
 import { Badge, Button, Field, Notice, SelectField, Toast } from '../../../ui/controls';
@@ -16,7 +16,6 @@ import { blankBatchRecipe, batchRecipeForm } from '../batchRecipeForm';
 import { useBatchRecipeWorkspace } from '../hooks/useBatchRecipeWorkspace';
 import BatchRecipeDetail from './BatchRecipeDetail';
 import BatchRecipeList from './BatchRecipeList';
-import BatchRecipeModal from './BatchRecipeModal';
 
 export default function BatchRecipeWorkspace({
   title,
@@ -32,8 +31,22 @@ export default function BatchRecipeWorkspace({
     recipes.find(item => item.batch_recipe_id === selectedId) ??
     (selectedId == null ? recipes[0] : null);
   const [draft, setDraft] = useState<BatchRecipeFormState | null>(null);
-  const [newForm, setNewForm] = useState(blankBatchRecipe);
-  const [createOpen, setCreateOpen] = useState(false);
+  const creating = draft != null && draft.batch_recipe_id == null;
+  const newButtonId = useId();
+  const editButtonId = useId();
+  const returnFocus = useRef<string | null>(null);
+  const saving = useRef(false);
+  useEffect(() => {
+    if (!draft && returnFocus.current) {
+      document.getElementById(returnFocus.current)?.focus();
+      returnFocus.current = null;
+    }
+  }, [draft]);
+  function closeEditor() {
+    returnFocus.current = creating ? newButtonId : editButtonId;
+    setDraft(null);
+    setError(null);
+  }
   const [search, setSearch] = useState('');
   const [unit, setUnit] = useState('all');
   const [error, setError] = useState<string | null>(null);
@@ -50,20 +63,23 @@ export default function BatchRecipeWorkspace({
       ),
     [recipes, unit, search]
   );
-  async function save(create: boolean) {
+  async function save() {
+    if (!draft || data.pending || saving.current) return;
+    saving.current = true;
     setError(null);
     try {
-      if (create) {
-        await data.create.create(newForm);
-        setCreateOpen(false);
-        setNewForm(blankBatchRecipe());
-      } else if (draft && selected) {
-        await data.update.update(selected.batch_recipe_id, draft);
-        setDraft(null);
+      if (draft.batch_recipe_id == null) {
+        const created = await data.create.create(draft);
+        setSelectedId(created.batch_recipe_id);
+      } else {
+        await data.update.update(draft.batch_recipe_id, draft);
       }
+      closeEditor();
       setMessage('Batch recipe saved.');
     } catch (error) {
       setError(getErrorMessage(error, 'Failed to save batch recipe.'));
+    } finally {
+      saving.current = false;
     }
   }
   async function archive() {
@@ -85,12 +101,13 @@ export default function BatchRecipeWorkspace({
         description={description}
         actions={
           <Button
+            id={newButtonId}
             variant="primary"
             isDisabled={data.pending}
             onPress={() => {
               setError(null);
-              setNewForm(blankBatchRecipe());
-              setCreateOpen(true);
+              setConfirmArchive(false);
+              setDraft(blankBatchRecipe());
             }}
           >
             <Plus aria-hidden="true" />
@@ -152,13 +169,15 @@ export default function BatchRecipeWorkspace({
             />
           </div>
         </Panel>
-        {draft && selected ? (
-          <Panel title={`Edit ${selected.name}`}>
+        {draft ? (
+          <Panel title={creating ? 'New Batch Recipe' : `Edit ${selected?.name || 'Batch Recipe'}`}>
             <form
+              key={draft.batch_recipe_id ?? 'new'}
               className={s.stack}
+              aria-label={creating ? 'New batch recipe' : 'Edit batch recipe'}
               onSubmit={event => {
                 event.preventDefault();
-                void save(false);
+                void save();
               }}
             >
               {error && <Notice tone="error">{error}</Notice>}
@@ -170,25 +189,22 @@ export default function BatchRecipeWorkspace({
               )}
               <BatchRecipeDetail
                 recipeForm={draft}
-                setRecipeForm={setDraft}
+                setRecipeForm={change =>
+                  setDraft(
+                    current => current && (typeof change === 'function' ? change(current) : change)
+                  )
+                }
                 ingredients={data.ingredients.data}
                 batches={recipes}
                 pending={data.pending}
               />
               <div className={s.actions}>
-                <Button
-                  type="button"
-                  isDisabled={data.pending}
-                  onPress={() => {
-                    setDraft(null);
-                    setError(null);
-                  }}
-                >
+                <Button type="button" isDisabled={data.pending} onPress={closeEditor}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" pending={data.pending}>
                   <Save aria-hidden="true" />
-                  Save Batch Recipe
+                  {creating ? 'Create Batch Recipe' : 'Save Batch Recipe'}
                 </Button>
               </div>
             </form>
@@ -199,6 +215,7 @@ export default function BatchRecipeWorkspace({
             actions={
               <div className={s.actions}>
                 <Button
+                  id={editButtonId}
                   isDisabled={data.pending}
                   onPress={() => {
                     setSelectedId(selected.batch_recipe_id);
@@ -221,7 +238,7 @@ export default function BatchRecipeWorkspace({
             }
           >
             <div className={s.stack}>
-              {error && !createOpen && <Notice tone="error">{error}</Notice>}
+              {error && <Notice tone="error">{error}</Notice>}
               {selected.is_active === false && <Badge>Inactive</Badge>}
               <p>{selected.description || 'No description provided.'}</p>
               <div className={s.row}>
@@ -289,27 +306,20 @@ export default function BatchRecipeWorkspace({
             </div>
           </Panel>
         ) : (
-          <EmptyState title="Create a batch recipe">
-            Define the yield and components your kitchen prepares together.
+          <EmptyState
+            title={selectedId == null ? 'Create a batch recipe' : 'Batch details unavailable'}
+            action={
+              selectedId != null && (
+                <Button onPress={() => void data.retry()}>Reload batch library</Button>
+              )
+            }
+          >
+            {selectedId == null
+              ? 'Define the yield and components your kitchen prepares together.'
+              : 'Reload the library to view the selected batch.'}
           </EmptyState>
         )}
       </div>
-      <BatchRecipeModal
-        open={createOpen}
-        onClose={() => {
-          setCreateOpen(false);
-          setError(null);
-        }}
-        form={newForm}
-        setForm={setNewForm}
-        ingredients={data.ingredients.data}
-        batches={recipes}
-        pending={data.pending}
-        error={error}
-        optionsError={Boolean(data.ingredients.error)}
-        retryOptions={() => void data.retry()}
-        onSubmit={() => void save(true)}
-      />
       {message && <Toast message={message} tone="success" onClose={() => setMessage('')} />}
     </Workspace>
   );
