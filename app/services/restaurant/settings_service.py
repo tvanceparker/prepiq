@@ -35,7 +35,15 @@ class RestaurantSettingsService:
         if row is None:
             return {}
         result = dict(row)
-        settings = result["settings"] or {}
+        settings = dict(result["settings"] or {})
+        # Local demo enrollment proof is not a client-editable restaurant preference.
+        demo = settings.get("prepiq_rolling_demo")
+        if isinstance(demo, dict):
+            settings["prepiq_rolling_demo"] = {
+                key: demo[key]
+                for key in ("version", "enabled", "anchor_date")
+                if key in demo
+            }
         result["settings"] = settings
         result["inventory_deduction_mode"] = settings.get(
             "inventory_deduction_mode", "eod"

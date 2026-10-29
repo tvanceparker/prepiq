@@ -1,12 +1,17 @@
 """Quick analytics arithmetic. Order/customer counts remain quantity approximations."""
 
-from datetime import timedelta
+from datetime import timedelta, timezone
+from zoneinfo import ZoneInfo
 from app.utils.business_date import sales_day
 
 
-def build_quick_analytics(sales, prev_sales_rows, menu, start_date, end_date):
+def build_quick_analytics(
+    sales, prev_sales_rows, menu, start_date, end_date, timezone_name="UTC"
+):
     from collections import defaultdict
 
+    hourly_pattern = [0] * 24
+    local_zone = ZoneInfo(timezone_name or "UTC")
     daily = defaultdict(lambda: {"sales": 0.0, "orders": 0, "customers": 0})
 
     per_item = defaultdict(lambda: {"units": 0, "revenue": 0.0, "name": ""})
@@ -14,6 +19,11 @@ def build_quick_analytics(sales, prev_sales_rows, menu, start_date, end_date):
     for s in sales:
         d = sales_day(s)
         qty = int(s.quantity_sold or 0)
+        timestamp = s.sale_timestamp
+        local = (
+            timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=timezone.utc)
+        ).astimezone(local_zone)
+        hourly_pattern[local.hour] += qty
         price = (
             float(menu[s.menu_item_id].price or 0) if s.menu_item_id in menu else 0.0
         )
@@ -110,8 +120,6 @@ def build_quick_analytics(sales, prev_sales_rows, menu, start_date, end_date):
     bottom_items = (
         list(map(to_perf, list(reversed(items_sorted))[:5])) if items_sorted else []
     )
-
-    hourly_pattern = [0] * 24
 
     return {
         "summary": {

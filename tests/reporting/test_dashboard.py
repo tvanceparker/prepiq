@@ -146,7 +146,8 @@ async def test_quick_analytics_business_dates_previous_window_and_empty(
     assert report.summary.wow_sales_change == 130
     assert report.daily_sales[0].date == DAY.isoformat()
     assert report.top_items[0].name == "Burger" and report.top_items[0].revenue == 20
-    assert report.hourly_pattern == [0] * 24
+    assert len(report.hourly_pattern) == 24
+    assert sum(report.hourly_pattern) == 3
     empty = await QuickAnalyticsService(reporting_db, 999).get_quick_analytics()
     assert empty["summary"]["total_sales"] == 0 and len(empty["daily_sales"]) == 7
     assert empty["bottom_items"] == []
@@ -231,3 +232,37 @@ async def test_empty_full_dashboard_is_valid(reporting_db):
     assert result.batch_recipe_summary.avg_completion_rate == 0
     assert result.accuracy_yesterday.accuracy_percent is None
     assert result.expected_deliveries_today == []
+
+
+def test_quick_hourly_pattern_uses_observed_units_in_restaurant_timezone():
+    from types import SimpleNamespace
+    from datetime import date, datetime, timezone
+    from app.services.reporting.quick_analytics import build_quick_analytics
+
+    day = date(2026, 10, 28)
+    sales = [
+        SimpleNamespace(
+            menu_item_id=1,
+            quantity_sold=3,
+            business_date=day,
+            sale_timestamp=datetime(2026, 10, 28, 18, 30),
+        ),
+        SimpleNamespace(
+            menu_item_id=1,
+            quantity_sold=2,
+            business_date=day,
+            sale_timestamp=datetime(2026, 10, 28, 18, 50, tzinfo=timezone.utc),
+        ),
+    ]
+    result = build_quick_analytics(
+        sales,
+        [],
+        {1: SimpleNamespace(price=10, name="Demo bowl")},
+        day,
+        day,
+        timezone_name="America/Boise",
+    )
+    assert len(result["hourly_pattern"]) == 24
+    assert result["hourly_pattern"][12] == 5
+    assert sum(result["hourly_pattern"]) == 5
+    assert result["summary"]["total_sales"] == 50

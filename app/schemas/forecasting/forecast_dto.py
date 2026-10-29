@@ -9,24 +9,24 @@ class ForecastTableRow(BaseModel):
     date: date
     menu_item_id: int
     menu_item_name: str
-    forecasted_quantity: int
+    forecasted_quantity: float
 
 
 class ForecastTotalPerDay(BaseModel):
     date: date
-    forecasted_quantity: int
+    forecasted_quantity: float
     forecasted_revenue: float
 
 
 class ForecastTotalAggregate(BaseModel):
-    forecasted_quantity: int
+    forecasted_quantity: float
     forecasted_revenue: float
 
 
 class TopForecastedItem(BaseModel):
     menu_item_id: int
     name: str
-    forecasted_quantity: int
+    forecasted_quantity: float
 
 
 class ForecastStateDTO(BaseModel):
@@ -50,7 +50,7 @@ class ForecastAccuracyChartRow(BaseModel):
     menu_item_id: int
     menu_item_name: str
     error_percentage: float
-    forecast_error: int
+    forecast_error: float
 
 
 class ForecastAccuracyTableRow(BaseModel):
@@ -70,7 +70,7 @@ class ComputedForecastAccuracyRow(BaseModel):
     date: date
     menu_item_id: int
     menu_item_name: str
-    forecasted: int
+    forecasted: float
     actual: int
-    error: int
+    error: float
     error_percentage: Optional[float]

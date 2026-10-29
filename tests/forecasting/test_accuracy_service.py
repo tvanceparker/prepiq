@@ -136,3 +136,32 @@ async def test_empty_and_unelapsed_forecasts_have_no_scores(db):
     assert await service.compute_metrics(11, as_of_date=DAY - timedelta(days=1)) == {}
     await service.evaluate_and_record_accuracy(DAY)
     assert await db.scalar(select(func.count()).select_from(ForecastAccuracy)) == 0
+
+
+@pytest.mark.asyncio
+async def test_decimal_forecasts_score_zero_filled_sales_without_dtype_errors(db):
+    await seed(db)
+    tomorrow = DAY + timedelta(days=1)
+    restaurant = await db.get(Restaurant, 1)
+    restaurant.settings = {
+        "sales_observations": {
+            DAY.isoformat(): "complete",
+            tomorrow.isoformat(): "complete",
+        }
+    }
+    db.add(
+        ForecastBreakdown(
+            forecast_id=1,
+            restaurant_id=1,
+            menu_item_id=11,
+            forecast_date=tomorrow,
+            forecasted_quantity=Decimal("3.000000"),
+        )
+    )
+    await db.commit()
+    metrics = await ForecastAccuracyService(db, 1).compute_metrics(
+        11, as_of_date=tomorrow
+    )
+    assert metrics["mape"] == 0.25
+    assert metrics["mae"] == metrics["bias"] == 1.75
+    assert metrics["wape"] == 1.75

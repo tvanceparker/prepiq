@@ -12,12 +12,16 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from app.core.logging import logger
-from app.repositories.forecasting.forecast_accuracy_repo import ForecastAccuracyRepository
+from app.repositories.forecasting.forecast_accuracy_repo import (
+    ForecastAccuracyRepository,
+)
 from app.repositories.forecasting.daily_forecast_accuracy_repo import (
     DailyForecastAccuracyRepository,
 )
 from app.repositories.forecasting.forecasts_repo import ForecastRepository
-from app.repositories.forecasting.forecast_breakdown_repo import ForecastBreakdownRepository
+from app.repositories.forecasting.forecast_breakdown_repo import (
+    ForecastBreakdownRepository,
+)
 from app.repositories.sales.sales_repo import SalesRepository
 from app.services.sales.observations import DemandObservations
 from app.services.forecasting.metrics import mape
@@ -237,8 +241,9 @@ class ForecastAccuracyService:
         )
         merged["quantity_sold"] = merged["quantity_sold"].fillna(0)
 
-        y_true = merged["quantity_sold"]
-        y_pred = merged["predicted_quantity"]
+        # SQL DECIMAL forecasts and zero-filled pandas sales must share a numeric dtype.
+        y_true = merged["quantity_sold"].astype(float)
+        y_pred = merged["predicted_quantity"].astype(float)
 
         if y_true.empty or y_pred.empty:
             return {}

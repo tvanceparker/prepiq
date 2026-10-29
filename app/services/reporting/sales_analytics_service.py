@@ -10,6 +10,10 @@ from app.utils.logger_helpers import log_method
 
 class SalesAnalyticsService:
     def __init__(self, db, restaurant_id, subscription_tier=None, employee_id=None):
+        self.db = db
+        self.restaurant_id = restaurant_id
+        self.subscription_tier = subscription_tier
+        self.employee_id = employee_id
         self.sale_repo = SalesRepository(db, restaurant_id)
         self.menu_repo = MenuItemRepository(db, restaurant_id)
         self.valuation = CurrentSupplierRecipeValuation(db, restaurant_id)

@@ -206,7 +206,7 @@ Repositories and DTOs now use matching domain packages. Mixed Admin/Settings/Das
 
 The current reorder guide and launch gates stay in `notes/`. Benchmark evidence already lives together in `scripts/benchmarks/`. Twelve historical notes/exports are archived with provenance and repaired links; the three SQL exports retain identical bytes as investigation/seed evidence. The obsolete POS scratch note is removed. Useful auth behavior/manual checks are consolidated in current auth docs; migration context lives beside the SQL scripts. See [notes](../notes/README.md), [the archive](../notes/archive/README.md), and [the implementation/validation record](BACKEND_RETIREMENT_ORGANIZATION.md).
 
-The original audit's 17-note and 211-module counts remain historical snapshots. The ownership CSV tracks the current 315 application modules exactly.
+The original audit's 17-note and 211-module counts remain historical snapshots. The ownership CSV tracks the current 320 application modules exactly.
 
 ## Definition of done
 

@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 from fastapi import HTTPException
 from app.repositories.sales.sales_repo import SalesRepository
+from app.repositories.restaurant.restaurants_repo import RestaurantRepository
 from app.repositories.catalog.menu_items_repo import MenuItemRepository
 from app.services.reporting.quick_analytics import build_quick_analytics
 from app.utils.logger_helpers import log_method
@@ -10,6 +11,7 @@ from app.utils.logger_helpers import log_method
 
 class QuickAnalyticsService:
     def __init__(self, db, restaurant_id, subscription_tier=None, employee_id=None):
+        self.restaurant_repo = RestaurantRepository(db, restaurant_id)
         self.sales_repo = SalesRepository(db, restaurant_id)
         self.menu_repo = MenuItemRepository(db, restaurant_id)
 
@@ -28,6 +30,12 @@ class QuickAnalyticsService:
         menu = await self.menu_repo.get_by_ids(
             list({s.menu_item_id for s in sales + previous})
         )
+        restaurant = await self.restaurant_repo.get_own_id()
         return build_quick_analytics(
-            sales, previous, {m.menu_item_id: m for m in menu}, start, end
+            sales,
+            previous,
+            {m.menu_item_id: m for m in menu},
+            start,
+            end,
+            timezone_name=restaurant.timezone if restaurant else "UTC",
         )

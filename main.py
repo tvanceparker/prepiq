@@ -1,5 +1,6 @@
 # prepiq3/main.py
 from dotenv import load_dotenv
+
 load_dotenv()
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
@@ -26,11 +27,12 @@ from app.api.v1 import (
 )
 from app.api.v1 import pos_mappings_routes
 from app.services.eod.runner import run_eod_jobs
+from app.demo.runner import refresh_demo_restaurants
 import app.db.models  # Register ORM models via package auto-import side effects.
+
 # import logging
 # logging.basicConfig()
 # logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
-
 
 
 uvicorn_logger = logging.getLogger("uvicorn")
@@ -42,14 +44,29 @@ for name in ["uvicorn", "uvicorn.access", "uvicorn.error", "sqlalchemy.engine"]:
 
 scheduler = AsyncIOScheduler()
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # STARTUP
+    # Bring enrolled demos current before accepting requests after downtime.
+    await refresh_demo_restaurants()
     scheduler.add_job(run_eod_jobs, "interval", minutes=60)
+    scheduler.add_job(
+        refresh_demo_restaurants, "interval", minutes=60, max_instances=1, coalesce=True
+    )
+    scheduler.add_job(
+        refresh_demo_restaurants,
+        "cron",
+        hour=0,
+        minute=1,
+        timezone="America/Boise",
+        max_instances=1,
+        coalesce=True,
+    )
     scheduler.start()
     yield
     # SHUTDOWN
     scheduler.shutdown()
+
 
 app = FastAPI(lifespan=lifespan)
 

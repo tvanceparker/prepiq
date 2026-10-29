@@ -75,6 +75,11 @@ app/db/models/traffic_data_orm.py,forecasting,retain-mapping,Keep flat ORM path/
 app/db/models/waste_report_orm.py,inventory,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/models/weather_data_orm.py,forecasting,retain-mapping,Keep flat ORM path/registration initially; domain ownership implies no table/schema change.
 app/db/session.py,platform,retain-infrastructure,Platform/package support; keep registration/session and tenant context contracts.
+app/demo/__init__.py,platform,retain-demo-tooling,Opt-in synthetic tenant fixtures; registered ownership proof and tenant lock; composes canonical forecasting/EOD owners; never customer processing.
+app/demo/blueprint.py,platform,retain-demo-tooling,Opt-in synthetic tenant fixtures; registered ownership proof and tenant lock; composes canonical forecasting/EOD owners; never customer processing.
+app/demo/registry.py,platform,retain-demo-tooling,Opt-in synthetic tenant fixtures; registered ownership proof and tenant lock; composes canonical forecasting/EOD owners; never customer processing.
+app/demo/runner.py,platform,retain-demo-tooling,Opt-in synthetic tenant fixtures; registered ownership proof and tenant lock; composes canonical forecasting/EOD owners; never customer processing.
+app/demo/seed.py,platform,retain-demo-tooling,Opt-in synthetic tenant fixtures; registered ownership proof and tenant lock; composes canonical forecasting/EOD owners; never customer processing.
 app/integrations/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/integrations/pos/__init__.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
 app/integrations/pos/base_provider.py,integrations,retain-adapter,Provider/transport boundary; application orchestration lives in services/integrations.
