@@ -31,7 +31,7 @@ async def get_sales(
 async def ingredient_cost_trends(
     start_date: date = Query(..., description="Inclusive start date"),
     end_date: date = Query(..., description="Inclusive end date"),
-    granularity: str = Query("weekly", enum=["daily", "weekly"]),
+    granularity: str = Query("weekly", json_schema_extra={"enum": ["daily", "weekly"]}),
     ingredient_ids: Optional[List[int]] = Query(None),
     supplier_ids: Optional[List[int]] = Query(None),
     profit_analytics_service: ProfitAnalyticsService = Depends(

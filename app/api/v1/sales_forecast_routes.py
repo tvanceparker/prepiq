@@ -33,7 +33,7 @@ async def get_forecast_table(
 async def get_forecast_totals(
     start_date: date = Query(...),
     end_date: date = Query(...),
-    mode: str = Query("per_day", enum=["per_day", "total"]),
+    mode: str = Query("per_day", json_schema_extra={"enum": ["per_day", "total"]}),
     service: ForecastQueryService = Depends(get_forecast_query_service),
 ):
     return await service.get_upcoming_forecast_totals_basic(start_date, end_date, mode)

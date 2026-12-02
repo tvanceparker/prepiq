@@ -77,10 +77,13 @@ it('blocks unreviewed recommendations and keeps completion input visible after a
   expect(within(dialog).getByRole('spinbutton', { name: 'Completed Batch Count' })).toHaveValue(
     1.5
   );
-  expect(mocked.updatePrepSchedule).toHaveBeenCalledWith({
-    prep_id: 81,
-    status: 'completed',
-    prep_time_minutes_actual: 20,
-    prep_batch_count: 1.5,
-  });
+  expect(mocked.updatePrepSchedule).toHaveBeenCalledWith(
+    {
+      prep_id: 81,
+      status: 'completed',
+      prep_time_minutes_actual: 20,
+      prep_batch_count: 1.5,
+    },
+    expect.any(Object) // TanStack Query supplies mutation context as the second argument.
+  );
 });

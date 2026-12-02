@@ -1,60 +1,45 @@
-# Core Backend Framework
-fastapi
-uvicorn[standard]
+# Python 3.13. Direct dependencies are pinned to the validated web baseline.
+# Install development tools separately with requirements-dev.txt.
+-c requirements-lock.txt
 
-# Database & ORM
-sqlalchemy[asyncio]
-aiomysql
-alembic
+# Web API
+# Retain the router-registration contract used by the existing app/tests.
+fastapi==0.135.4
+uvicorn[standard]==0.55.0
 
-# Authentication & Security
-python-jose[cryptography]
-passlib[argon2]
-argon2-cffi
-python-multipart
+# Database
+sqlalchemy[asyncio]==2.1.9
+aiomysql==0.3.2
+alembic==1.20.1
 
-# Data Processing & Analytics
-pandas
-numpy
-scipy
-scikit-learn
-joblib
+# Authentication
+python-jose[cryptography]==3.5.0
+passlib[argon2]==1.9.5
+argon2-cffi==25.1.0
+python-multipart==0.0.34
 
-# Machine Learning (Optional)
-h2o
+# Forecasting and data processing
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
+# Existing pickle models require their original scikit-learn version.
+scikit-learn==1.8.0
+joblib==1.6.0
+# Keep H2O binary models compatible with the existing saved artifacts.
+h2o==3.46.0.10
 
-# Validation & Serialization
-pydantic
+# Validation and scheduling
+pydantic==2.14.4
+apscheduler==3.11.3
 
-# Task Scheduling
-apscheduler
+# Configuration and imports
+python-dotenv==1.2.4
+email-validator==2.4.0
+openpyxl==3.1.5
+pytz==2026.6
 
-# Environment & Configuration
-python-dotenv
-email-validator
-
-# Excel/CSV Processing
-openpyxl
-
-# Timezone Support
-pytz
-
-# Testing
-pytest
-pytest-asyncio
-
-# Build tools (for packages expecting distutils or needing wheels)
-setuptools
-wheel
-
-# Development Tools
-black
-isort
-flake8
-
-# Logging
-structlog
-aiohttp
-
-stripe
-httpx
+# Logging and HTTP integrations
+structlog==25.5.0
+aiohttp==3.14.5
+stripe==15.6.2
+httpx==0.29.0

@@ -33,7 +33,10 @@ prepiq/
 ├── mobile/                   # React Native mobile client
 ├── tests/                    # Automated backend test suites
 ├── scripts/                  # Tooling & seed scripts
-├── requirements.txt          # Backend dependencies
+├── requirements.txt          # Pinned backend runtime dependencies
+├── requirements-test.txt     # Runtime plus backend test dependencies
+├── requirements-dev.txt      # Tests plus local formatting/lint tools
+├── requirements-lock.txt     # Resolved Python dependency constraints
 ├── package.json              # Repo-level tooling (if any)
 └── .github/copilot-instructions.md  # Additional guidance for AI agents
 ```
@@ -248,8 +251,8 @@ mobile/src/
 ## 6. Development Workflow
 
 1. **Environment Setup**
-   - Backend: `python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`.
-   - Web: `cd frontend && npm install`.
+   - Backend: `python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt`.
+   - Web: select Node 24 with `frontend/.nvmrc`, then `cd frontend && npm ci --legacy-peer-deps`.
    - Mobile: Select Node 24 (24.3+), then run `npm ci --legacy-peer-deps --no-audit --no-fund` inside `mobile/`. Keep SDK-aware packages aligned with `expo install`; see `docs/MOBILE_ARCHITECTURE.md`.
 
 2. **Running Services**

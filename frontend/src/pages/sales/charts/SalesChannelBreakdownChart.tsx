@@ -13,7 +13,7 @@ export default function SalesChannelBreakdownChart({ data }) {
             dataKey="value"
             nameKey="sales_channel"
             outerRadius={90}
-            label={({ sales_channel }) => sales_channel}
+            label={({ name }) => name}
           >
             {data.map((row, index) => (
               <Cell key={index} fill={`var(--ui-chart-${(index % 4) + 1})`} />
