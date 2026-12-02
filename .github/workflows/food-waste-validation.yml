@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version-file: .python-version
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -36,7 +36,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: frontend/.nvmrc
-      - run: npm ci --legacy-peer-deps
+      - run: npm install --global npm@11.11.1
+      - run: npm ci --no-fund
         working-directory: frontend
       - run: npm run check:structure
         working-directory: frontend

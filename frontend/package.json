@@ -16,22 +16,21 @@
     "react-chartjs-2": "5.3.1",
     "react-dom": "18.3.1",
     "react-is": "18.3.1",
-    "react-router-dom": "6.30.6",
-    "react-scripts": "5.0.1",
+    "react-router-dom": "7.18.7",
     "recharts": "3.11.3",
     "yup": "1.7.1",
     "zustand": "5.1.0"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test --watchman=false",
-    "eject": "react-scripts eject",
+    "start": "vite --host 127.0.0.1 --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "test": "jest --watchman=false",
     "typecheck": "tsc --noEmit",
     "check:structure": "node scripts/check-source-boundaries.cjs && node ../scripts/check_client_structure.cjs && node scripts/check-ui-boundaries.cjs",
     "inventory:ui": "node scripts/inventory-ui.cjs",
     "test:ui": "node scripts/smoke-ui.cjs",
-    "lint": "eslint src --ext .js,.jsx,.ts,.tsx --max-warnings=0"
+    "lint": "eslint src --ext .js,.jsx,.ts,.tsx --max-warnings=0",
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "eslintConfig": {
     "extends": [
@@ -53,6 +52,10 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@babel/core": "7.29.16",
+    "@babel/preset-env": "7.29.14",
+    "@babel/preset-react": "7.29.7",
+    "@babel/preset-typescript": "7.29.16",
     "@playwright/test": "1.65.2",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.10.0",
@@ -64,13 +67,24 @@
     "@types/react-dom": "18.3.7",
     "@typescript-eslint/eslint-plugin": "8.74.0",
     "@typescript-eslint/parser": "8.74.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-jest": "30.5.2",
     "eslint": "8.57.1",
     "eslint-config-prettier": "10.1.9",
+    "eslint-config-react-app": "7.0.1",
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "5.2.0",
+    "identity-obj-proxy": "3.0.0",
+    "jest": "30.5.2",
+    "jest-environment-jsdom": "30.5.2",
     "postcss": "8.5.34",
     "prettier": "3.10.1",
-    "typescript": "5.9.3"
-  }
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "npm@11.11.1"
 }

@@ -1,0 +1,62 @@
+name: Web release verification
+on:
+  push:
+    branches: [chore/web-dependencies, deploy/web, main]
+    paths-ignore: ['mobile/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: web-verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Build the locked backend and tests
+        run: docker compose -p prepiq-verify -f compose.verify.yaml build tests
+      - name: Test with disposable MariaDB
+        run: docker compose -p prepiq-verify -f compose.verify.yaml run --rm tests
+      - name: Clean up disposable services
+        if: always()
+        run: docker compose -p prepiq-verify -f compose.verify.yaml down
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: frontend/.nvmrc
+      - run: npm install --global npm@11.11.1
+      - run: npm ci --no-fund
+        working-directory: frontend
+      - run: npm run typecheck && npm run check:structure && npm run lint
+        working-directory: frontend
+      - run: npm test -- --runInBand
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npm audit --audit-level=high && npm audit --omit=dev --audit-level=moderate
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Check workflows and phone-sized screens with synthetic fixtures
+        run: npm run test:ui
+        working-directory: frontend
+      - name: Build the exact web container
+        run: docker build -f frontend/Dockerfile -t prepiq-web:${{ github.sha }} .
+      - name: Record the locked source inputs
+        run: sha256sum requirements*.txt frontend/package.json frontend/package-lock.json deploy/base-images.json Dockerfile frontend/Dockerfile > web-release-inputs.sha256
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: web-verification-${{ github.sha }}
+          path: |
+            frontend/build
+            web-release-inputs.sha256
+            /tmp/prepiq-ui-review/results.json
+            /tmp/prepiq-ui-review/screen-failures.json
+          retention-days: 14

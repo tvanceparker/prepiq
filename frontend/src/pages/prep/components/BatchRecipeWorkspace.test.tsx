@@ -68,7 +68,7 @@ it('preserves a nested batch component and the in-progress draft when save or a 
     .mockResolvedValueOnce({ success: true });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <BatchRecipeWorkspace title="Batch Recipes" description="Test production catalog" />
       </MemoryRouter>
     </QueryClientProvider>
@@ -107,7 +107,7 @@ it('preserves a nested batch component and the in-progress draft when save or a 
 function renderPage(page: JSX.Element) {
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         {page}
       </MemoryRouter>
     </QueryClientProvider>

@@ -1,0 +1,25 @@
+# Local disposable verification only. No production secrets or personal data.
+services:
+  db:
+    image: mariadb:12.2.2@sha256:6a4c4bbf0447c2247801309513fcc0dd17c3f35390368139ce419387fdd1144d
+    # Match the current local database and MySQL-style locking reads.
+    command: ["--innodb-snapshot-isolation=OFF"]
+    environment:
+      MARIADB_ROOT_PASSWORD: verification-only
+      MARIADB_DATABASE: prepiq_validation
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/mysql
+  tests:
+    build:
+      context: .
+      target: test
+    environment:
+      PREPIQ_TEST_MYSQL_URL: mysql+aiomysql://root:verification-only@db:3306/prepiq_validation
+    depends_on:
+      db:
+        condition: service_healthy

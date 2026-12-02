@@ -252,12 +252,12 @@ mobile/src/
 
 1. **Environment Setup**
    - Backend: `python -m venv .venv && source .venv/bin/activate && pip install -r requirements-dev.txt`.
-   - Web: select Node 24 with `frontend/.nvmrc`, then `cd frontend && npm ci --legacy-peer-deps`.
+   - Web: select Node 24 with `frontend/.nvmrc`, then `cd frontend && npm ci`.
    - Mobile: Select Node 24 (24.3+), then run `npm ci --legacy-peer-deps --no-audit --no-fund` inside `mobile/`. Keep SDK-aware packages aligned with `expo install`; see `docs/MOBILE_ARCHITECTURE.md`.
 
 2. **Running Services**
    - Backend: `uvicorn main:app --reload --host 0.0.0.0 --port 8000` (task available in VS Code).
-   - Web frontend: `cd frontend && npm start` (CRA dev server on port 3000).
+   - Web frontend: `cd frontend && npm start` (Vite dev server on port 3000).
    - Mobile: `cd mobile && npm start -- --go --clear` with a matching SDK 58 Expo Go client. Restart old Metro processes after SDK updates.
 
 3. **Database**

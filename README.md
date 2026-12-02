@@ -191,11 +191,11 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```bash
 cd frontend
 nvm use
-npm ci --legacy-peer-deps
+npm ci
 npm start
 ```
 
-For runtime-only installs use `requirements.txt`; tests use `requirements-test.txt`, and local development uses `requirements-dev.txt`. Direct Python dependencies are pinned; the complete web dependency tree is recorded in `frontend/package-lock.json`. See [the web dependency baseline](docs/WEB_DEPENDENCIES.md) for update policy and validation limits.
+For runtime-only installs use `requirements.txt`; tests use `requirements-test.txt`, and local development uses `requirements-dev.txt`. Direct Python dependencies are pinned; the complete web dependency tree is recorded in `frontend/package-lock.json`. See [the web dependency baseline](docs/WEB_DEPENDENCIES.md) and [release verification](docs/WEB_RELEASE.md) for the locked setup and checks.
 
 ### Mobile
 
@@ -203,7 +203,7 @@ Use Node 24 and Expo Go supporting SDK 58. With nvm, run `nvm install && nvm use
 
 ```bash
 cd mobile
-npm ci --legacy-peer-deps --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm start -- --go --clear
 ```
 

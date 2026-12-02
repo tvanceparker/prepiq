@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Inspect the installed CRA client's literal imports without emitting or building files.
+// Inspect the browser client's literal imports without emitting or building files.
 const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
 
 const sourceRoot = path.resolve(__dirname, '../src');
-// CRA/webpack resolves JavaScript before TypeScript. Duplicate stems can silently run stale code.
+// Check JavaScript and TypeScript module stems together. Duplicate stems can silently run stale code.
 const extensions = [
   'web.mjs',
   'mjs',

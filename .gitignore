@@ -155,3 +155,7 @@ dmypy.json
 # Pyre type checker
 .pyre/
 node_modules
+
+# Shared runtime and web dependency locks
+!/.python-version
+!frontend/package-lock.json
