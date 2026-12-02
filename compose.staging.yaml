@@ -1,0 +1,55 @@
+# Private staging: the web port is bound only to loopback.
+services:
+  db:
+    image: mariadb:12.2.2@sha256:6a4c4bbf0447c2247801309513fcc0dd17c3f35390368139ce419387fdd1144d
+    restart: unless-stopped
+    command: ["--innodb-snapshot-isolation=OFF", "--innodb-buffer-pool-size=128M", "--max-connections=75"]
+    mem_limit: 512m
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
+      MARIADB_DATABASE: prepiq
+      MARIADB_USER: prepiq_app
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      PREPIQ_ADMIN_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+    volumes:
+      - database:/var/lib/mysql
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/10-prepiq-users.sh:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    image: ${PREPIQ_API_IMAGE:?}
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      APP_ENV: ${APP_ENV:?}
+      DB_HOST: db
+      DB_PORT: '3306'
+      DB_NAME: prepiq
+      DB_USER: prepiq_app
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      SECRET_KEY: ${SECRET_KEY:?}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      ENABLE_BACKGROUND_JOBS: ${ENABLE_BACKGROUND_JOBS:?}
+      ENABLE_ML_MODELS: ${ENABLE_ML_MODELS:?}
+    volumes:
+      - demo:/app/data/demo
+      - models:/app/models/saved_models
+      - logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    security_opt: ["no-new-privileges:true"]
+  web:
+    image: ${PREPIQ_WEB_IMAGE:?}
+    restart: unless-stopped
+    mem_limit: 96m
+    ports: ["127.0.0.1:18081:8080"]
+    depends_on: [api]
+volumes:
+  database:
+  demo:
+  models:
+  logs:

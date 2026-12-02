@@ -5,6 +5,7 @@ load_dotenv()
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.core.logging import logger
+from app.core.runtime import enabled
 import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi.middleware.cors import CORSMiddleware
@@ -47,6 +48,9 @@ scheduler = AsyncIOScheduler()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not enabled("ENABLE_BACKGROUND_JOBS"):
+        yield
+        return
     # Bring enrolled demos current before accepting requests after downtime.
     await refresh_demo_restaurants()
     scheduler.add_job(run_eod_jobs, "interval", minutes=60)
@@ -102,3 +106,17 @@ app.include_router(purchasing_routes.router, prefix="/api/v1")
 app.include_router(settings_routes.router, prefix="/api/v1")
 app.include_router(alert_routes.router, prefix="/api/v1")
 app.include_router(auth_routes.router, prefix="/api/v1")
+
+
+@app.get("/api/v1/health", include_in_schema=False)
+async def health():
+    """Readiness probe: verify the private database is reachable, without row reads."""
+    from sqlalchemy import text
+    from fastapi import HTTPException
+    from app.db.session import async_engine
+    try:
+        async with async_engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    return {"status": "ok"}

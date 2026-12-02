@@ -10,6 +10,7 @@ from h2o.estimators.gbm import (
 )  # Import base H2O estimator class
 
 from app.core.logging import logger
+from app.core.runtime import enabled
 
 BASE_MODEL_DIR = Path("models/saved_models")
 
@@ -109,6 +110,8 @@ def save_model(
 def load_model(
     restaurant_id: int, menu_item_id: int, *, as_of_date=None, feature_version=None
 ):
+    if not enabled("ENABLE_ML_MODELS"):
+        return None
     path = get_model_path(restaurant_id, menu_item_id)
     if as_of_date is not None or feature_version is not None:
         manifest_path = path.parent / (path.name + "_manifest.json")

@@ -5,12 +5,16 @@ Tokens are encrypted before storage and decrypted on retrieval.
 """
 
 import os
+from app.core.runtime import production
 from cryptography.fernet import Fernet
 from typing import Optional
 
 # Load encryption key from environment variable
 # In production, this should be stored securely (AWS Secrets Manager, etc.)
 ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY")
+
+if not ENCRYPTION_KEY and production():
+    raise RuntimeError("Production requires a persistent ENCRYPTION_KEY")
 
 if not ENCRYPTION_KEY:
     # Generate a key for development if not set (WARNING: not for production)

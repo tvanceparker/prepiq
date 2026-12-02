@@ -319,3 +319,4 @@ app/utils/security.py,identity,move-to-owner,Auth/password/token primitives expo
 app/utils/serialization.py,platform,implemented,Retain generic ORM conversion only if supported callers need it; prefer explicit domain responses. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
 app/utils/subscription_tiers.py,restaurant,implemented,Use named owner from shared-code table; migrate all supported imports. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
 app/utils/unit_conversion.py,platform,implemented,One canonical cross-domain physical-unit and quantity contract. Stage 9: moved to its canonical owner path; callers migrated and old path removed.
+app/core/runtime.py,platform,retain-infrastructure,Runtime feature switches and production environment boundary.

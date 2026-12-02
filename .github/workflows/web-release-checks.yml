@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: web-verify-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/deploy/web' }}
 jobs:
   backend-linux:
     runs-on: ubuntu-24.04
@@ -60,3 +60,36 @@ jobs:
             /tmp/prepiq-ui-review/results.json
             /tmp/prepiq-ui-review/screen-failures.json
           retention-days: 14
+
+  deploy-private:
+    needs: [backend-linux, web]
+    if: github.ref == 'refs/heads/deploy/web' && vars.PREPIQ_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: prepiq-server-deployment
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Build commit-labelled images from the verified source
+        run: |
+          docker build --target production --label org.opencontainers.image.revision=${{ github.sha }} -t prepiq-api:${{ github.sha }} .
+          docker build -f frontend/Dockerfile --label org.opencontainers.image.revision=${{ github.sha }} -t prepiq-web:${{ github.sha }} .
+      - name: Configure restricted deployment SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.PREPIQ_DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d "$RUNNER_TEMP/prepiq-ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/prepiq-ssh/key"
+          chmod 600 "$RUNNER_TEMP/prepiq-ssh/key"
+          printf '%s\n' '143.198.100.65 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAVLHxFYD4Rixrg6rHB2IGzUYJJ+/fDYfm/9ncvpA1Vf' > "$RUNNER_TEMP/prepiq-ssh/known_hosts"
+      - name: Publish to the private server stack
+        run: |
+          set -euo pipefail
+          docker save prepiq-api:${{ github.sha }} prepiq-web:${{ github.sha }} | gzip | \
+            ssh -i "$RUNNER_TEMP/prepiq-ssh/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/prepiq-ssh/known_hosts" \
+              taylor@143.198.100.65 'deploy ${{ github.sha }}'
+      - name: Delete runner key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/prepiq-ssh"

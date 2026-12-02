@@ -1,3 +1,4 @@
+from app.core.runtime import enabled
 from app.services.forecasting.strategies import (
     prepare_sales_dataframe,
     summarize_sales_history,
@@ -289,6 +290,8 @@ class ForecastingEngine:
     async def should_retrain_model(
         self, menu_item_id: int, threshold_mape: float, threshold_r2: float
     ) -> bool:
+        if not enabled("ENABLE_ML_MODELS"):
+            return False
         model = load_model(
             self.restaurant_id,
             menu_item_id,
@@ -368,6 +371,8 @@ class ForecastingEngine:
 
     @log_method("Train Forecast Model")
     async def train_menu_item_model(self, menu_item_id, lookback_days=90):
+        if not enabled("ENABLE_ML_MODELS"):
+            return None, {"mape": None, "r2": None}
         feature_df = await self._build_feature_matrix(menu_item_id, lookback_days)
         if feature_df is None or feature_df.empty:
             return None, {"mape": None, "r2": None}

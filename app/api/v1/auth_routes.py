@@ -1,3 +1,4 @@
+from app.core.runtime import production
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -53,7 +54,7 @@ async def login(
         key="refresh_token",
         value=refresh_token,
         httponly=True,
-        secure=False,  # True in prod with HTTPS
+        secure=production(),
         samesite="lax",
         max_age=refresh_expires_in,
     )
