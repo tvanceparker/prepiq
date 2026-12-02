@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLoginForm } from './hooks/useLoginForm';
 import { AuthContext } from '../../contexts/AuthContext';
 import { Button, Field, Notice } from '../../ui/controls';
@@ -57,6 +57,7 @@ export default function Login() {
             Login
           </Button>
         </form>
+        <Link to="/demo">Try the shared demo</Link>
       </section>
     </main>
   );

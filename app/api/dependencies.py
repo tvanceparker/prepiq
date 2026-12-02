@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Request, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import selectinload
 from sqlalchemy import select
@@ -25,7 +25,7 @@ class CurrentUser:
         logger.info(f"[Dependency] Constructing CurrentUser: {self.username}, {self.restaurant_id},\
                     {self.subscription_tier}, {self.employee_id}, {self.name}, {self.role_id}")
 
-async def get_current_user(token: str = Depends(oauth2_scheme)):
+async def get_current_user(token: str = Depends(oauth2_scheme), request: Request = None):
 
     credentials_exception = HTTPException(status_code=401, detail="Invalid credentials")
 
@@ -48,6 +48,15 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         raise credentials_exception
     logger.info(f"[Dependency]JWT Payload: {payload}")
     logger.info(f"[Dependency]Authenticated user '{username}' for restaurant_id {restaurant_id}")
+    if payload.get("demo_visitor") is True and request is not None:
+        protected = ("/api/v1/admin", "/api/v1/settings", "/api/v1/pos")
+        if request.url.path == "/api/v1/settings/pos/oauth-url":
+            raise HTTPException(403, "Shared demo visitors cannot connect integrations")
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and any(
+            request.url.path == prefix or request.url.path.startswith(prefix + "/")
+            for prefix in protected
+        ):
+            raise HTTPException(403, "Shared demo visitors cannot change accounts, integrations, or restaurant configuration")
     return CurrentUser(username, restaurant_id, subscription_tier, employee_id, name, role_id)
 
 

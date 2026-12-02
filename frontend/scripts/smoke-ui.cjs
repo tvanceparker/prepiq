@@ -180,8 +180,9 @@ const dashboard = {
           : null,
         overwrite: /name="overwrite"[\s\S]*?\r\n\r\ntrue/.test(request.postData() || ''),
       });
-    if (endpoint === '/auth/login')
+    if (endpoint === '/auth/login' || endpoint === '/auth/demo')
       body = {
+        ...(endpoint === '/auth/demo' ? { demo_visitor: true } : {}),
         access_token: 'ui-review-token',
         restaurant_id: 1,
         employee_id: 1,
@@ -405,6 +406,52 @@ const dashboard = {
     await page.getByRole('heading', { name: 'Daily overview', exact: true }).waitFor();
     await page.getByText('$4,260.00', { exact: true }).waitFor();
     checks.push('Protected route login and data-backed dashboard');
+    // Public demo entry and independent browsers: no passwords and no page reloads.
+    const guestA = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const guestB = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+    await guestA.route('**/api/v1/**', mockApi);
+    await guestB.route('**/api/v1/**', mockApi);
+    const guestPageA = await guestA.newPage();
+    const guestPageB = await guestB.newPage();
+    let guestDocuments = 0;
+    guestPageB.on('request', request => { if (request.resourceType() === 'document') guestDocuments++; });
+    for (const visitor of [guestPageA, guestPageB]) {
+      visitor.on('pageerror', error => errors.push(error.message));
+      await visitor.goto(base + '/demo');
+      await visitor.getByRole('heading', { name: 'Daily overview', exact: true }).waitFor();
+      await expect(visitor.getByText('$4,260.00', { exact: true })).toBeVisible();
+      await expect(visitor.getByLabel('Password', { exact: true })).toHaveCount(0);
+    }
+    const guestAccessibility = await new AxeBuilder({ page: guestPageA }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+    assert.deepEqual(guestAccessibility.violations, [], 'Public demo phone accessibility');
+    assert.equal(await guestPageA.locator('body').evaluate(element => element.scrollWidth > window.innerWidth + 2), false, 'Public demo phone must not overflow');
+    dashboard.forecasted_sales_today.forecasted_revenue = 4300;
+    await expect(guestPageB.getByText('$4,300.00', { exact: true })).toBeVisible({ timeout: 20000 });
+    assert.equal(guestDocuments, 1, 'Shared updates must not reload the document');
+    await guestPageA.getByRole('button', { name: 'Logout', exact: true }).click();
+    await expect(guestPageA.getByRole('heading', { name: 'Login to PrepIQ' })).toBeVisible();
+    await expect(guestPageB.getByRole('heading', { name: 'Daily overview', exact: true })).toBeVisible();
+    dashboard.forecasted_sales_today.forecasted_revenue = 4260;
+    await guestA.close();
+    await guestB.close();
+    const ownerDemo = await browser.newContext();
+    await ownerDemo.route('**/api/v1/**', mockApi);
+    await ownerDemo.addInitScript(() => localStorage.setItem('prepiq.auth', JSON.stringify({
+      id: 'existing-owner', token: 'owner', tier: 'full',
+      user: { restaurant_id: 1, employee_id: 1, name: 'Owner' },
+    })));
+    const ownerDemoPage = await ownerDemo.newPage();
+    let ownerDemoEntries = 0;
+    ownerDemoPage.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/auth/demo') ownerDemoEntries++; });
+    await ownerDemoPage.goto(base + '/demo');
+    await ownerDemoPage.getByRole('button', { name: 'Switch to demo' }).waitFor();
+    assert.equal(ownerDemoEntries, 0, 'Existing owner must not be silently signed out');
+    await ownerDemoPage.getByRole('button', { name: 'Switch to demo' }).click();
+    await ownerDemoPage.getByRole('heading', { name: 'Daily overview', exact: true }).waitFor();
+    assert.equal(ownerDemoEntries, 1, 'Account switch must make one demo-entry request');
+    await ownerDemo.close();
+    checks.push('Public /demo: phone/desktop auto-entry, safe account switch, independent logout and shared updates without a reload');
+
     await page.getByRole('button', { name: 'Upload sales data', exact: true }).click();
     const upload = page.getByRole('dialog', { name: 'Upload sales data', exact: true });
     await upload.getByLabel('Sales file').setInputFiles({
@@ -612,7 +659,7 @@ const dashboard = {
         .matchAll(/<Route\s+path="([^"?]+)"/g),
     ]
       .map(match => match[1])
-      .filter(value => value.startsWith('/') && !['/', '/login'].includes(value));
+      .filter(value => value.startsWith('/') && !['/', '/login', '/demo'].includes(value));
     const broadRoutes = [...new Set(registered), '/review-missing-page'];
     const broadResults = [];
     const broadFailures = [];

@@ -11,7 +11,7 @@ export default function App(): JSX.Element {
   const { user, tier, loading } = useContext(AuthContext) as AuthContextType;
   const location = useLocation();
 
-  const showShell = Boolean(user) && location.pathname !== '/login';
+  const showShell = Boolean(user) && !['/login', '/demo'].includes(location.pathname);
 
   if (loading) {
     return (

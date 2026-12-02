@@ -18,6 +18,7 @@ export interface UserInfo {
 
 export interface LoginResponse {
   access_token: string;
+  demo_visitor?: boolean;
   restaurant_id: number;
   subscription_tier: string;
   name: string;

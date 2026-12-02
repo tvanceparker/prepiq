@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, LogOut, Menu } from 'lucide-react';
 import { AuthContext } from '../contexts/AuthContext';
 import useDemoMode from '../hooks/useDemoMode';
+import useSharedDemoUpdates from '../hooks/useSharedDemoUpdates';
 import useAlertCount from '../hooks/useAlertCount';
 import { sidebarDataByTier } from '../routes/sidebarData';
 import { Button, ModalDialog, Notice, SelectField } from '../ui/controls';
@@ -22,6 +23,7 @@ export default function Layout({
   const { count, loading } = useAlertCount();
   const location = useLocation();
   const navigate = useNavigate();
+  const updatesPaused = useSharedDemoUpdates(user?.demo_visitor === true, location.pathname);
   const currentPage =
     sidebarDataByTier.full
       .flatMap(section => section.children)
@@ -90,10 +92,16 @@ export default function Layout({
           </div>
         </header>
         <main id="workspace-content" tabIndex={-1} className={styles.content}>
-          {demo && (
+          {(demo || user?.demo_visitor === true) && (
             <Notice tone="warning">
-              Demo workspace · Synthetic data refreshes daily. Changes to operational data are
-              temporary.
+              {user?.demo_visitor === true
+                ? `Shared demo · Everyone sees changes. Data resets daily; logout does not undo edits. ${updatesPaused ? 'Updates paused while you have unsaved edits.' : 'Other visitors’ changes update automatically.'}`
+                : 'Demo workspace · Synthetic data refreshes daily. Changes to operational data are temporary.'}
+            </Notice>
+          )}
+          {user?.demo_visitor === true && /^\/(admin|settings)(\/|$)/.test(location.pathname) && (
+            <Notice>
+              Accounts, integrations and restaurant configuration are read-only in this shared demo.
             </Notice>
           )}
           {children}

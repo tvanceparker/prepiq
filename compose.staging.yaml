@@ -25,6 +25,7 @@ services:
     mem_limit: 768m
     environment:
       APP_ENV: ${APP_ENV:?}
+      ENABLE_PUBLIC_DEMO: ${ENABLE_PUBLIC_DEMO:-false}
       DB_HOST: db
       DB_PORT: '3306'
       DB_NAME: prepiq

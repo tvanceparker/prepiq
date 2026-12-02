@@ -8,6 +8,7 @@ import TierGatedRoute from '../components/TierGatedRoute';
 
 //Login
 const Login = React.lazy(() => import('../pages/auth/Login'));
+const DemoEntry = React.lazy(() => import('../pages/auth/DemoEntry'));
 
 // Dashboard
 const DailyOverview = React.lazy(() => import('../pages/dashboard/DailyOverview'));
@@ -69,6 +70,7 @@ export default function AppRoutes(): JSX.Element {
       <Routes>
         {/* Public Routes */}
         <Route path="/login" element={<Login />} />
+        <Route path="/demo" element={<DemoEntry />} />
 
         {/* Protected Routes */}
         <Route element={<ProtectedRoute />}>

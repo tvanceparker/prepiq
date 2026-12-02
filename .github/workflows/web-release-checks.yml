@@ -23,6 +23,11 @@ jobs:
         if: always()
         run: docker compose -p prepiq-verify -f compose.verify.yaml down
   web:
+    strategy:
+      matrix:
+        tier: [full, basic]
+    env:
+      UI_REVIEW_TIERS: ${{ matrix.tier }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -53,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: web-verification-${{ github.sha }}
+          name: web-verification-${{ github.sha }}-${{ matrix.tier }}
           path: |
             frontend/build
             web-release-inputs.sha256

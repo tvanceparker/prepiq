@@ -20,7 +20,7 @@ const api = axios.create({ baseURL: BASE_URL, withCredentials: true });
 let refresh: { version: number; id: string | null; promise: Promise<string | null> } | null = null;
 
 function isAuthEndpoint(url = '') {
-  return /\/auth\/(login|refresh|logout)(?:[/?#]|$)/.test(url);
+  return /\/auth\/(login|demo|refresh|logout)(?:[/?#]|$)/.test(url);
 }
 
 function refreshAccessToken(version: number, id: string | null): Promise<string | null> {

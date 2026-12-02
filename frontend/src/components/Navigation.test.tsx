@@ -6,6 +6,8 @@ import Layout from './Layout';
 import Sidebar from './Sidebar';
 import TierGatedRoute from './TierGatedRoute';
 
+jest.mock('../hooks/useSharedDemoUpdates', () => ({ __esModule: true, default: () => false }));
+
 jest.mock('../contexts/AuthContext', () => ({
   AuthContext: require('react').createContext(null),
 }));

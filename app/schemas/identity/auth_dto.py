@@ -1,7 +1,7 @@
 """Identity request/response contracts; existing JSON shapes are preserved."""
 
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Literal
 
 
 class TokenResponse(BaseModel):
@@ -39,6 +39,10 @@ class LoginResponse(TokenResponse):
         None, description="Role ID when role-based access is in use"
     )
     expires_in: int = Field(..., description="Token expiry time in seconds")
+
+
+class DemoLoginResponse(LoginResponse):
+    demo_visitor: Literal[True] = True
 
 
 class MeResponse(BaseModel):

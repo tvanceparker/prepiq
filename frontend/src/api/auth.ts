@@ -5,6 +5,11 @@ import type { LoginResponse, MeResponse } from '../interfaces/auth';
 
 const pendingLogouts = new Set<Promise<void>>();
 
+export async function enterDemo(): Promise<LoginResponse> {
+  while (pendingLogouts.size) await Promise.all([...pendingLogouts]);
+  return (await api.post<LoginResponse>('/auth/demo')).data;
+}
+
 export async function login(username: string, password: string): Promise<LoginResponse> {
   // Logout responses clear HttpOnly cookies; finish them before a new login sets its cookie.
   while (pendingLogouts.size) await Promise.all([...pendingLogouts]);

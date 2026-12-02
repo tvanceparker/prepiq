@@ -48,3 +48,12 @@ The public settings response exposes only the demo notice metadata, excluding th
 The final full backend suite passed **818 tests, with 37 skipped**. Local verification passed **41 real authenticated reads** and **23 business write operations**, including employee creation without a login code, receiving/production/waste retries and settings restoration. Original restaurants' sales counts and date ranges remained unchanged. A real midnight rollover was then exercised through `refresh_demo_restaurants()` without a login: both registered demos advanced sales, stock-movement and EOD dates together. Failed-refresh injection proves that all tenant-scoped mapped rows and the prior anchor roll back unchanged.
 
 The diagnostic `scripts/exercise_rolling_demo.py` is intentionally bounded to the locally enrolled Full demo ID 9. It leaves operational mutations for an explicit reset, restores settings and disables its generated test account. It does not target customer tenants or external POS providers.
+
+
+## Public shared entry
+
+The web `/demo` page uses `POST /api/v1/auth/demo`; it never embeds the private demo password or registry in the browser bundle. The backend must explicitly enable `ENABLE_PUBLIC_DEMO=true`. It resolves only the single Full demo in the private, database-bound registry, verifies the server-owned enrollment marker and active same-tenant account, and issues an independent visitor token and refresh cookie. Callers cannot select a restaurant or tier. Regular credential login remains available.
+
+Public visitor tokens cannot write admin or settings/configuration routes, so a visitor cannot rename/disable the shared login, change its password, or reconnect providers. The restriction survives token refresh. Normal owner sessions retain existing behavior. Browser entry asks before switching an existing signed-in account; logging out returns to the login screen without immediately signing back in.
+
+Visitors share the same operational data. Logout/browser close does not erase their changes. Operational rows reset on the existing daily demo rebuild. Active visitor screens refetch server data about every ten seconds and on focus/visibility return, pausing for dialogs, unsaved forms and pending mutations. A form reset or successful mutation resumes updates. This is periodic data refresh; simultaneous edits to the same record still follow the existing server concurrency rules and can overwrite stale edits where a workflow has no conflict check.

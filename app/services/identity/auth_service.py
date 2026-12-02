@@ -76,6 +76,33 @@ class AuthService:
 
         return user, token, subscription_tier, expires_in
 
+    async def get_public_demo_user(self):
+        """Resolve only the privately enrolled Full demo; callers cannot choose a tenant."""
+        from fastapi import HTTPException
+        from app.core.runtime import enabled
+        from app.demo.registry import read_registry
+        from app.demo.blueprint import validate_marker
+        if not enabled("ENABLE_PUBLIC_DEMO", default=False):
+            raise HTTPException(404, "Public demo is unavailable")
+        try:
+            matches = [item for item in read_registry()["tenants"] if item.get("tier") == "full"]
+            if len(matches) != 1:
+                raise ValueError("Expected one Full demo")
+            entry = matches[0]
+            restaurant = await RestaurantRepository(self.db, entry["restaurant_id"]).get_by_id(entry["restaurant_id"])
+            if restaurant is None or not validate_marker(restaurant.settings, entry["token"]):
+                raise ValueError("Demo enrollment mismatch")
+            user = await EmployeeRepository(self.db, entry["restaurant_id"]).get_by_username(entry["username"])
+            if user is None or not user.is_active or user.restaurant_id != entry["restaurant_id"]:
+                raise ValueError("Demo account unavailable")
+        except (ValueError, KeyError, OSError):
+            raise HTTPException(503, "Public demo is temporarily unavailable") from None
+        tier = await RestaurantRepository(self.db, user.restaurant_id).get_subscription_tier()
+        if tier != "full":
+            raise HTTPException(503, "Public demo is temporarily unavailable")
+        await self._log_activity("Demo Login", "Public demo visitor entered", user.restaurant_id, user.employee_id)
+        return user, tier
+
     @log_method("Register Device")
     async def register_device(
         self,
